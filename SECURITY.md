@@ -17,4 +17,14 @@ The app has no server, account or sync. What matters:
 - **Location.** Coarse location is read only when the user asks for it, and is
   used on the device to calculate prayer times.
 
+## Automated checks
+
+- **CodeQL** reads the Kotlin, the Python tools and the workflows on every push,
+  and weekly.
+- **Dependency review** stops a pull request that adds a dependency with a known
+  advisory. **OSV-Scanner** checks `pubspec.lock` weekly.
+- **Dependabot** proposes updates for pub, Gradle and the actions, which are
+  pinned to commits.
+- **Secret scanning** with push protection is on for the repository.
+
 Never commit signing keys, keystores or credentials.
