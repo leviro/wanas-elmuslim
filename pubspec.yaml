@@ -9,7 +9,7 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  material_ui: ^1.1.0
+  material_ui: ^1.14.0
   crypto: ^3.0.3
   sqflite: ^2.4.1
   adhan_dart: ^2.0.2
