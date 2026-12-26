@@ -11,6 +11,11 @@ updates:
     directory: /android
     schedule:
       interval: weekly
+    ignore:
+      # CodeQL has to support the Kotlin compiler, and it trails new releases.
+      # Kotlin is raised by hand once it does.
+      - dependency-name: "org.jetbrains.kotlin*"
+        update-types: [version-update:semver-major, version-update:semver-minor]
     groups:
       minor-and-patch:
         update-types: [minor, patch]
