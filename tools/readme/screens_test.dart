@@ -19,15 +19,22 @@ import 'package:wanasmuslim/data/prayer/prayer_kind.dart';
 import 'package:wanasmuslim/data/quran_models.dart';
 import 'package:wanasmuslim/data/tasks.dart';
 import 'package:wanasmuslim/features/adhkar/adhkar_category_screen.dart';
+import 'package:wanasmuslim/features/calendar/hijri_calendar_screen.dart';
 import 'package:wanasmuslim/features/companion/follow_up_screen.dart';
 import 'package:wanasmuslim/features/home/home_screen.dart';
 import 'package:wanasmuslim/features/prayer/prayer_screen.dart';
 import 'package:wanasmuslim/features/quran/mushaf_screen.dart';
+import 'package:wanasmuslim/features/tasbih/tasbih_screen.dart';
 import 'package:wanasmuslim/theme/app_theme.dart';
 
 import '../../test/support.dart';
 
-const Size _screen = Size(360, 780);
+/// The README shows a tall phone. Google Play takes nothing taller than 2:1,
+/// so tools/readme/store.py asks for a shorter one.
+final Size _screen = Size(
+  360,
+  double.parse(Platform.environment['SHOT_HEIGHT'] ?? '780'),
+);
 
 Future<void> _loadFonts() async {
   Future<void> load(String family, List<String> files) {
@@ -53,7 +60,8 @@ Future<void> _loadFonts() async {
 }
 
 void main() {
-  final out = Directory('build/readme')..createSync(recursive: true);
+  final out = Directory(Platform.environment['SHOT_DIR'] ?? 'build/readme')
+    ..createSync(recursive: true);
 
   Future<void> shoot(
     WidgetTester tester,
@@ -119,9 +127,9 @@ void main() {
     await tester.runAsync(() async {
       final image = await boundary.toImage(pixelRatio: 3);
       final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-      File('${out.path}/$name.png').writeAsBytesSync(
-        bytes!.buffer.asUint8List(),
-      );
+      File(
+        '${out.path}/$name.png',
+      ).writeAsBytesSync(bytes!.buffer.asUint8List());
     });
     debugDisableShadows = true;
   }
@@ -155,6 +163,17 @@ void main() {
         category: all.firstWhere((c) => c.seed == 'morning_evening'),
       );
     });
+  });
+  testWidgets('tasbih', (tester) async {
+    await shoot(tester, 'tasbih', morning, (_) async => const TasbihScreen());
+  });
+  testWidgets('calendar', (tester) async {
+    await shoot(
+      tester,
+      'calendar',
+      morning,
+      (_) async => const HijriCalendarScreen(),
+    );
   });
   testWidgets('follow-up', (tester) async {
     await shoot(

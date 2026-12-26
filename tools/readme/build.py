@@ -35,15 +35,26 @@ body { font-family: ui; }
 """
 
 
-def phone(name: str, width: int, style: str = "") -> str:
-    return (f'<div class="phone" style="width:{width}px;{style}">'
-            f'<img src="{(SHOTS / f"{name}.png").as_uri()}"></div>')
+def phone(name: str, width: int, shots: pathlib.Path = SHOTS) -> str:
+    return (f'<div class="phone" style="width:{width}px">'
+            f'<img src="{(shots / f"{name}.png").as_uri()}"></div>')
+
+
+def wordmark(width: int) -> str:
+    """The name's lettering, in cream."""
+    mark = (ROOT / "tools/icon/wanas-wordmark.svg").read_text()
+    word = re.sub(r'fill="#[0-9A-Fa-f]{6}"', 'fill="#F5F2E9"', mark, count=1)
+    return word.replace("<svg ", f'<svg style="width:{width}px;display:block" ', 1)
+
+
+def render(shots: pathlib.Path, height: int) -> None:
+    """The app's screens as PNGs in [shots], 1080 wide and 3 x [height] tall."""
+    subprocess.run([shutil.which("flutter") or "flutter", "test", "tools/readme/screens_test.dart"],
+                   cwd=ROOT, check=True,
+                   env={**os.environ, "SHOT_DIR": str(shots), "SHOT_HEIGHT": str(height)})
 
 
 def hero() -> str:
-    mark = (ROOT / "tools/icon/wanas-wordmark.svg").read_text()
-    word = re.sub(r'fill="#[0-9A-Fa-f]{6}"', 'fill="#F5F2E9"', mark, count=1)
-    word = word.replace("<svg ", '<svg style="width:470px;display:block" ', 1)
     chips = "".join(
         f'<span style="border:1px solid rgba(245,242,233,.3);border-radius:99px;'
         f'padding:7px 20px;font-size:21px">{c}</span>'
@@ -62,7 +73,7 @@ def hero() -> str:
   <div style="position:absolute;right:96px;top:118px;width:640px">
     <img src="{(OUT / "icon.png").as_uri()}" style="width:132px;display:block;
       border-radius:30px;box-shadow:0 0 0 1px rgba(245,242,233,.18)">
-    <div style="margin-top:40px">{word}</div>
+    <div style="margin-top:40px">{wordmark(470)}</div>
     <div style="font-size:24px;letter-spacing:6px;color:#E3A468;margin-top:22px;text-align:right"
       dir="ltr">WANAS ALMUSLIM</div>
     <div style="font-size:33px;line-height:1.7;margin-top:20px">رفيقك اليومي للقرآن والأذكار والصلاة</div>
@@ -86,13 +97,17 @@ def shoot(body: str, width: int, height: int, out: pathlib.Path, scratch: pathli
          f"--user-data-dir={scratch / 'profile'}", f"--window-size={width},{height + 200}",
          f"--screenshot={png}", page.as_uri()],
         check=True, capture_output=True)
-    Image.open(png).crop((0, 0, width, height)).save(out, "WEBP", quality=90, method=6)
+    picture = Image.open(png).crop((0, 0, width, height))
+    if out.suffix == ".webp":
+        picture.save(out, "WEBP", quality=90, method=6)
+    else:
+        # Google Play refuses transparency here.
+        picture.convert("RGB").save(out, "PNG")
     print(f"{out.relative_to(ROOT)}: {out.stat().st_size // 1024} KB")
 
 
 def main() -> None:
-    subprocess.run([shutil.which("flutter") or "flutter", "test", "tools/readme/screens_test.dart"],
-                   cwd=ROOT, check=True)
+    render(SHOTS, 780)
     with tempfile.TemporaryDirectory() as folder:
         scratch = pathlib.Path(folder)
         shoot(hero(), 1600, 760, OUT / "hero.webp", scratch)

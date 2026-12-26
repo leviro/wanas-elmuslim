@@ -1,0 +1,11 @@
+{
+  "name": "wanas-site",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "check": "node build.mjs && node check.mjs",
+    "release": "node build.mjs --release && node check.mjs",
+    "preview": "node preview.mjs"
+  }
+}
