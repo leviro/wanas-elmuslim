@@ -36,6 +36,7 @@ class AdhanChannel(private val activity: Activity, messenger: BinaryMessenger) {
                 }
                 "pickSound" -> pick(result)
                 "hasReciter" -> result.success(Recordings.present(activity))
+                "hasDhikrVoice" -> result.success(Recordings.hasPhrases(activity))
                 "missing" -> result.success(missing())
                 "request" -> {
                     request(call.arguments as String)

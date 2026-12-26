@@ -53,7 +53,7 @@ class DhikrPopup {
   /// Whether a phrase is also heard. Off until the user turns it on.
   final bool voice;
 
-  /// The sound file of each phrase that has one.
+  /// The sound file the user picked for a phrase, over the reciter's voice.
   final Map<String, String> sounds;
 
   DhikrPopup copyWith({
@@ -81,6 +81,7 @@ class DhikrPopup {
     'seconds': seconds,
     'left': left,
     'phrases': [...kPopupPhrases, ...own],
+    'voice': voice,
     'sounds': voice ? sounds : const <String, String>{},
   });
 

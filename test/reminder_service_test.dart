@@ -409,6 +409,9 @@ class FakeAdhanBackend implements AdhanBackend {
   bool reciter = false;
 
   @override
+  Future<bool> hasDhikrVoice() async => false;
+
+  @override
   Future<bool> hasReciter() async => reciter;
 
   @override

@@ -28,6 +28,7 @@ import android.view.WindowManager
 import android.widget.TextView
 import com.wanas.wanasmuslim.R
 import com.wanas.wanasmuslim.adhan.AdhanService
+import com.wanas.wanasmuslim.adhan.Recordings
 import kotlin.math.abs
 import kotlin.math.min
 import kotlin.random.Random
@@ -117,7 +118,9 @@ object DhikrPopup {
         val card = view.findViewById<View>(R.id.popup_card)
         val label = view.findViewById<TextView>(R.id.popup_text)
         label.typeface = font(app)
-        label.text = phrases.getString(Random.nextInt(phrases.length()))
+        // The built-in phrases come first, so theirs is also the voice's number.
+        val index = Random.nextInt(phrases.length())
+        label.text = phrases.getString(index)
         // The card stays within 300dp; 48dp of it is padding and the glyph.
         label.maxWidth = min((metrics.widthPixels * 0.9f).toInt(), px(300)) - px(48)
         fun measure() = view.measure(
@@ -219,8 +222,11 @@ object DhikrPopup {
             return
         }
         window = view
-        val sound = config(app)?.optJSONObject("sounds")?.optString(label.text.toString())
-        if (!sound.isNullOrEmpty()) speak(app, sound)
+        val current = config(app)
+        if (current?.optBoolean("voice") == true) {
+            val own = current.optJSONObject("sounds")?.optString(label.text.toString())
+            speak(app, own.orEmpty(), index)
+        }
         // Slides in a little from the nearer side. These animations follow the
         // phone's animation setting.
         card.alpha = 0f
@@ -254,9 +260,10 @@ object DhikrPopup {
 
     /**
      * Says the phrase on the notification volume, so a silent phone stays
-     * silent. Nothing is said over music or a video.
+     * silent. Nothing is said over music or a video. [path] is the user's own
+     * file for it; without one the reciter says it, if this build can.
      */
-    private fun speak(context: Context, path: String) {
+    private fun speak(context: Context, path: String, index: Int) {
         silence()
         if (context.getSystemService(AudioManager::class.java).isMusicActive) return
         val next = MediaPlayer()
@@ -267,7 +274,16 @@ object DhikrPopup {
                     .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                     .build(),
             )
-            next.setDataSource(path)
+            if (path.isNotEmpty()) {
+                next.setDataSource(path)
+            } else {
+                val recorded = Recordings.open(context, Recordings.phrase(index))
+                if (recorded == null) {
+                    next.release()
+                    return
+                }
+                next.setDataSource(recorded)
+            }
             next.setOnCompletionListener { silence() }
             next.prepare()
             next.start()

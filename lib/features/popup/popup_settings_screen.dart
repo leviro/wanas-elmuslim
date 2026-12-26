@@ -23,6 +23,7 @@ class _PopupSettingsScreenState extends State<PopupSettingsScreen>
     with WidgetsBindingObserver {
   /// Whether Android still has to be asked to draw over other apps.
   bool _needsPermission = false;
+  bool _recorded = false;
 
   AdhanBackend get _android =>
       AppScope.of(context).notifications?.adhan ?? const ChannelAdhanBackend();
@@ -48,11 +49,14 @@ class _PopupSettingsScreenState extends State<PopupSettingsScreen>
 
   Future<void> _check() async {
     if (!mounted) return;
-    final missing = await _android.missing();
+    final backend = _android;
+    final missing = await backend.missing();
+    final recorded = await backend.hasDhikrVoice();
     if (!mounted) return;
-    setState(
-      () => _needsPermission = missing.contains(AdhanPermission.overlay),
-    );
+    setState(() {
+      _needsPermission = missing.contains(AdhanPermission.overlay);
+      _recorded = recorded;
+    });
   }
 
   Future<void> _save(DhikrPopup value) async {
@@ -212,8 +216,9 @@ class _PopupSettingsScreenState extends State<PopupSettingsScreen>
               Card(
                 child: SwitchListTile(
                   title: const Text('صوت الذكر'),
-                  subtitle: const Text(
-                    'يُسمع مع النافذة على صوت الإشعارات، ويسكت في الوضع الصامت. اختر ملفًا لكل ذكر تريد سماعه.',
+                  subtitle: Text(
+                    'يُسمع مع النافذة على صوت الإشعارات، ويسكت في الوضع الصامت. '
+                    '${_recorded ? 'بصوت الشيخ حسام حسنين، ولك أن تختار ملفًا آخر لأي ذكر.' : 'اختر ملفًا لكل ذكر تريد سماعه.'}',
                   ),
                   value: popup.voice,
                   onChanged: (on) => _save(popup.copyWith(voice: on)),

@@ -99,6 +99,9 @@ abstract class AdhanBackend {
   /// Whether this build carries the reciter's adhan.
   Future<bool> hasReciter();
 
+  /// Whether this build has his voice for the floating reminder's phrases.
+  Future<bool> hasDhikrVoice();
+
   /// The permissions not given yet.
   Future<Set<AdhanPermission>> missing();
 
@@ -140,6 +143,10 @@ class ChannelAdhanBackend implements AdhanBackend {
 
   @override
   Future<bool> hasReciter() async => await _call<bool>('hasReciter') ?? false;
+
+  @override
+  Future<bool> hasDhikrVoice() async =>
+      await _call<bool>('hasDhikrVoice') ?? false;
 
   @override
   Future<Set<AdhanPermission>> missing() async {

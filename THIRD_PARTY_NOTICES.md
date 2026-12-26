@@ -97,9 +97,9 @@ Their licenses are shown in the app under Settings.
   [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
   Five reports are copied without their chains of narration.
 
-## Adhan by Sheikh Hossam Hassanein
+## Adhan and dhikr by Sheikh Hossam Hassanein
 
-Official builds play the adhan in the voice of Sheikh Hossam Hassanein
+Official builds play the adhan and the dhikr phrases in the voice of Sheikh Hossam Hassanein
 (الشيخ حسام حسنين). © 2026 Sheikh Hossam Hassanein, all rights reserved. The
 recordings may only be played inside Wanas AlMuslim: copying, sharing or using
 them elsewhere is not allowed without his written permission.

@@ -42,6 +42,7 @@ void main() {
     expect(popup.encodeForAndroid(), isNot(contains('/a.ogg')));
     final voiced = popup.copyWith(voice: true);
     expect(voiced.encodeForAndroid(), contains('/a.ogg'));
+    expect(voiced.encodeForAndroid(), contains('"voice":true'));
     expect(DhikrPopup.decode(voiced.encode()).sounds, popup.sounds);
     // A sound of a phrase that is gone goes with it.
     final gone = DhikrPopup.decode('{"sounds": {"ليس هنا": "/c.ogg"}}');

@@ -9,15 +9,20 @@ import javax.crypto.spec.IvParameterSpec
 import javax.crypto.spec.SecretKeySpec
 
 /**
- * The adhan in the voice of the reciter. It may only be played inside the app,
- * so it ships encrypted (tools/audio/seal.py) and is kept out of the
+ * The reciter's voice: the adhan, and the phrases of the floating reminder. It
+ * may only be played inside the app, so it ships encrypted (tools/audio/seal.py) and is kept out of the
  * repository; a build may not have it.
  */
 object Recordings {
     const val ADHAN = "adhan"
     const val FAJR = "adhan_fajr"
 
+    /** The reciter saying the built-in reminder phrase at [index]. */
+    fun phrase(index: Int) = "tasbih_${index + 1}"
+
     private fun path(name: String) = "sealed/$name.bin"
+
+    private fun keyed() = BuildConfig.AUDIO_KEY.length == 64
 
     private fun has(context: Context, name: String): Boolean = try {
         context.assets.open(path(name)).close()
@@ -27,11 +32,15 @@ object Recordings {
     }
 
     fun present(context: Context): Boolean =
-        BuildConfig.AUDIO_KEY.length == 64 && has(context, ADHAN) && has(context, FAJR)
+        keyed() && has(context, ADHAN) && has(context, FAJR)
+
+    /** Whether this build can say at least one reminder phrase. */
+    fun hasPhrases(context: Context): Boolean =
+        keyed() && context.assets.list("sealed").orEmpty().any { it.startsWith("tasbih_") }
 
     /** [name] in memory only; the plain sound is never written to disk. */
     fun open(context: Context, name: String): MediaDataSource? {
-        if (!present(context)) return null
+        if (!keyed() || !has(context, name)) return null
         val sealed = context.assets.open(path(name)).use { it.readBytes() }
         val key = BuildConfig.AUDIO_KEY.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
         val cipher = Cipher.getInstance("AES/CTR/NoPadding")

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Prepare and encrypt the recordings that may only be played inside the app.
 
-Reads adhan.opus and adhan-fajr.opus from a folder outside the repository,
-cleans and levels them, and writes android/app/src/main/assets/sealed/*.bin,
+Reads adhan.opus, adhan-fajr.opus and tasbih.opus from a folder outside the
+repository, cleans and levels them, and writes android/app/src/main/assets/sealed/*.bin,
 with the key in android/private.properties. Git ignores both outputs. The plain
 sound is never written inside the repository. See
 docs/adhan-recording-license.md.
@@ -23,6 +23,11 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 PROPERTIES = ROOT / "android/private.properties"
 SEALED = ROOT / "android/app/src/main/assets/sealed"
 RECORDINGS = {"adhan.opus": "adhan.bin", "adhan-fajr.opus": "adhan_fajr.bin"}
+# tasbih.opus says the phrases of the floating reminder with a pause between
+# them. For each spoken part, in order, this is its place (from 1) in
+# kPopupPhrases (lib/data/dhikr_popup.dart), or 0 to leave the part out. It is
+# set by ear; while empty, a build has no spoken reminder of its own.
+TASBIH_ORDER: tuple[int, ...] = ()
 
 
 def key() -> str:
@@ -62,21 +67,64 @@ def clean(recording: pathlib.Path, out: pathlib.Path) -> None:
         check=True)
 
 
+def spoken(recording: pathlib.Path) -> list[tuple[float, float]]:
+    """The parts of [recording] that have a voice, between its pauses."""
+    heard = subprocess.run(
+        ["ffmpeg", "-hide_banner", "-nostats", "-i", str(recording), "-af",
+         "silencedetect=noise=-30dB:d=0.35", "-f", "null", "-"],
+        capture_output=True, text=True, check=True).stderr
+    starts = [float(v) for v in re.findall(r"silence_end: ([\d.]+)", heard)]
+    ends = [float(v) for v in re.findall(r"silence_start: ([\d.]+)", heard)]
+    # A click between two pauses is not a phrase.
+    return [(a, b) for a in starts
+            for b in [min((e for e in ends if e > a), default=None)]
+            if b is not None and b - a >= 0.5]
+
+
+def cut(recording: pathlib.Path, part: tuple[float, float], out: pathlib.Path) -> None:
+    """One phrase on its own. It is loud enough already; only peaks are held."""
+    start, end = max(part[0] - 0.1, 0), part[1] + 0.2
+    chain = (f"atrim={start:.2f}:{end:.2f},asetpts=PTS-STARTPTS,"
+             "afade=t=in:d=0.03,areverse,afade=t=in:d=0.08,areverse,"
+             "alimiter=limit=0.80:attack=5:release=80:level=false")
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-y", "-i", str(recording), "-af", chain,
+         "-ac", "1", "-ar", "44100", "-c:a", "libvorbis", "-q:a", "4", str(out)],
+        check=True)
+
+
+def seal(sound: pathlib.Path, name: str, value: str) -> None:
+    iv = secrets.token_bytes(16)
+    sealed = subprocess.run(
+        ["openssl", "enc", "-aes-256-ctr", "-K", value, "-iv", iv.hex()],
+        input=sound.read_bytes(), capture_output=True, check=True).stdout
+    (SEALED / name).write_bytes(iv + sealed)
+    print(f"{name}: {len(sealed)} bytes")
+
+
 def main() -> None:
     source = pathlib.Path(sys.argv[1] if len(sys.argv) > 1
                           else "~/Documents/wanas-private-audio/originals").expanduser()
     SEALED.mkdir(parents=True, exist_ok=True)
     value = key()
     with tempfile.TemporaryDirectory() as scratch:
+        ready = pathlib.Path(scratch) / "ready.ogg"
         for name, out in RECORDINGS.items():
-            ready = pathlib.Path(scratch) / "ready.ogg"
             clean(source / name, ready)
-            iv = secrets.token_bytes(16)
-            sealed = subprocess.run(
-                ["openssl", "enc", "-aes-256-ctr", "-K", value, "-iv", iv.hex()],
-                input=ready.read_bytes(), capture_output=True, check=True).stdout
-            (SEALED / out).write_bytes(iv + sealed)
-            print(f"{out}: {len(sealed)} bytes")
+            seal(ready, out, value)
+        for old in SEALED.glob("tasbih_*.bin"):
+            old.unlink()
+        if not TASBIH_ORDER:
+            print("tasbih: TASBIH_ORDER is not set, left out")
+            return
+        tasbih = source / "tasbih.opus"
+        parts = spoken(tasbih)
+        if len(parts) != len(TASBIH_ORDER):
+            sys.exit(f"tasbih: {len(parts)} spoken parts, {len(TASBIH_ORDER)} in TASBIH_ORDER")
+        for part, place in zip(parts, TASBIH_ORDER):
+            if place:
+                cut(tasbih, part, ready)
+                seal(ready, f"tasbih_{place}.bin", value)
 
 
 if __name__ == "__main__":
