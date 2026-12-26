@@ -420,8 +420,11 @@ function checkExternal() {
   for (const doc of docs) {
     for (const tag of doc.tags) {
       const attrs = tag.attrs;
-      if (tag.name === 'script' && (attrs.type || '').toLowerCase() !== 'application/ld+json') {
-        fail(doc.rel, '<script> is not allowed (only application/ld+json)');
+      // The one script is our own stage, and only on the home pages.
+      const stage = /^\/assets\/js\/stage-[0-9a-f]{8}\.js$/.test(attrs.src || '')
+        && ['index.html', 'en/index.html'].includes(doc.rel);
+      if (tag.name === 'script' && !stage && (attrs.type || '').toLowerCase() !== 'application/ld+json') {
+        fail(doc.rel, '<script> is not allowed (only application/ld+json and the home stage)');
       }
       if (tag.name === 'style') fail(doc.rel, '<style> is not allowed');
       if (tag.name === 'iframe') fail(doc.rel, '<iframe> is not allowed');

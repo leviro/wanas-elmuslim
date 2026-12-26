@@ -205,7 +205,8 @@ function renderHomeMain({ page, blocks, imageDimensions }) {
       const media = sec.blocks.filter((b) => b.type === 'gallery');
       const copy = sec.blocks.filter((b) => b.type !== 'gallery');
       const flip = index % 2 ? ' chapter-flip' : '';
-      return `<section class="chapter sky-${skies[index]}${flip}">
+      return `<div class="page">
+<section class="chapter sky-${skies[index]}${flip}">
 <span class="orb" aria-hidden="true"></span>
 <div class="container chapter-inner">
 <div class="chapter-copy">
@@ -216,7 +217,8 @@ ${renderBlocks(copy, opts)}
 ${renderBlocks(media, { ...opts, lazy: true })}
 </div>
 </div>
-</section>`;
+</section>
+</div>`;
     })
     .join('\n');
 
@@ -239,7 +241,13 @@ ${renderBlocks(media, { ...opts, lazy: true })}
     })
     .join('\n');
 
-  return `<section class="hero">
+  return `<div class="sky-stack" aria-hidden="true">
+<span class="sky-layer hero"></span>
+${skies.map((sky) => `<span class="sky-layer sky-${sky}"></span>`).join('\n')}
+<span class="stage-orb"></span>
+</div>
+<div class="page">
+<section class="hero">
 <span class="orb" aria-hidden="true"></span>
 <div class="container hero-inner">
 <div class="hero-copy">
@@ -251,6 +259,7 @@ ${heroMediaHtml}
 </div>
 </div>
 </section>
+</div>
 ${chaptersHtml}
 <div class="container home-content">
 ${sectionsHtml}
@@ -272,7 +281,7 @@ function splitByH3(blocks) {
   return { intro, items };
 }
 
-export function renderPage({ page, blocks, faqItems, config, cssHref, imageDimensions, origin }) {
+export function renderPage({ page, blocks, faqItems, config, cssHref, jsHref, imageDimensions, origin }) {
   const lang = page.lang;
   const dir = lang === 'ar' ? 'rtl' : 'ltr';
   const ui = UI[lang];
@@ -332,6 +341,10 @@ export function renderPage({ page, blocks, faqItems, config, cssHref, imageDimen
     `<meta property="og:site_name" content="${escapeHtml(ui.siteName)}">`,
     '<meta name="twitter:card" content="summary_large_image">',
   );
+
+  if (page.isHome) {
+    headLines.push(`<script src="${escapeHtml(jsHref)}" defer></script>`);
+  }
 
   const jsonLd = buildJsonLd({ page, h1Text, faqItems, config, origin });
   if (jsonLd) {

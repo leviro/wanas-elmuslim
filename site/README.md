@@ -1,7 +1,8 @@
 # wanas-elmuslim.com
 
 The website of Wanas AlMuslim: static HTML built by Node with no dependencies,
-for Cloudflare Pages. No client JavaScript, no external requests.
+for Cloudflare Pages. One small script of its own (`assets/stage.js`, the home page's animation), no
+external requests. Without it the chapters follow one another.
 
 ## Commands
 

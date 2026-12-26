@@ -1136,6 +1136,514 @@ tbody tr:last-child td {
   }
 }
 
+/* Pages of the day. On the home page each chapter fills one screen. */
+.page {
+  display: grid;
+  min-block-size: 100svh;
+}
+
+.page > section {
+  display: grid;
+  align-content: center;
+  margin: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding-block: clamp(1.25rem, 5svh, 4rem);
+}
+
+/* The header lies over the first page so that page starts at the very top. */
+:root:has(.page) .site-header {
+  position: absolute;
+  inset-inline: 0;
+  z-index: 20;
+  background: transparent;
+  border-block-end: 0;
+}
+
+.page > .hero {
+  padding-block-start: clamp(5rem, 10svh, 6.5rem);
+}
+
+/* Phones are sized by the height of the screen, so a page fits on it. */
+.page .hero-media .gallery img {
+  inline-size: auto;
+  block-size: min(46svh, 52rem);
+}
+
+.page .chapter-media img:only-child {
+  flex: 0 0 auto;
+  inline-size: auto;
+  block-size: 49svh;
+}
+
+.page .chapter:not(.sky-night) .chapter-media .gallery:has(img:nth-child(2)) {
+  max-inline-size: 100%;
+}
+
+.page .chapter:not(.sky-night) .chapter-media img:first-child:not(:only-child),
+.page .chapter:not(.sky-night) .chapter-media img:nth-child(2) {
+  flex: 0 0 auto;
+  inline-size: auto;
+  block-size: 45svh;
+}
+
+.page .chapter:not(.sky-night) .chapter-media img:nth-child(2) {
+  margin-inline-start: -3.5rem;
+  block-size: 41svh;
+}
+
+.page .sky-night .gallery {
+  max-inline-size: min(100%, 40svh);
+  margin-inline: auto;
+  gap: 0.5rem;
+  padding: 0.75rem;
+}
+
+.page .chapter-inner {
+  gap: clamp(1rem, 3svh, 2.5rem);
+}
+
+.page .chapter-copy {
+  padding: clamp(1rem, 2.4svh, 2.35rem);
+}
+
+.page .chapter h2 {
+  margin-block-end: 0.5rem;
+  font-size: clamp(1.4rem, 3.6svh, 2.5rem);
+}
+
+.page .chapter p,
+.page .chapter li {
+  font-size: clamp(0.92rem, 2.1svh, 1.1rem);
+  line-height: 1.55;
+}
+
+.page .chapter p {
+  margin-block-end: 0.6rem;
+}
+
+.page .chapter li + li {
+  margin-block-start: 0.3rem;
+}
+
+/* The first page on a phone holds the mark, the promise and the app at once. */
+@media (max-width: 59.99rem) {
+  .page .hero-inner {
+    gap: clamp(0.75rem, 2svh, 2rem);
+  }
+
+  .page .hero-copy {
+    gap: clamp(0.45rem, 1.2svh, 1rem);
+  }
+
+  .page .hero-mark {
+    display: none;
+  }
+
+  .page .hero h1 {
+    font-size: clamp(1.65rem, 4.4svh, 2.6rem);
+  }
+
+  .page .hero-tagline {
+    font-size: clamp(0.9rem, 2.1svh, 1.1rem);
+    line-height: 1.6;
+  }
+
+  .page .play-status {
+    padding-block: 0.5rem;
+    margin-block-start: 0;
+  }
+
+  .page .hero-media .gallery img {
+    block-size: 43svh;
+  }
+}
+
+@media (min-width: 60rem) {
+  .page > section {
+    padding-block: clamp(2rem, 7svh, 6rem);
+  }
+
+  .page > .hero {
+    padding-block-start: clamp(5.5rem, 11svh, 7rem);
+  }
+
+  .page .hero-media .gallery img {
+    block-size: min(76svh, 52rem);
+  }
+
+  .page .chapter-media img:only-child {
+    block-size: min(78svh, 50rem);
+  }
+
+  .page .chapter:not(.sky-night) .chapter-media img:first-child:not(:only-child) {
+    block-size: min(70svh, 46rem);
+  }
+
+  .page .chapter:not(.sky-night) .chapter-media img:nth-child(2) {
+    block-size: min(64svh, 42rem);
+    margin-inline-start: -5rem;
+  }
+
+  .page .sky-night .gallery {
+    max-inline-size: min(36rem, 74svh);
+    gap: 1rem;
+    padding: 1.25rem;
+  }
+}
+
+/* With the script the chapters share one screen and change on it: the skies
+   melt into each other, the moon becomes the sun, and each screen of the app
+   gives way to the next. */
+.sky-stack {
+  display: none;
+}
+
+.stage {
+  scroll-snap-type: y mandatory;
+}
+
+.stage .page {
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+
+/* The facts and questions slide up over the last scene and scroll freely. */
+.stage .home-content,
+.stage .site-footer {
+  position: relative;
+  z-index: 5;
+  background-color: var(--bg);
+}
+
+.stage .home-content {
+  max-inline-size: none;
+  padding-inline: max(1.125rem, (100% - var(--container)) / 2);
+  scroll-snap-align: start;
+}
+
+.stage .site-footer {
+  scroll-snap-align: end;
+}
+
+.stage .sky-stack {
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  background-color: #060C20;
+}
+
+.stage .sky-layer {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  border-radius: 0;
+  box-shadow: none;
+  opacity: 0;
+  transition: opacity 1s ease;
+}
+
+.stage[data-scene="0"] .sky-layer:nth-child(-n + 1),
+.stage[data-scene="1"] .sky-layer:nth-child(-n + 2),
+.stage[data-scene="2"] .sky-layer:nth-child(-n + 3),
+.stage[data-scene="3"] .sky-layer:nth-child(-n + 4),
+.stage[data-scene="4"] .sky-layer:nth-child(-n + 5),
+.stage[data-scene="5"] .sky-layer:nth-child(-n + 6),
+.stage[data-scene="6"] .sky-layer:nth-child(-n + 7) {
+  opacity: 1;
+}
+
+.stage-orb {
+  position: absolute;
+  inline-size: 4rem;
+  block-size: 4rem;
+  border-radius: 50%;
+  inset-inline-start: 80%;
+  inset-block-start: 9rem;
+  transition:
+    inset-inline-start 1.2s cubic-bezier(0.65, 0, 0.25, 1),
+    inset-block-start 1.2s cubic-bezier(0.65, 0, 0.25, 1),
+    box-shadow 1.2s ease;
+}
+
+.stage[data-scene="0"] .stage-orb {
+  inset-inline-start: 80%;
+  inset-block-start: 5.5rem;
+  background-color: transparent;
+  box-shadow:
+    inset -0.95rem 0.45rem 0 0 #FFF4D2,
+    0 0 0 0 rgba(255, 240, 184, 0),
+    0 0 0 0 rgba(255, 240, 184, 0);
+}
+
+.stage[data-scene="1"] .stage-orb {
+  inset-inline-start: 7%;
+  inset-block-start: 3rem;
+  background-color: transparent;
+  box-shadow:
+    inset -0.95rem 0.45rem 0 0 #FFF4D2,
+    0 0 0 0 rgba(255, 240, 184, 0),
+    0 0 0 0 rgba(255, 240, 184, 0);
+}
+
+.stage[data-scene="2"] .stage-orb {
+  inset-inline-start: 20%;
+  inset-block-start: 2.5rem;
+  background-color: transparent;
+  box-shadow:
+    inset -4.4rem 0 0 0 #FFEBA8,
+    0 0 0 1.15rem rgba(255, 240, 184, 0.28),
+    0 0 0 2.5rem rgba(255, 240, 184, 0.13);
+}
+
+.stage[data-scene="3"] .stage-orb {
+  inset-inline-start: 47%;
+  inset-block-start: 1.25rem;
+  background-color: transparent;
+  box-shadow:
+    inset -4.4rem 0 0 0 #FFEBA8,
+    0 0 0 1.15rem rgba(255, 240, 184, 0.28),
+    0 0 0 2.5rem rgba(255, 240, 184, 0.13);
+}
+
+.stage[data-scene="4"] .stage-orb {
+  inset-inline-start: 70%;
+  inset-block-start: 2.5rem;
+  background-color: transparent;
+  box-shadow:
+    inset -4.4rem 0 0 0 #FFEBA8,
+    0 0 0 1.15rem rgba(255, 240, 184, 0.28),
+    0 0 0 2.5rem rgba(255, 240, 184, 0.13);
+}
+
+.stage[data-scene="5"] .stage-orb {
+  inset-inline-start: 85%;
+  inset-block-start: 4rem;
+  background-color: transparent;
+  box-shadow:
+    inset -4.4rem 0 0 0 #FFB554,
+    0 0 0 1.25rem rgba(255, 196, 107, 0.26),
+    0 0 0 2.75rem rgba(255, 168, 86, 0.13);
+}
+
+.stage[data-scene="6"] .stage-orb {
+  inset-inline-start: 10%;
+  inset-block-start: 2.5rem;
+  background-color: transparent;
+  box-shadow:
+    inset -0.95rem 0.45rem 0 0 #FFF4D2,
+    0 0 0 0 rgba(255, 240, 184, 0),
+    0 0 0 0 rgba(255, 240, 184, 0);
+}
+
+.stage .page > section {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  min-block-size: 0;
+  background: none;
+  visibility: hidden;
+  transition: visibility 0s linear 0.6s;
+}
+
+.stage .page > section .orb {
+  display: none;
+}
+
+.stage .page.is-active > section {
+  visibility: visible;
+  transition: visibility 0s;
+}
+
+/* Words leave first, then the next ones settle in. */
+.stage .chapter-copy,
+.stage .hero-copy {
+  opacity: 0;
+  translate: 0 2.25rem;
+  transition: opacity 0.3s ease, translate 0.45s ease;
+}
+
+.stage .is-active .chapter-copy,
+.stage .is-active .hero-copy {
+  opacity: 1;
+  translate: 0 0;
+  transition:
+    opacity 0.7s ease 0.4s,
+    translate 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) 0.4s;
+}
+
+/* One screen swings away as the next swings into its place. */
+.stage .chapter-media,
+.stage .hero-media {
+  perspective: 1200px;
+  filter: blur(14px);
+  transition: filter 0.45s ease;
+}
+
+.stage .is-active .chapter-media,
+.stage .is-active .hero-media {
+  filter: blur(0);
+  transition: filter 0.8s ease 0.3s;
+}
+
+.stage .chapter-media img,
+.stage .hero-media img {
+  opacity: 0;
+  translate: 0 1.5rem;
+  scale: 1.07;
+  rotate: y 28deg;
+  transition:
+    opacity 0.4s ease,
+    translate 0.5s ease,
+    scale 0.5s ease,
+    rotate 0.5s ease;
+}
+
+.stage .is-active .chapter-media img,
+.stage .is-active .hero-media img {
+  opacity: 1;
+  translate: 0 0;
+  scale: 1;
+  rotate: y 0deg;
+  transition:
+    opacity 0.7s ease 0.3s,
+    translate 1s cubic-bezier(0.2, 0.8, 0.2, 1) 0.3s,
+    scale 1s cubic-bezier(0.2, 0.8, 0.2, 1) 0.3s,
+    rotate 1s cubic-bezier(0.2, 0.8, 0.2, 1) 0.3s;
+}
+
+.stage .chapter-media img:nth-child(2) {
+  translate: 0 4rem;
+}
+
+.stage .is-active .chapter-media img:nth-child(2) {
+  translate: 0 0;
+  transition-delay: 0.55s;
+}
+
+.stage .is-active .sky-night .gallery img:nth-child(3) {
+  transition-delay: 0.7s;
+}
+
+.stage .is-active .sky-night .gallery img:nth-child(4) {
+  transition-delay: 0.85s;
+}
+
+/* Every scene keeps the words and the phone in the same places. */
+.stage .chapter-flip .chapter-copy {
+  order: 0;
+}
+
+@media (max-width: 59.99rem) {
+  .stage .chapter-inner,
+  .stage .hero-inner {
+    block-size: 100%;
+    grid-template-rows: minmax(0, 1fr) auto;
+    align-content: stretch;
+  }
+
+  .stage .page > section {
+    align-content: stretch;
+  }
+
+  .stage .chapter-copy,
+  .stage .hero-copy {
+    align-self: center;
+  }
+
+  /* A strip of sky stays clear above the words for the sun to cross. */
+  .stage .page > section {
+    padding-block: 5.25rem 0.75rem;
+  }
+
+  .stage .page > .hero {
+    padding-block-start: clamp(5rem, 10svh, 6.5rem);
+  }
+
+  .stage .page .hero-media .gallery img,
+  .stage .page .chapter-media img:only-child {
+    block-size: 42svh;
+  }
+
+  .stage .page .chapter:not(.sky-night) .chapter-media img:first-child:not(:only-child) {
+    block-size: 40svh;
+  }
+
+  .stage .page .chapter:not(.sky-night) .chapter-media img:nth-child(2) {
+    block-size: 36svh;
+  }
+
+  .stage .page .sky-night .gallery {
+    max-inline-size: min(100%, 36svh);
+  }
+
+  .stage .stage-orb {
+    inline-size: 3.25rem;
+    block-size: 3.25rem;
+  }
+
+  .stage:not([data-scene="0"]) .stage-orb {
+    inset-block-start: 1.1rem;
+  }
+
+  .stage[data-scene="3"] .stage-orb {
+    inset-block-start: 0.6rem;
+  }
+
+  .stage[data-scene="5"] .stage-orb {
+    inset-block-start: 1.6rem;
+  }
+}
+
+@media (min-width: 60rem) {
+  .stage .hero-inner,
+  .stage .chapter-inner,
+  .stage .chapter-flip .chapter-inner {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 4rem;
+  }
+
+  .stage .page .hero-media .gallery img,
+  .stage .page .chapter-media img:only-child {
+    block-size: min(78svh, 50rem);
+  }
+}
+
+/* A pointer over the app, a card or a question lifts it. */
+@media (hover: hover) {
+  .chapter-media img,
+  .hero-media img,
+  .faq-item,
+  .chapter-copy,
+  .play-status {
+    transition: translate 0.35s ease, scale 0.35s ease, box-shadow 0.35s ease;
+  }
+
+  .chapter-media img:hover,
+  .hero-media img:hover,
+  .stage .is-active .chapter-media img:hover,
+  .stage .is-active .hero-media img:hover {
+    translate: 0 -0.75rem;
+    scale: 1.04;
+    z-index: 3;
+    transition: translate 0.35s ease, scale 0.35s ease;
+  }
+
+  .faq-item:hover,
+  .play-status:hover {
+    translate: 0 -0.3rem;
+  }
+
+  .chapter-copy:hover {
+    box-shadow:
+      0 30px 60px rgba(5, 10, 26, 0.32),
+      inset 0 0 0 1px rgba(227, 164, 104, 0.55);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

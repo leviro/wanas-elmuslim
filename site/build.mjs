@@ -18,7 +18,7 @@ const IOS_BUNDLE_ID = 'com.wanas.elmuslim';
 
 const SECURITY_HEADERS = {
   'Content-Security-Policy':
-    "default-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    "default-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
   'Strict-Transport-Security': 'max-age=31536000',
   'X-Content-Type-Options': 'nosniff',
   'X-Frame-Options': 'DENY',
@@ -327,6 +327,11 @@ function generateHeaders(pages) {
   ]);
 
   blocks.push([
+    '/assets/js/*',
+    '  Cache-Control: public, max-age=31536000, immutable',
+  ]);
+
+  blocks.push([
     '/assets/fonts/*',
     '  Cache-Control: public, max-age=31536000',
   ]);
@@ -473,6 +478,11 @@ function main() {
   writeOut(`assets/css/${cssFilename}`, cssSource);
   const cssHref = `/assets/css/${cssFilename}`;
 
+  const jsSource = fs.readFileSync(path.join(SITE_DIR, 'assets', 'stage.js'), 'utf8');
+  const jsHash = createHash('sha256').update(jsSource).digest('hex').slice(0, 8);
+  const jsHref = `/assets/js/stage-${jsHash}.js`;
+  writeOut(jsHref.slice(1), jsSource);
+
   copyDirFiles(
     path.join(SITE_DIR, 'assets', 'img'),
     path.join(DIST_DIR, 'assets', 'img'),
@@ -542,6 +552,7 @@ function main() {
       faqItems,
       config,
       cssHref,
+      jsHref,
       imageDimensions: IMAGE_DIMENSIONS,
       origin: ORIGIN,
     });
