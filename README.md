@@ -50,8 +50,8 @@ no account, no server, no ads and no tracking.
 | Journey | A private 14-day view of pages read, dhikr repetitions and wird. No points or rankings. |
 | Privacy | Local storage only. Export or delete everything from Settings. |
 
-Not included yet: recitation audio, translations, tafsir. The iOS project has
-not been tested on a device yet.
+Not included yet: recitation audio, translations, tafsir. The iOS project
+compiles and has not been run on a device yet.
 
 ## Content status
 

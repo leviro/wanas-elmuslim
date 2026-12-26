@@ -118,8 +118,8 @@ therefore shows the manual steps, and offers one tap adding elsewhere only.
 
 ## iOS
 
-`ios/` holds the iOS app. It has been generated and configured, and has not yet
-been compiled or run.
+`ios/` holds the iOS app. It compiles in the `iOS build` workflow (first on
+2026-12-26) and has not yet been run on a device.
 
 iOS runs none of the app's Android code, so it differs:
 

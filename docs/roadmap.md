@@ -27,7 +27,6 @@ the last is refused, open the battery settings list instead of asking directly.
 
 ## Needed before the App Store
 
-- A Mac, or the manual `iOS build` workflow, to compile it for the first time.
 - An Apple Developer account for signing, TestFlight and release.
 - A test on an iPhone: permission, adhan sound, location, sharing.
 - Tip products in App Store Connect with the same identifiers as Google Play.
