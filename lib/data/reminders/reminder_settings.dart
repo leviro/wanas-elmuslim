@@ -310,6 +310,7 @@ class ReminderSettings {
     this.custom = const [],
     this.alarmClock = false,
     this.adhanVolume = 100,
+    this.stopOnVolume = false,
   });
 
   final Map<PrayerKind, PrayerAlert> prayers;
@@ -334,6 +335,9 @@ class ReminderSettings {
   /// own volume comes back afterwards. Null never touches it.
   final int? adhanVolume;
 
+  /// Whether a press of either volume key silences the adhan.
+  final bool stopOnVolume;
+
   PrayerAlert alert(PrayerKind kind) => prayers[kind] ?? const PrayerAlert();
 
   /// Whether anything at all would be scheduled.
@@ -357,6 +361,7 @@ class ReminderSettings {
     List<CustomReminder>? custom,
     bool? alarmClock,
     int? Function()? adhanVolume,
+    bool? stopOnVolume,
   }) => ReminderSettings(
     prayers: prayers ?? this.prayers,
     morning: morning ?? this.morning,
@@ -368,6 +373,7 @@ class ReminderSettings {
     custom: custom ?? this.custom,
     alarmClock: alarmClock ?? this.alarmClock,
     adhanVolume: adhanVolume == null ? this.adhanVolume : adhanVolume(),
+    stopOnVolume: stopOnVolume ?? this.stopOnVolume,
   );
 
   String encode() => jsonEncode({
@@ -384,6 +390,7 @@ class ReminderSettings {
     'custom': [for (final c in custom) c.toJson()],
     'alarmClock': alarmClock,
     'adhanVolume': adhanVolume,
+    'stopOnVolume': stopOnVolume,
   });
 
   /// Damaged or missing data gives the all-off defaults.
@@ -414,6 +421,7 @@ class ReminderSettings {
         adhanVolume: j.containsKey('adhanVolume')
             ? j['adhanVolume'] as int?
             : d.adhanVolume,
+        stopOnVolume: j['stopOnVolume'] == true,
       );
     } on FormatException {
       return const ReminderSettings();

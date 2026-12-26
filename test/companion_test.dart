@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wanasmuslim/core/dates.dart';
 import 'package:wanasmuslim/data/companion.dart';
+import 'package:wanasmuslim/data/prayer/prayer_calculator.dart';
 import 'package:wanasmuslim/data/prayer/prayer_config.dart';
 import 'package:wanasmuslim/data/prayer/prayer_kind.dart';
 import 'package:wanasmuslim/data/reminders/reminder_plan.dart';
@@ -92,9 +93,15 @@ void main() {
         if (r.unless == 'adhkar:morning') r.at,
     ];
     final hourly = morning(const AdhkarNudge());
-    // After sunrise, about 6:50 in Cairo, and hourly until about noon.
-    expect(hourly.first.hour, 7);
-    expect(hourly.last.hour, lessThan(12));
+    // A quarter of an hour after sunrise, then hourly until Dhuhr, in
+    // whatever time zone the tests run.
+    final times = prayerDayFor(const PrayerConfig(), day).times;
+    final sun = times[PrayerKind.sunrise]!.toLocal();
+    expect(
+      hourly.first,
+      DateTime(sun.year, sun.month, sun.day, sun.hour, sun.minute + 15),
+    );
+    expect(hourly.last.isBefore(times[PrayerKind.dhuhr]!.toLocal()), isTrue);
     expect(hourly[1].difference(hourly[0]).inMinutes, 60);
     expect(morning(const AdhkarNudge(times: [8 * 60, 9 * 60 + 30])), [
       DateTime(2026, 12, 25, 8),

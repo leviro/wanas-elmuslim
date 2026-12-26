@@ -16,6 +16,7 @@ data class AdhanItem(
     val volume: Int?,
     val unless: String? = null,
     val link: String? = null,
+    val stopOnVolume: Boolean = false,
 ) {
     fun toJson(): String = JSONObject()
         .put("at", at)
@@ -30,6 +31,7 @@ data class AdhanItem(
         .putOpt("volume", volume)
         .putOpt("unless", unless)
         .putOpt("link", link)
+        .put("stopOnVolume", stopOnVolume)
         .toString()
 
     companion object {
@@ -46,6 +48,7 @@ data class AdhanItem(
             volume = (map["volume"] as Number?)?.toInt(),
             unless = map["unless"] as String?,
             link = map["link"] as String?,
+            stopOnVolume = map["stopOnVolume"] == true,
         )
 
         fun parse(json: String): AdhanItem {

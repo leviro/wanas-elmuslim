@@ -12,6 +12,9 @@ import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.media.MediaPlayer
+import android.media.VolumeProvider
+import android.media.session.MediaSession
+import android.media.session.PlaybackState
 import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
@@ -33,6 +36,7 @@ class AdhanService : Service() {
     private var item: AdhanItem? = null
     private var restoreVolume: Int? = null
     private var focus: AudioFocusRequest? = null
+    private var keys: MediaSession? = null
     private val handler = Handler(Looper.getMainLooper())
     private val giveUp = Runnable { finish() }
 
@@ -102,6 +106,29 @@ class AdhanService : Service() {
             }
         } catch (_: Exception) {
             null
+        }
+        if (next.stopOnVolume && player != null) listenForVolumeKeys()
+    }
+
+    /**
+     * A session that claims the volume keys while the alert sounds, so a press
+     * reaches the app even with the screen off.
+     */
+    private fun listenForVolumeKeys() {
+        keys = MediaSession(this, "adhan").apply {
+            setPlaybackState(
+                PlaybackState.Builder()
+                    .setState(PlaybackState.STATE_PLAYING, 0, 1f)
+                    .build(),
+            )
+            setPlaybackToRemote(
+                object : VolumeProvider(VOLUME_CONTROL_RELATIVE, 1, 0) {
+                    override fun onAdjustVolume(direction: Int) {
+                        if (direction != 0) finish()
+                    }
+                },
+            )
+            isActive = true
         }
     }
 
@@ -192,6 +219,8 @@ class AdhanService : Service() {
     }
 
     private fun release() {
+        keys?.release()
+        keys = null
         player?.release()
         player = null
         val audio = getSystemService(AudioManager::class.java)

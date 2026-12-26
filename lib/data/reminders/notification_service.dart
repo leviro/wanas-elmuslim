@@ -446,5 +446,6 @@ AdhanAlarm adhanAlarm(
     sound: style.sound,
     // The short notice before the adhan keeps the phone's own volume.
     volume: event == AlertEvent.before ? null : settings.adhanVolume,
+    stopOnVolume: settings.stopOnVolume,
   );
 }

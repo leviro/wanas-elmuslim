@@ -49,25 +49,35 @@
         android:layout_height="48dp"
         android:contentDescription="@string/adhan_volume" />
 
-    <Button
-        android:id="@+id/adhan_stop"
+    <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="64dp"
-        android:layout_marginTop="16dp"
-        android:background="@drawable/adhan_button"
-        android:stateListAnimator="@null"
-        android:text="@string/adhan_stop"
-        android:textColor="#F5F2EA"
-        android:textSize="20sp" />
+        android:layout_height="wrap_content"
+        android:layout_marginTop="20dp"
+        android:baselineAligned="false"
+        android:orientation="horizontal">
 
-    <Button
-        android:id="@+id/adhan_hide"
-        android:layout_width="match_parent"
-        android:layout_height="52dp"
-        android:layout_marginTop="10dp"
-        android:background="@drawable/adhan_button"
-        android:stateListAnimator="@null"
-        android:text="@string/adhan_hide"
-        android:textColor="#E3A468"
-        android:textSize="16sp" />
+        <Button
+            android:id="@+id/adhan_stop"
+            android:layout_width="0dp"
+            android:layout_height="60dp"
+            android:layout_weight="2"
+            android:background="@drawable/adhan_stop_button"
+            android:stateListAnimator="@null"
+            android:text="@string/adhan_stop"
+            android:textColor="#122240"
+            android:textSize="18sp"
+            android:textStyle="bold" />
+
+        <Button
+            android:id="@+id/adhan_hide"
+            android:layout_width="0dp"
+            android:layout_height="60dp"
+            android:layout_marginStart="12dp"
+            android:layout_weight="1"
+            android:background="@drawable/adhan_hide_button"
+            android:stateListAnimator="@null"
+            android:text="@string/adhan_hide"
+            android:textColor="#F5F2EA"
+            android:textSize="16sp" />
+    </LinearLayout>
 </LinearLayout>

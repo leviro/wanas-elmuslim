@@ -361,6 +361,21 @@ void main() {
     },
   );
 
+  test('the volume keys stop the adhan only when asked to', () {
+    AdhanAlarm alarm(ReminderSettings settings) => adhanAlarm(
+      settings,
+      PrayerKind.fajr,
+      event: AlertEvent.adhan,
+      at: DateTime(2026, 12, 25, 5),
+      title: 't',
+      body: 'b',
+    );
+    expect(alarm(const ReminderSettings()).stopOnVolume, isFalse);
+    const on = ReminderSettings(stopOnVolume: true);
+    expect(alarm(on).toJson()['stopOnVolume'], isTrue);
+    expect(ReminderSettings.decode(on.encode()).stopOnVolume, isTrue);
+  });
+
   test('the adhan volume is full by default and can follow the phone', () {
     expect(const ReminderSettings().adhanVolume, 100);
     // Saved before the setting existed.

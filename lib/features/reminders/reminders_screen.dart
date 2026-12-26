@@ -502,6 +502,18 @@ class _RemindersScreenState extends State<RemindersScreen>
                         ),
                       ),
                     ),
+                    const SizedBox(height: 8),
+                    Card(
+                      child: SwitchListTile(
+                        title: const Text('زرار الصوت يقفل الأذان'),
+                        subtitle: const Text(
+                          'ضغطة على رفع الصوت أو خفضه توقف الأذان والإقامة.',
+                        ),
+                        value: settings.stopOnVolume,
+                        onChanged: (bool on) =>
+                            _save(settings.copyWith(stopOnVolume: on)),
+                      ),
+                    ),
                     const SizedBox(height: 24),
                   ],
                   sectionTitle('الأذكار', Icons.auto_awesome),

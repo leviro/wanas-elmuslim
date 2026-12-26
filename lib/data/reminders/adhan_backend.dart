@@ -19,6 +19,7 @@ class AdhanAlarm {
     this.alarmClock = true,
     this.sound,
     this.volume,
+    this.stopOnVolume = false,
     this.unless,
     this.link,
   });
@@ -45,6 +46,9 @@ class AdhanAlarm {
   /// 0 to 100 of the alarm volume; null keeps the phone's own.
   final int? volume;
 
+  /// A volume key silences it.
+  final bool stopOnVolume;
+
   /// For a nudge: the checklist item that silences it once ticked that day,
   /// and where a tap leads.
   final String? unless;
@@ -61,6 +65,7 @@ class AdhanAlarm {
     'alarmClock': alarmClock,
     'sound': ?sound,
     'volume': ?volume,
+    'stopOnVolume': stopOnVolume,
     'unless': ?unless,
     'link': ?link,
   };

@@ -8,6 +8,7 @@ import android.content.IntentFilter
 import android.media.AudioManager
 import android.os.Build
 import android.os.Bundle
+import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.SeekBar
@@ -25,6 +26,20 @@ class AdhanActivity : Activity() {
         override fun onReceive(context: Context, intent: Intent) {
             if (AdhanService.current == null) finishAndRemoveTask()
         }
+    }
+
+    private var stopOnVolume = false
+
+    // The window has the keys while it is in front, ahead of the service.
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val volume = event.keyCode == KeyEvent.KEYCODE_VOLUME_UP ||
+            event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN
+        if (!volume || !stopOnVolume) return super.dispatchKeyEvent(event)
+        if (event.action == KeyEvent.ACTION_DOWN) {
+            AdhanService.stop(this)
+            finishAndRemoveTask()
+        }
+        return true
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -59,6 +74,7 @@ class AdhanActivity : Activity() {
     private fun show(intent: Intent) {
         val item = intent.getStringExtra(AdhanScheduler.EXTRA_ITEM)?.let(AdhanItem::parse)
             ?: return finishAndRemoveTask()
+        stopOnVolume = item.stopOnVolume
         // The sky of that time of day, as on the prayer cards.
         findViewById<View>(R.id.adhan_root).setBackgroundResource(
             when (item.prayer) {
