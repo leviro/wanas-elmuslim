@@ -24,7 +24,7 @@ function within(text, max) {
 }
 
 // Asset headers, minus Link, plus the security headers; noindex for the
-// deep templates and for *.pages.dev hosts.
+// deep templates and for *.workers.dev hosts.
 async function assetResponse(env, request, path, status, noindex) {
   const asset = await env.ASSETS.fetch(new URL(path, request.url));
   const headers = new Headers(asset.headers);
@@ -32,7 +32,7 @@ async function assetResponse(env, request, path, status, noindex) {
   for (const name of Object.keys(SECURITY_HEADERS)) {
     headers.set(name, SECURITY_HEADERS[name]);
   }
-  if (noindex || new URL(request.url).hostname.endsWith('.pages.dev')) {
+  if (noindex || new URL(request.url).hostname.endsWith('.workers.dev')) {
     headers.set('X-Robots-Tag', 'noindex');
   }
   return new Response(asset.body, { status: status ?? asset.status, headers });

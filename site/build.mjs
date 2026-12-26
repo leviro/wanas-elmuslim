@@ -357,12 +357,9 @@ function generateHeaders(pages) {
     '/.well-known/apple-app-site-association',
     '  Content-Type: application/json',
   ]);
+  // The Worker's own address and its preview addresses stay out of search.
   blocks.push([
-    'https://:project.pages.dev/*',
-    '  X-Robots-Tag: noindex',
-  ]);
-  blocks.push([
-    'https://:version.:project.pages.dev/*',
+    'https://:worker.:account.workers.dev/*',
     '  X-Robots-Tag: noindex',
   ]);
 
@@ -371,32 +368,6 @@ function generateHeaders(pages) {
   }
 
   return blocks.map((lines) => lines.join('\n')).join('\n\n') + '\n';
-}
-
-function generateRoutes() {
-  return (
-    JSON.stringify(
-      {
-        version: 1,
-        include: [
-          '/quran/*',
-          '/adhkar/*',
-          '/prayer/*',
-          '/tasbih/*',
-          '/tasks/*',
-          '/calendar/*',
-          '/open/*',
-          '/join',
-          '/join/*',
-          '/feedback',
-          '/feedback/*',
-        ],
-        exclude: ['/open/*.md'],
-      },
-      null,
-      2,
-    ) + '\n'
-  );
 }
 
 function generateAssetLinks(certString) {
@@ -570,7 +541,8 @@ function main() {
   writeOut('llms-full.txt', generateLlmsFull(indexablePages));
   writeOut('_headers', generateHeaders(builtPages));
   writeOut('_redirects', '/en /en/ 301\n');
-  writeOut('_routes.json', generateRoutes());
+  // The Worker's code sits in dist/ for wrangler.json; it is not a public file.
+  writeOut('.assetsignore', '_worker.js\n');
 
   const androidCert = (config.ANDROID_CERT_SHA256 || '').trim();
   if (androidCert) {

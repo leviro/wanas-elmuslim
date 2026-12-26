@@ -20,6 +20,10 @@
     root.dataset.scene = String(index);
   };
   root.classList.add('stage');
+  // The first scene is the one already under the middle of the screen (the
+  // browser may have restored the position), and it is shown at once.
+  const under = pages.findIndex((page) => page.getBoundingClientRect().bottom > window.innerHeight / 2);
+  show(under === -1 ? pages.length - 1 : under);
   const observer = new IntersectionObserver(
     (entries) => {
       for (const entry of entries) {
@@ -29,6 +33,11 @@
     { threshold: 0.55 },
   );
   pages.forEach((page) => observer.observe(page));
-  // One frame later, so the first scene also arrives rather than appears.
-  requestAnimationFrame(() => requestAnimationFrame(() => current === -1 && show(0)));
+  // Transitions start only after the page has loaded and settled. Adding the
+  // stage stacks every chapter; with transitions on, they are all seen fading
+  // out over one another.
+  const settle = () =>
+    requestAnimationFrame(() => requestAnimationFrame(() => root.classList.add('stage-ready')));
+  if (document.readyState === 'complete') settle();
+  else window.addEventListener('load', settle, { once: true });
 })();

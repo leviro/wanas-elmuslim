@@ -1,8 +1,9 @@
 # wanas-elmuslim.com
 
 The website of Wanas AlMuslim: static HTML built by Node with no dependencies,
-for Cloudflare Pages. One small script of its own (`assets/stage.js`, the home page's animation), no
-external requests. Without it the chapters follow one another.
+for Cloudflare Workers with static assets. One small script of its own
+(`assets/stage.js`, the home page's animation), no external requests. Without it
+the chapters follow one another.
 
 ## Commands
 
@@ -25,7 +26,8 @@ Run them from `site/`. Node 22 or newer.
 | `build.mjs`, `templates.mjs`, `lib/markdown.mjs` | Markdown to HTML, sitemap, robots, llms, headers |
 | `worker.js` | App link routes. Mirrors `lib/app/web_link.dart` |
 | `check.mjs` | The gate: links, meta, sitemap, Markdown twins, JSON-LD, external resources, app routes |
-| `preview.mjs` | Local server with the Pages rules and the real worker |
+| `wrangler.json` | The Worker: its code, `dist/`, and the paths that reach the code first |
+| `preview.mjs` | Local server with the Workers routing rules and the real worker |
 | `dist/` | Output, not committed |
 
 ## Content rules
@@ -52,20 +54,29 @@ anything from the address into a page.
 
 `/join` (testers) and `/feedback` are not in this site: the worker forwards them
 to `api.wanas-elmuslim.com`, the developer's server (the `wanas-join` project),
-with the visitor's address in `x-client-ip`. `APP_ORIGIN` overrides the server
-for a local preview.
+and Cloudflare keeps the visitor's address in `CF-Connecting-IP`. `APP_ORIGIN`
+overrides the server for a local preview.
 
 One gap: an address that percent-encodes letters of the first word
 (`/%71uran/2`) is accepted by the app and is 404 on the web.
 
-## Cloudflare Pages
+## Cloudflare Workers
+
+Create the Worker from the repository (Workers Builds).
 
 | Setting | Value |
 | --- | --- |
+| Worker name | `wanas-elmuslim`, as in `wrangler.json` |
 | Root directory | `site` |
 | Build command | `node build.mjs --release && node check.mjs` |
-| Output directory | `dist` |
-| Custom domains | `wanas-elmuslim.com` and `www.wanas-elmuslim.com` |
+| Deploy command | `npx wrangler deploy` |
+| Custom domains (Domains & Routes) | `wanas-elmuslim.com` and `www.wanas-elmuslim.com` |
+
+Without `wrangler.json`, `wrangler deploy` guesses a framework: it took
+`config.json` and `content/` for Hugo and failed.
+
+A new app route goes in `worker.js` and in `run_worker_first`; `check.mjs` fails
+when one is missing. Worker logs are off in `wrangler.json`.
 
 Set these on the zone before the first visit:
 
@@ -81,8 +92,7 @@ After the first deploy, check one deep link and one missing path with
 `curl -sI`, then submit `sitemap.xml` in Google Search Console and Bing
 Webmaster Tools.
 
-The preview server copies Cloudflare's documented rules. It is not Cloudflare,
-and nothing has been deployed yet.
+The preview server copies Cloudflare's documented rules. It is not Cloudflare.
 
 ## How the design was decided
 

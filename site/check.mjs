@@ -6,7 +6,7 @@
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { createSite, createAssets, parseHeaders, applyHeaders } from './preview.mjs';
+import { createSite, createAssets, parseHeaders, applyHeaders, loadRoutes, workerRuns } from './preview.mjs';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.dirname(ROOT);
@@ -579,6 +579,24 @@ async function checkAppLinks() {
     fail('_worker.js', 'default export has no fetch()');
     return;
   }
+
+  // The calls below go to the worker directly; wrangler.json has to send it
+  // the same paths, and keep its code out of the public files.
+  const workerFirst = loadRoutes();
+  const served = [...SERVER_PAGES, ...SERVER_PAGES.map((page) => `${page}/done`)];
+  for (const rawPath of [...GOOD_PATHS.filter((p) => p !== '/'), ...served]) {
+    const { pathname } = new URL(ORIGIN + rawPath);
+    if (!workerRuns(pathname, workerFirst)) fail('wrangler.json', `run_worker_first misses ${pathname}`);
+  }
+  for (const rel of files) {
+    if (rel.endsWith('.md') && workerRuns(`/${rel}`, workerFirst)) {
+      fail('wrangler.json', `run_worker_first sends the Markdown twin /${rel} to the worker`);
+    }
+  }
+  const ignored = files.includes('.assetsignore')
+    ? readFileSync(path.join(DIST, '.assetsignore'), 'utf8').split('\n')
+    : [];
+  if (!ignored.includes('_worker.js')) fail('.assetsignore', 'does not keep _worker.js private');
 
   for (const rawPath of GOOD_PATHS) {
     const res = await app.fetch(new Request(ORIGIN + rawPath), { ASSETS: assets });

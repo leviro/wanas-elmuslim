@@ -1,0 +1,34 @@
+{
+  "name": "wanas-elmuslim",
+  "compatibility_date": "2026-12-17",
+  "main": "./dist/_worker.js",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "404-page",
+    "run_worker_first": [
+      "/quran",
+      "/quran/*",
+      "/adhkar",
+      "/adhkar/*",
+      "/prayer",
+      "/prayer/*",
+      "/tasbih",
+      "/tasbih/*",
+      "/tasks",
+      "/tasks/*",
+      "/calendar",
+      "/calendar/*",
+      "/open",
+      "/open/*",
+      "!/open/*.md",
+      "/join",
+      "/join/*",
+      "/feedback",
+      "/feedback/*"
+    ]
+  },
+  "observability": {
+    "enabled": false
+  }
+}

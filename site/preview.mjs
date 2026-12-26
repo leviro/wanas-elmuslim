@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Local preview of site/dist with Cloudflare Pages routing: _routes.json
-// decides whether dist/_worker.js runs, env.ASSETS.fetch serves the static
-// side (_redirects, pretty paths, 404 fallback, _headers).
+// Local preview of site/dist with Cloudflare Workers routing: wrangler.json's
+// run_worker_first decides whether dist/_worker.js runs, env.ASSETS.fetch
+// serves the static side (_redirects, pretty paths, 404 fallback, _headers).
 // Node >= 22, no dependencies. Binds 127.0.0.1 only.
 
 import http from 'node:http';
@@ -9,7 +9,7 @@ import { readFileSync, existsSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const BLOCKED = new Set(['_headers', '_redirects', '_routes.json', '_worker.js']);
+const BLOCKED = new Set(['_headers', '_redirects', '.assetsignore', '_worker.js']);
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -61,36 +61,18 @@ function safeJoin(root, rel) {
 
 // ---------------------------------------------------------------- routes
 
-export function loadRoutes(root) {
-  try {
-    const parsed = JSON.parse(readFileSync(path.join(root, '_routes.json'), 'utf8'));
-    return {
-      include: Array.isArray(parsed.include) ? parsed.include : [],
-      exclude: Array.isArray(parsed.exclude) ? parsed.exclude : [],
-    };
-  } catch {
-    return { include: [], exclude: [] };
-  }
+export function loadRoutes() {
+  const file = path.join(path.dirname(fileURLToPath(import.meta.url)), 'wrangler.json');
+  return JSON.parse(readFileSync(file, 'utf8')).assets.run_worker_first;
 }
 
-function matchRoutePattern(pattern, pathname) {
-  if (pattern.endsWith('/*')) {
-    // A "/x/*" include also matches "/x".
-    const base = pattern.slice(0, -2);
-    return pathname === base || pathname.startsWith(base + '/');
-  }
-  if (pattern.includes('*')) {
-    const re = new RegExp('^' + pattern.split('*').map(escapeRe).join('.*') + '$');
-    return re.test(pathname);
-  }
-  return pathname === pattern;
-}
-
-// True when _routes.json says the worker handles this path.
-export function workerRuns(pathname, routes) {
-  const included = routes.include.some((pattern) => matchRoutePattern(pattern, pathname));
-  if (!included) return false;
-  return !routes.exclude.some((pattern) => matchRoutePattern(pattern, pathname));
+// True when run_worker_first sends this path to the worker: "*" matches
+// anything, and a "!" pattern wins over the others.
+export function workerRuns(pathname, patterns) {
+  const matches = (pattern) =>
+    new RegExp(`^${pattern.split('*').map(escapeRe).join('.*')}$`).test(pathname);
+  if (patterns.some((p) => p.startsWith('!') && matches(p.slice(1)))) return false;
+  return patterns.some((p) => !p.startsWith('!') && matches(p));
 }
 
 // ------------------------------------------------------------- redirects
@@ -313,10 +295,10 @@ export function createAssets(root) {
   return { fetch: (input) => resolveStatic(root, input, options) };
 }
 
-// The whole site: _routes.json decides between the worker and static.
+// The whole site: run_worker_first decides between the worker and static.
 export async function createSite(root) {
   const assets = createAssets(root);
-  const routes = loadRoutes(root);
+  const routes = loadRoutes();
   const workerFile = path.join(root, '_worker.js');
   const worker = existsSync(workerFile)
     ? (await import(pathToFileURL(workerFile).href)).default

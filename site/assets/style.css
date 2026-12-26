@@ -1303,9 +1303,22 @@ tbody tr:last-child td {
   scroll-snap-type: y mandatory;
 }
 
+/* The first scene appears as it is; only later changes move (stage.js). */
+.stage:not(.stage-ready) *,
+.stage:not(.stage-ready) *::before,
+.stage:not(.stage-ready) *::after {
+  transition: none !important;
+}
+
 .stage .page {
   scroll-snap-align: start;
   scroll-snap-stop: always;
+}
+
+/* The last scene holds: without this one notch of a wheel covers it with the
+   questions below. */
+.stage .page:not(:has(~ .page)) {
+  min-block-size: 160svh;
 }
 
 /* The facts and questions slide up over the last scene and scroll freely. */
@@ -1609,6 +1622,11 @@ tbody tr:last-child td {
   .stage .page .hero-media .gallery img,
   .stage .page .chapter-media img:only-child {
     block-size: min(78svh, 50rem);
+  }
+
+  /* The first moon sits between the phone and the words, not behind the phone. */
+  .stage[data-scene="0"] .stage-orb {
+    inset-inline-start: 50%;
   }
 }
 
