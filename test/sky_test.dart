@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wanasmuslim/data/prayer/prayer_calculator.dart';
 import 'package:wanasmuslim/data/prayer/prayer_kind.dart';
@@ -35,5 +36,18 @@ void main() {
     final midnight = Sky.travel(at(0), day);
     expect(midnight, greaterThan(0.4));
     expect(midnight, lessThan(0.6));
+  });
+
+  test('the glow of the sun or moon is never cut by the top edge', () {
+    // The home card, and one row of the prayer times.
+    for (final size in const [Size(330, 140), Size(330, 60)]) {
+      for (final sky in Sky.values) {
+        final body = SkyPainter(
+          sky,
+          body: const Offset(0.5, 0.14),
+        ).bodyIn(size);
+        expect(body.centre.dy - body.reach, greaterThanOrEqualTo(0));
+      }
+    }
   });
 }

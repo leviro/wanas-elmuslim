@@ -114,6 +114,26 @@ class SkyPainter extends CustomPainter {
   /// arc. Used by small cards.
   final Offset? body;
 
+  static const double _moonGlow = 1.8;
+  static const double _sunGlow = 2.6;
+
+  /// The sun or moon in a box of [size]: where it is, how large, and how far its
+  /// glow reaches. The glow stays below the top edge, which would cut it flat.
+  ({Offset centre, double radius, double reach}) bodyIn(Size size) {
+    final radius = size.height < 120 ? size.height * 0.17 : 17.0;
+    final reach = radius * (sky.hasMoon ? _moonGlow : _sunGlow);
+    final at = body;
+    // Without a fixed place it follows its arc, right to left as the page
+    // reads, across the side that has no text.
+    final centre = at != null
+        ? Offset(size.width * at.dx, math.max(size.height * at.dy, reach))
+        : Offset(
+            size.width * (0.40 - 0.28 * travel),
+            126 - 40 * math.sin(math.pi * travel),
+          );
+    return (centre: centre, radius: radius, reach: reach);
+  }
+
   @override
   void paint(Canvas canvas, Size size) {
     final box = Offset.zero & size;
@@ -128,15 +148,7 @@ class SkyPainter extends CustomPainter {
     );
 
     final small = size.height < 120;
-    final radius = small ? size.height * 0.17 : 17.0;
-    // The hero's text is on the right and its times at the bottom, so the sun
-    // crosses the empty left side, right to left as the page reads.
-    final centre = body != null
-        ? Offset(size.width * body!.dx, size.height * body!.dy)
-        : Offset(
-            size.width * (0.40 - 0.28 * travel),
-            126 - 40 * math.sin(math.pi * travel),
-          );
+    final (:centre, :radius, reach: _) = bodyIn(size);
 
     if (!sky.bright) _stars(canvas, size, small ? 14 : 46);
     if (sky.hasMoon) {
@@ -176,7 +188,7 @@ class SkyPainter extends CustomPainter {
       Sky.afternoon => const Color(0xFFFFE08A),
       _ => const Color(0xFFFFF0B8),
     };
-    for (final (scale, alpha) in const [(2.6, 0.14), (1.7, 0.26)]) {
+    for (final (scale, alpha) in const [(_sunGlow, 0.14), (1.7, 0.26)]) {
       canvas.drawCircle(
         centre,
         radius * scale,
@@ -189,7 +201,7 @@ class SkyPainter extends CustomPainter {
   void _moon(Canvas canvas, Offset centre, double radius) {
     canvas.drawCircle(
       centre,
-      radius * 1.8,
+      radius * _moonGlow,
       Paint()..color = const Color(0x1FFFF3D6),
     );
     final crescent = Path.combine(
