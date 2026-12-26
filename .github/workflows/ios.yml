@@ -1,6 +1,7 @@
 name: iOS build
 
-# Started by hand only: macOS runners are scarce and slow. It checks that the app compiles for iOS, without signing.
+# Started by hand only: macOS runners are scarce and slow (the Apple silicon
+# ones were not handed out at all, so this asks for Intel). It checks that the app compiles for iOS, without signing.
 on: workflow_dispatch
 
 permissions:
@@ -8,7 +9,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
