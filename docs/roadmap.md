@@ -47,16 +47,10 @@ Asked for on 2026-12-26, to be built later.
 - Tafsir needs a text with a licence that allows bundling, added to
   `content.db` by `tools/content/`.
 
-## Before the repository goes public
-
-- [ ] Remove the quran.com files from the git history.
-- [ ] Protect the self-hosted runner from forks, or move CI to hosted runners.
-
 ## Later
 
 - [ ] More widgets: today's tasks, the ayah or dhikr of the day.
 - [ ] Check one tap widget adding on a Pixel, a Samsung and a Xiaomi phone.
-- [ ] Decide how the official mushaf pages are delivered (about 62 MB).
 - [ ] Listen for purchases at app start, so a payment that finishes after the
       support screen closes is completed (Play refunds it after three days).
 - [ ] A Fajr adhan recording with «الصلاة خير من النوم».

@@ -77,9 +77,10 @@ if the task is ticked, whether the tick came from the app or the widget.
 seconds, then sets the next time: the user's interval, or a random 1 to 15
 minutes. It is off until turned on and needs the "display over other apps"
 permission. The alarm does not wake the phone, and nothing shows while the
-screen is locked, during a call or during the adhan. A phrase can also be heard:
-the user picks a file for it, played on the notification volume and never over
-music.
+screen is locked, during a call or during the adhan. With the voice turned on, a
+phrase is also heard: the file the user picked for it, or else the reciter saying
+it in builds that carry that recording (`tools/audio/seal.py`). It plays on the
+notification volume and never over music.
 
 ## Widgets and links
 

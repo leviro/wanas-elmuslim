@@ -164,16 +164,6 @@ def main() -> None:
         raster([(mark, CREAM), (drop, AMBER)], loose, (168 * factor, 168 * factor)).save(
             IOS / f"LaunchImage.imageset/LaunchImage{suffix}.png")
 
-    # The lockup: the mark centred above the name.
-    word_box = bounds(word)
-    scale = 630 / (box[3] - box[1])
-    dx = (word_box[0] + word_box[2]) / 2 - centre[0] * scale
-    dy = word_box[1] - 40 - box[3] * scale
-    lockup = (word_box[0] - 60, box[1] * scale + dy - 60, word_box[2] + 60, word_box[3] + 60)
-    height = round(720 * (lockup[3] - lockup[1]) / (lockup[2] - lockup[0]))
-    raster([(placed(mark, scale, dx, dy), INK), (placed(drop, scale, dx, dy), TERRACOTTA), (word, INK)],
-           lockup, (720, height), CREAM, 0.06).save(DOCS / "logo.png")
-
     constants = []
     for name, data in (("Mark", mark), ("Drop", drop), ("Word", word)):
         left, top, right, bottom = bounds(data)
