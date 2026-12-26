@@ -1,0 +1,17 @@
+name: iOS build
+
+# Started by hand only: GitHub's macOS runners are billed at ten times the
+# Linux rate. It checks that the app compiles for iOS, without signing.
+on: workflow_dispatch
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.3"
+          channel: stable
+      - run: flutter pub get
+      - run: flutter build ios --release --no-codesign

@@ -1,0 +1,800 @@
+/// Hub home screen for "ونس المسلم".
+library;
+
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/app_scope.dart';
+import '../../core/dates.dart';
+import '../../core/hijri.dart';
+import '../../data/adhkar_repository.dart';
+import '../../data/app_settings.dart';
+import '../../data/prayer/prayer_calculator.dart';
+import '../../data/prayer/prayer_kind.dart';
+import '../../data/quran_models.dart';
+import '../../data/reminders/reminder_settings.dart';
+import '../../data/user_store.dart';
+import '../../theme/app_theme.dart';
+import '../../theme/brand.dart';
+import '../adhkar/adhkar_category_screen.dart';
+import '../calendar/hijri_calendar_screen.dart';
+import '../calendar/hijri_date_line.dart';
+import '../checklist/checklist_card.dart';
+import '../journey/journey_screen.dart';
+import '../notifications/notifications_screen.dart';
+import '../quran/open_mushaf.dart';
+import '../settings/settings_screen.dart';
+import '../wird/wird_detail_screen.dart';
+import '../wird/wird_form.dart';
+import '../wird/wird_format.dart';
+import 'destinations.dart';
+import 'prayer_hero_card.dart';
+
+class HomeScreen extends StatelessWidget {
+  const HomeScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final AppScope scope = AppScope.of(context);
+    return Scaffold(
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(14, 8, 14, 24),
+          children: [
+            const RevealIn(order: 0, child: _HomeHeader()),
+            const _PermissionNudge(),
+            if (scope.user.recoveredFromCorruption) ...[
+              const SizedBox(height: 10),
+              const _CorruptionNoticeCard(),
+            ],
+            const SizedBox(height: 10),
+            const RevealIn(order: 1, child: PrayerHeroCard()),
+            const SizedBox(height: 10),
+            const RevealIn(order: 2, child: DestinationGrid()),
+            const SizedBox(height: 10),
+            _HomeDynamicSections(scope: scope),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The adhan is on from the start, so ask for what it needs while it is
+/// missing.
+class _PermissionNudge extends StatefulWidget {
+  const _PermissionNudge();
+
+  @override
+  State<_PermissionNudge> createState() => _PermissionNudgeState();
+}
+
+class _PermissionNudgeState extends State<_PermissionNudge>
+    with WidgetsBindingObserver {
+  bool _missing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _check();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _check();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  Future<void> _check() async {
+    final scope = AppScope.of(context);
+    final service = scope.notifications;
+    if (service == null || !scope.user.reminders.anyOn) return;
+    final bool allowed = await service.hasNotificationPermission();
+    if (mounted && _missing == allowed) setState(() => _missing = !allowed);
+  }
+
+  Future<void> _allow() async {
+    final service = AppScope.of(context).notifications;
+    await service?.requestPermissions();
+    await service?.reschedule();
+    await _check();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_missing) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Card(
+        child: ListTile(
+          dense: true,
+          leading: const Icon(Icons.notifications_off_outlined),
+          title: const Text('اسمح بالإشعارات ليصلك الأذان'),
+          trailing: TextButton(onPressed: _allow, child: const Text('السماح')),
+        ),
+      ),
+    );
+  }
+}
+
+String _greetingForHour(int hour) {
+  if (hour >= 4 && hour < 12) return 'صباح الخير';
+  if (hour >= 12 && hour < 17) return 'طاب نهارك';
+  if (hour >= 17 && hour < 21) return 'مساء الخير';
+  return 'طابت ليلتك';
+}
+
+/// Greeting over the Hijri date (which opens the calendar), then the
+/// notification bell and settings.
+class _HomeHeader extends StatelessWidget {
+  const _HomeHeader();
+
+  void _push(BuildContext context, Widget screen) => Navigator.of(
+    context,
+  ).push(MaterialPageRoute<void>(builder: (_) => screen));
+
+  @override
+  Widget build(BuildContext context) {
+    final AppScope scope = AppScope.of(context);
+    final ThemeData theme = Theme.of(context);
+    final AppColors extra = AppColors.of(context);
+    final bool dark = theme.brightness == Brightness.dark;
+
+    return ListenableBuilder(
+      listenable: scope.user,
+      builder: (BuildContext context, _) {
+        final DateTime now = scope.clock();
+        final List<String> occasions = HijriDate.of(
+          now,
+          offset: scope.user.hijriOffset,
+        ).occasions;
+        final String dateLine = [
+          formatHijriDate(context, now),
+          ...occasions,
+        ].join(' · ');
+
+        return Row(
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: dark ? BrandPalette.ink : BrandPalette.navy,
+                borderRadius: BorderRadius.circular(AppRadii.chip),
+              ),
+              child: const Center(
+                child: BrandMark(
+                  size: 25,
+                  color: BrandPalette.cream,
+                  flame: BrandPalette.amber,
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Semantics(
+                button: true,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(AppRadii.chip),
+                  onTap: () => _push(context, const HijriCalendarScreen()),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 48),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _greetingForHour(now.hour),
+                          style: theme.textTheme.titleMedium,
+                        ),
+                        Text(
+                          dateLine,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: extra.muted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            FutureBuilder<int>(
+              future: scope.user.unreadNotifications(now),
+              builder: (BuildContext context, AsyncSnapshot<int> unread) {
+                final int count = unread.data ?? 0;
+                return IconButton(
+                  tooltip: 'الإشعارات',
+                  onPressed: () => _push(context, const NotificationsScreen()),
+                  icon: Badge(
+                    isLabelVisible: count > 0,
+                    label: Text(arabicDigits(count > 9 ? '+9' : count)),
+                    child: const Icon(Icons.notifications_none_rounded),
+                  ),
+                );
+              },
+            ),
+            IconButton(
+              tooltip: 'الإعدادات',
+              onPressed: () => _push(context, const SettingsScreen()),
+              icon: const Icon(Icons.settings_outlined),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _CorruptionNoticeCard extends StatelessWidget {
+  const _CorruptionNoticeCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final TextTheme text = Theme.of(context).textTheme;
+    return Card(
+      color: scheme.surfaceContainerHigh,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(Icons.info_outline, color: scheme.primary),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                'تعرّضت قاعدة البيانات المحلية للتلف، فأُنشئت قاعدة بيانات جديدة على جهازك.',
+                style: text.bodyMedium,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _HomeData {
+  const _HomeData({
+    required this.page,
+    required this.surahName,
+    required this.lastRead,
+    required this.now,
+    required this.nowDone,
+    required this.wirds,
+    required this.lastSevenDays,
+  });
+
+  final int page;
+  final String surahName;
+  final AyahRef? lastRead;
+
+  /// The adhkar set for this time of day, and how much of it is done.
+  final AdhkarCategory? now;
+  final int nowDone;
+  final List<Wird> wirds;
+  final List<JourneyDay> lastSevenDays;
+}
+
+/// The set that fits [period], with the short name it goes by on this screen.
+({String seed, String title, IconData icon}) _adhkarFor(PrayerKind period) =>
+    switch (period) {
+      PrayerKind.fajr || PrayerKind.sunrise => (
+        seed: 'morning_evening',
+        title: 'أذكار الصباح',
+        icon: Icons.wb_twilight_rounded,
+      ),
+      PrayerKind.asr || PrayerKind.maghrib => (
+        seed: 'morning_evening',
+        title: 'أذكار المساء',
+        icon: Icons.nights_stay_outlined,
+      ),
+      PrayerKind.dhuhr => (
+        seed: 'after_prayer',
+        title: 'أذكار بعد الصلاة',
+        icon: Icons.mosque_outlined,
+      ),
+      PrayerKind.isha => (
+        seed: 'before_sleep',
+        title: 'أذكار النوم',
+        icon: Icons.bedtime_outlined,
+      ),
+    };
+
+class _HomeDynamicSections extends StatelessWidget {
+  const _HomeDynamicSections({required this.scope});
+
+  final AppScope scope;
+
+  Future<_HomeData> _load() async {
+    final DateTime now = scope.clock();
+    final String seed = _adhkarFor(
+      currentPeriod(scope.user.prayerConfig, now),
+    ).seed;
+
+    final AyahRef? last = await scope.user.lastRead();
+    final List<Surah> surahs = await scope.quran.surahs();
+    final int page = last == null ? 1 : await scope.quran.pageOf(last);
+    final Surah surah = last == null
+        ? surahs.first
+        : surahs.firstWhere(
+            (Surah s) => s.number == last.surah,
+            orElse: () => surahs.first,
+          );
+
+    final AdhkarCategory? category = (await scope.adhkar.categories())
+        .where((c) => c.seed == seed)
+        .firstOrNull;
+    var done = 0;
+    if (category != null) {
+      final Map<String, int> counts = await scope.user.dhikrCounts(now);
+      for (final DhikrItem item in await scope.adhkar.items(category.id)) {
+        if ((counts[item.id] ?? 0) >= item.count) done++;
+      }
+    }
+
+    final List<Wird> wirds = await scope.user.wirds(now);
+    final DateTime sevenStart = DateTime(now.year, now.month, now.day - 6);
+    final List<JourneyDay> lastSevenDays = await scope.user.journey(sevenStart);
+
+    return _HomeData(
+      page: page,
+      surahName: surah.name,
+      lastRead: last,
+      now: category,
+      nowDone: done,
+      wirds: wirds,
+      lastSevenDays: lastSevenDays,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: scope.user,
+      builder: (BuildContext context, _) {
+        return FutureBuilder<_HomeData>(
+          future: _load(),
+          builder: (BuildContext context, AsyncSnapshot<_HomeData> snapshot) {
+            final _HomeData? data = snapshot.data;
+            if (data == null) {
+              return const Padding(
+                padding: EdgeInsets.symmetric(vertical: 24),
+                child: Center(child: CircularProgressIndicator()),
+              );
+            }
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                RevealIn(order: 3, child: _NowRow(data: data)),
+                const SizedBox(height: 10),
+                const RevealIn(order: 4, child: ChecklistCard(preview: 3)),
+                const SizedBox(height: 4),
+                _WirdSection(wirds: data.wirds),
+                const SizedBox(height: 4),
+                _LastSevenDaysSection(
+                  days: data.lastSevenDays,
+                  now: scope.clock(),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
+/// The two things most often wanted: the adhkar of this hour and the place
+/// reading stopped.
+class _NowRow extends StatelessWidget {
+  const _NowRow({required this.data});
+
+  final _HomeData data;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppScope scope = AppScope.of(context);
+    final bool stacked = MediaQuery.textScalerOf(context).scale(10) > 13;
+    final adhkar = _adhkarFor(
+      currentPeriod(scope.user.prayerConfig, scope.clock()),
+    );
+    final AdhkarCategory? category = data.now;
+
+    final List<Widget> tiles = [
+      if (category != null)
+        _NowTile(
+          icon: adhkar.icon,
+          title: adhkar.title,
+          detail: data.nowDone >= category.itemCount
+              ? 'تمّت اليوم'
+              : '${arabicDigits(data.nowDone)} من ${arabicDigits(category.itemCount)}',
+          progress: data.nowDone / category.itemCount,
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => AdhkarCategoryScreen(category: category),
+            ),
+          ),
+        ),
+      _NowTile(
+        icon: Icons.menu_book_rounded,
+        title: data.lastRead == null ? 'ابدأ القراءة' : 'واصل قراءتك',
+        detail: '${data.surahName} · ص ${arabicDigits(data.page)}',
+        progress: data.lastRead == null ? 0 : data.page / kMushafPageCount,
+        onTap: () =>
+            openMushaf(context, page: data.page, highlight: data.lastRead),
+      ),
+    ];
+
+    if (stacked) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (int i = 0; i < tiles.length; i++) ...[
+            if (i > 0) const SizedBox(height: 8),
+            tiles[i],
+          ],
+        ],
+      );
+    }
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (int i = 0; i < tiles.length; i++) ...[
+            if (i > 0) const SizedBox(width: 8),
+            Expanded(child: tiles[i]),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _NowTile extends StatelessWidget {
+  const _NowTile({
+    required this.icon,
+    required this.title,
+    required this.detail,
+    required this.progress,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String detail;
+  final double progress;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final AppColors extra = AppColors.of(context);
+    return TactilePress(
+      child: Card(
+        child: InkWell(
+          onTap: onTap,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: Row(
+                  children: [
+                    Icon(icon, size: 22, color: extra.accent),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(title, style: theme.textTheme.titleSmall),
+                          Text(
+                            detail,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: extra.muted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              LinearProgressIndicator(
+                value: progress.clamp(0.0, 1.0),
+                minHeight: 3,
+                color: extra.accent,
+                backgroundColor: theme.colorScheme.surfaceContainerHigh,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _WirdSection extends StatelessWidget {
+  const _WirdSection({required this.wirds});
+
+  final List<Wird> wirds;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionHeader(
+          title: 'وِردك',
+          icon: Icons.track_changes_rounded,
+          action: TextButton.icon(
+            onPressed: () => showWirdForm(context),
+            icon: const Icon(Icons.add_outlined, size: 18),
+            label: const Text('إضافة'),
+          ),
+        ),
+        for (int i = 0; i < wirds.length; i++) ...[
+          if (i > 0) const SizedBox(height: 8),
+          _WirdCard(wird: wirds[i]),
+        ],
+      ],
+    );
+  }
+}
+
+class _WirdCard extends StatelessWidget {
+  const _WirdCard({required this.wird});
+
+  final Wird wird;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppScope scope = AppScope.of(context);
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final TextTheme text = Theme.of(context).textTheme;
+    final AppColors extra = AppColors.of(context);
+
+    final int? target = wird.target;
+    final bool hasTarget = target != null && target > 0;
+    final bool reached = hasTarget && wird.done >= target;
+
+    return TactilePress(
+      child: Card(
+        child: InkWell(
+          onTap: () {
+            Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => WirdDetailScreen(id: wird.id),
+              ),
+            );
+          },
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(wird.label, style: text.titleSmall),
+                          Wrap(
+                            spacing: 8,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Text(
+                                wird.period.arabicName,
+                                style: text.bodySmall?.copyWith(
+                                  color: extra.muted,
+                                ),
+                              ),
+                              Text(
+                                formatWirdCompactProgress(wird),
+                                style: text.bodySmall?.copyWith(
+                                  color: extra.muted,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
+                              ),
+                              if (reached)
+                                Icon(
+                                  Icons.check_outlined,
+                                  size: 16,
+                                  color: extra.accent,
+                                  semanticLabel: 'تم بلوغ الهدف',
+                                ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    FilledButton.tonal(
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                      ),
+                      onPressed: () =>
+                          scope.user.tickWird(wird.id, scope.clock()),
+                      child: Text('+${arabicDigits(1)}'),
+                    ),
+                  ],
+                ),
+              ),
+              if (hasTarget)
+                LinearProgressIndicator(
+                  value: (wird.done / target).clamp(0.0, 1.0),
+                  minHeight: 3,
+                  backgroundColor: scheme.surfaceContainerHigh,
+                  color: reached ? extra.accent : scheme.primary,
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _LastSevenDaysSection extends StatelessWidget {
+  const _LastSevenDaysSection({required this.days, required this.now});
+
+  final List<JourneyDay> days;
+  final DateTime now;
+
+  @override
+  Widget build(BuildContext context) {
+    final TextTheme text = Theme.of(context).textTheme;
+    final AppColors extra = AppColors.of(context);
+
+    final Map<String, JourneyDay> byDay = <String, JourneyDay>{
+      for (final JourneyDay d in days) d.day: d,
+    };
+    final List<DateTime> dates = <DateTime>[
+      for (int offset = 6; offset >= 0; offset--)
+        DateTime(now.year, now.month, now.day - offset),
+    ];
+    final int pages = days.fold(0, (int s, JourneyDay d) => s + d.pages);
+    final int adhkar = days.fold(0, (int s, JourneyDay d) => s + d.adhkar);
+    final int wird = days.fold(0, (int s, JourneyDay d) => s + d.wird);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionHeader(
+          title: 'آخر ${arabicDigits(7)} أيام',
+          icon: Icons.route_rounded,
+          action: TextButton(
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const JourneyScreen()),
+              );
+            },
+            child: const Text('طريقي'),
+          ),
+        ),
+        TactilePress(
+          child: Card(
+            child: InkWell(
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const JourneyScreen(),
+                  ),
+                );
+              },
+              child: Padding(
+                padding: const EdgeInsets.all(10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        for (int i = 0; i < dates.length; i++) ...[
+                          if (i > 0) const SizedBox(width: 5),
+                          Expanded(
+                            child: _MiniDayPill(
+                              date: dates[i],
+                              active: byDay.containsKey(
+                                formatLocalDay(dates[i]),
+                              ),
+                              isToday: i == dates.length - 1,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      '${arabicDigits(pages)} صفحات · '
+                      '${arabicDigits(adhkar)} أذكار · '
+                      '${arabicDigits(wird)} وِرد',
+                      textAlign: TextAlign.center,
+                      style: text.bodySmall?.copyWith(color: extra.muted),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _MiniDayPill extends StatelessWidget {
+  const _MiniDayPill({
+    required this.date,
+    required this.active,
+    required this.isToday,
+  });
+
+  final DateTime date;
+  final bool active;
+  final bool isToday;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final TextTheme text = Theme.of(context).textTheme;
+    final AppColors extra = AppColors.of(context);
+    return Semantics(
+      label:
+          '${arabicDigits(date.day)}/${arabicDigits(date.month)}: ${active ? 'نشط' : 'هادئ'}',
+      child: Container(
+        height: 30,
+        decoration: BoxDecoration(
+          color: active ? scheme.primaryContainer : Colors.transparent,
+          borderRadius: BorderRadius.circular(11),
+          border: Border.all(
+            color: isToday
+                ? extra.accent
+                : active
+                ? scheme.primary.withValues(alpha: 0.35)
+                : scheme.outlineVariant,
+            width: isToday ? 1.5 : 1,
+          ),
+        ),
+        child: Center(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              child: Text(
+                arabicDigits(date.day),
+                maxLines: 1,
+                style: text.labelMedium?.copyWith(
+                  color: active ? scheme.onPrimaryContainer : extra.muted,
+                  fontWeight: active || isToday
+                      ? FontWeight.w700
+                      : FontWeight.w500,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "dataset_id": "quran-kfgqpc-1441-mushaf-hafs-ai",
+  "title": "King Fahd Quran Printing Complex — official 1441 AH Mushaf Hafs print plates (Adobe Illustrator)",
+  "original_url": "https://qurancomplex.gov.sa/files/downloads/1441-mushaf-hafs-ai.zip",
+  "docs_url": "https://qurancomplex.gov.sa/mushaf-printing",
+  "upstream_version": "1441 AH edition (files dated 2020-02/2020-07, zip retrieved 2026-12-22)",
+  "retrieved_at": "2026-12-22T16:17:00Z",
+  "sha256": "c2fa8d93a7c4f689b58eb32756e1ae56cd1b7ce4826f63e09723be8b092224fb",
+  "bytes": 443825492,
+  "file_identity": "content/sources/kfgqpc-1441-mushaf-hafs-ai.zip",
+  "serialization": "ZIP containing 604 Adobe Illustrator (.ai) vector print plates, one per Mushaf page-group (naming: NNN___Hafs39__DM.ai); uncompressed total 768,981,578 bytes",
+  "license": {
+    "name": "King Fahd Complex usage rights: free use in software, websites and print",
+    "url": "https://qurancomplex.gov.sa/mushaf-printing",
+    "attribution_required": "مجمع الملك فهد لطباعة المصحف الشريف",
+    "redistribution_uncertain": false,
+    "checked_at": "2026-12-26"
+  },
+  "scope": "Official page plates of the printed Madani mushaf. tools/pages/build_pages.py renders them as images for a local build. The zip stays local.",
+  "review_state": {
+    "status": "approved_owner",
+    "approved_at": "2026-12-25",
+    "notes": "Provisional owner approval, pending the owner's review inside the app. No independent scholarly review exists."
+  }
+}

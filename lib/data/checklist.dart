@@ -1,0 +1,103 @@
+/// The day's to-do list: the tasks the user chose, then their wirds and their
+/// own reminders. Ids are stored in the `checks` table per day.
+library;
+
+import 'reminders/reminder_settings.dart';
+import 'tasks.dart';
+import 'user_store.dart';
+
+class ChecklistItem {
+  const ChecklistItem({
+    required this.id,
+    required this.title,
+    this.seed,
+    this.categoryId,
+    this.wirdId,
+    this.link,
+    this.task,
+  });
+
+  final String id;
+  final String title;
+
+  /// Adhkar category to open, by its seed or its id.
+  final String? seed;
+  final int? categoryId;
+
+  /// Wird to open.
+  final int? wirdId;
+
+  /// Screen to open, in the form `openLink` reads.
+  final String? link;
+
+  /// The chosen task behind this row, when it is one.
+  final TaskDef? task;
+}
+
+/// In the order the user keeps them.
+List<ChecklistItem> dailyChecklist({
+  required List<Wird> wirds,
+  required ReminderSettings reminders,
+  required DateTime day,
+  List<TaskDef> tasks = kDefaultTasks,
+  bool excused = false,
+}) => [
+  for (final task in tasks)
+    if (task.weekdays.contains(day.weekday) && !(excused && task.kind.ofPrayer))
+      ChecklistItem(
+        id: task.id,
+        title: task.label,
+        task: task,
+        seed: switch (task.kind) {
+          TaskKind.morningAdhkar || TaskKind.eveningAdhkar => 'morning_evening',
+          TaskKind.sleepAdhkar => 'before_sleep',
+          TaskKind.afterPrayerAdhkar => 'after_prayer',
+          _ => null,
+        },
+        categoryId: task.category,
+        link: switch (task.kind) {
+          TaskKind.quran => 'quran:resume',
+          TaskKind.tasbih => 'tasbih',
+          TaskKind.prayer => 'prayer',
+          _ => null,
+        },
+      ),
+  for (final wird in wirds)
+    ChecklistItem(id: 'wird:${wird.id}', title: wird.label, wirdId: wird.id),
+  for (final r in reminders.custom)
+    // A reminder for a wird is already on the list as that wird.
+    if (r.on && r.wirdId == null && r.weekdays.contains(day.weekday))
+      ChecklistItem(id: 'custom:${r.id}', title: r.title),
+];
+
+/// The ids of [items] that are done on [day]: ticked, a wird that reached its
+/// goal, or a task the app can see for itself. Those last are written down, so
+/// the history and the home screen widget know them too.
+Future<Set<String>> doneTasks(
+  UserStore user,
+  List<ChecklistItem> items,
+  List<Wird> wirds,
+  DateTime day,
+) async {
+  final checked = await user.checkedItems(day);
+  final done = {
+    ...checked,
+    for (final w in wirds)
+      if (w.target case final target? when w.done >= target) 'wird:${w.id}',
+  };
+  for (final item in items) {
+    final task = item.task;
+    if (task == null || task.target <= 0 || checked.contains(item.id)) continue;
+    final reached = switch (task.kind) {
+      TaskKind.quran => await user.pagesReadOn(day) >= task.target,
+      TaskKind.tasbih =>
+        ((await user.dhikrCounts(day))['tasbih'] ?? 0) >= task.target,
+      _ => false,
+    };
+    if (reached) {
+      done.add(item.id);
+      await user.setChecked(item.id, day, true);
+    }
+  }
+  return done;
+}

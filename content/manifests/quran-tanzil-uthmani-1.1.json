@@ -1,0 +1,42 @@
+{
+  "dataset_id": "quran-tanzil-uthmani-hafs-v1.1",
+  "title": "Tanzil Quran Text — Uthmani (Madina Mushaf script), Hafs an Asim",
+  "original_url": "https://tanzil.net/pub/download/index.php?quranType=uthmani&outType=txt-2&marks=true&sajdah=true&tatweel=true&agree=true",
+  "download_page": "https://tanzil.net/download/",
+  "upstream_version": "1.1 (published February 2021 per tanzil.net/download/)",
+  "upstream_commit": null,
+  "edition": "Uthmani text as in Madina Mushaf",
+  "narration": "Hafs an Asim (Tanzil Uthmani variant; Tanzil does not label narration per-file — recorded as owner decision to treat as Hafs, pending owner verification against KFGQPC)",
+  "script": "Uthmani",
+  "selected_options": {
+    "quranType": "uthmani",
+    "outType": "txt-2 (text with aya numbers)",
+    "marks": true,
+    "sajdah": true,
+    "rub": false,
+    "tatweel": true,
+    "stanween": false,
+    "agree": true
+  },
+  "retrieved_at": "2026-12-20T15:33:29Z",
+  "retrieved_by": "automated curl, options recorded above",
+  "sha256": "6933e133dd56db778c801bf738848454e43648105a151e8d84d86a7cae39ec5f",
+  "bytes": 1396087,
+  "file_identity": "content/sources/quran-uthmani-tanzil-v1.1.txt",
+  "serialization": "line-oriented UTF-8 text, one ayah per line: surah|ayah|text, trailing copyright comment block starting with #",
+  "encoding": "UTF-8, LF line endings (verified at import)",
+  "license": {
+    "name": "Creative Commons Attribution 3.0 (per file copyright block) / Tanzil Terms of Use",
+    "url": "https://tanzil.net/docs/Text_License",
+    "terms_summary": "Verbatim copy/distribution allowed; text must not be changed; source (Tanzil Project) clearly indicated with link to tanzil.net.",
+    "attribution_required": "Tanzil Project, link to https://tanzil.net/",
+    "redistribution_uncertain": false
+  },
+  "scope": "114 surahs, 6236 ayahs (Kufan counting), ayah text only. No page/juz metadata bundled from this file.",
+  "basmala_handling": "Surah 1: basmala is ayah 1:1. Surahs 2-114 except 9: basmala prepended to first ayah text. Surah 9: no basmala.",
+  "review_state": {
+    "status": "approved_owner",
+    "approved_at": "2026-12-25",
+    "notes": "Provisional owner approval, pending the owner's review inside the app. No independent scholarly review exists."
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "dataset_id": "quran-metadata-tanzil-v1.0",
+  "title": "Tanzil Quran Metadata v1.0 (sura names, ayah counts, revelation order, partitioning)",
+  "original_url": "http://tanzil.net/res/text/metadata/quran-data.xml",
+  "docs_url": "https://tanzil.net/docs/Quran_Metadata",
+  "upstream_version": "1.0",
+  "retrieved_at": "2026-12-20T17:55:00Z",
+  "sha256": "8867c1d88191472adec9db694b3cd9f135b1a2ef580574d32cf888dcb22c5c7a",
+  "bytes": 77234,
+  "file_identity": "content/sources/quran-data-tanzil-metadata-v1.0.xml",
+  "serialization": "XML, UTF-8",
+  "license": {
+    "name": "cc-by (per XML copyright attribute: (C) 2008-2009 Tanzil.info license=cc-by)",
+    "url": "https://tanzil.net/docs/Text_License",
+    "attribution_required": "Tanzil Project, link to https://tanzil.net/",
+    "redistribution_uncertain": false
+  },
+  "scope": "Sura metadata used for names, revelation order and cross-check of ayah counts. Partitioning (juz/hizb/page) NOT bundled for MVP per agent spec (avoid unverified page/juz metadata).",
+  "review_state": {
+    "status": "pending_owner_review",
+    "notes": "Ayah counts cross-checked against text file at import; surah names not yet owner-reviewed."
+  }
+}

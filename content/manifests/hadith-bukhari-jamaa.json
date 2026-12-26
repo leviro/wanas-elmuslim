@@ -1,0 +1,28 @@
+{
+  "dataset_id": "hadith-bukhari-jamaa-wikisource",
+  "title": "صحيح البخاري، كتاب الجماعة والإمامة (ويكي مصدر)",
+  "original_url": "https://ar.wikisource.org/w/index.php?oldid=484866",
+  "upstream_version": "revision 484866 of 2023-10-11T06:28:22Z",
+  "retrieved_at": "2026-12-26",
+  "sha256": "902d6468e3b87ac0609f883d6df0a371374b00cd395e469f1362d6ae5258b461",
+  "bytes": 52951,
+  "file_identity": "content/sources/hadith/bukhari-jamaa-wikisource.wikitext",
+  "serialization": "Wikitext of one page. Chapters are === headings, each hadith is one line starting [number].",
+  "license": {
+    "name": "CC BY-SA 4.0",
+    "url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "attribution_required": "ويكي مصدر العربي (contributors)",
+    "redistribution_uncertain": false
+  },
+  "content_flags": {
+    "unvocalized": "The page carries no harakat.",
+    "page_numbering": "Hadith numbers are the page's own and differ from the Fath al-Bari numbering.",
+    "vandalised_line": "Hadith 628 on this revision ends with an inserted sentence about Umar ibn al-Khattab. It is not used.",
+    "not_compared": "The selected texts were not compared against a printed edition."
+  },
+  "review_state": {
+    "status": "approved_owner",
+    "approved_at": "2026-12-26",
+    "notes": "The owner approved the source and reviews the texts inside the app."
+  }
+}

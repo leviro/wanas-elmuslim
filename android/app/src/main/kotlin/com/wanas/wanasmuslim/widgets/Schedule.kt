@@ -1,0 +1,77 @@
+package com.wanas.wanasmuslim.widgets
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONException
+import org.json.JSONObject
+
+/** One prayer, with its time already written the way the app writes it. */
+data class Moment(val name: String, val label: String, val at: Long)
+
+/** A day's prayers under the date they are shown with. */
+data class Day(val date: String, val prayers: List<Moment>)
+
+/**
+ * The coming prayer times the app handed over, so the widgets can draw while
+ * the app is closed. The format is written by lib/app/widget_sync.dart.
+ */
+class Schedule private constructor(
+    val city: String,
+    private val days: List<Day>,
+    private val skies: List<Pair<Long, String>>,
+) {
+    fun next(now: Long): Pair<Day, Moment>? {
+        for (day in days) {
+            val prayer = day.prayers.firstOrNull { it.at > now }
+            if (prayer != null) return day to prayer
+        }
+        return null
+    }
+
+    fun sky(now: Long): String = skies.lastOrNull { it.first <= now }?.second ?: "night"
+
+    /** When the next prayer or sky change is due. */
+    fun nextChange(now: Long): Long? =
+        listOfNotNull(
+            next(now)?.second?.at,
+            skies.firstOrNull { it.first > now }?.first,
+        ).minOrNull()
+
+    companion object {
+        private const val PREFS = "wanas_widgets"
+        private const val KEY = "schedule"
+
+        fun save(context: Context, json: String) {
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .edit().putString(KEY, json).apply()
+        }
+
+        fun raw(context: Context): String? =
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null)
+
+        fun load(context: Context): Schedule? {
+            val json = raw(context) ?: return null
+            return try {
+                parse(JSONObject(json))
+            } catch (_: JSONException) {
+                null
+            }
+        }
+
+        private fun parse(root: JSONObject): Schedule {
+            val days = root.getJSONArray("days").map { day ->
+                Day(
+                    day.getString("date"),
+                    day.getJSONArray("prayers").map {
+                        Moment(it.getString("name"), it.getString("time"), it.getLong("at"))
+                    },
+                )
+            }
+            val skies = root.getJSONArray("skies").map { it.getLong("at") to it.getString("sky") }
+            return Schedule(root.getString("city"), days, skies)
+        }
+
+        private fun <T> JSONArray.map(read: (JSONObject) -> T): List<T> =
+            (0 until length()).map { read(getJSONObject(it)) }
+    }
+}

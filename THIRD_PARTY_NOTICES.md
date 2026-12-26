@@ -1,0 +1,113 @@
+# Third-party notices
+
+The Apache-2.0 license of this repository covers only the original code. The
+material below keeps its own terms.
+
+## Madani page images: King Fahd Complex
+
+- Source: <https://qurancomplex.gov.sa/mushaf-printing>, «مصحف المدينة النبوية
+  لأعمال الطباعة», 1441 AH.
+- Its usage rights allow free use in software, websites and print.
+- The images are not in this repository; `tools/pages/build_pages.py` makes them.
+
+## Quran text: Tanzil Project
+
+- Source: <https://tanzil.net/download/>, Uthmani 1.1 and Simple Clean.
+- License: Creative Commons Attribution 3.0 and the
+  [Tanzil terms](https://tanzil.net/docs/Text_License). Verbatim copies only,
+  with the source credited and linked. Copyright (C) 2007-2026 Tanzil Project.
+  Updates: <https://tanzil.net/updates/>.
+- Files: `content/sources/quran-uthmani-tanzil-v1.1.txt`,
+  `content/sources/quran-simple-clean-tanzil.txt`,
+  `content/sources/quran-data-tanzil-metadata-v1.0.xml`.
+
+## Tajweed annotations: cpfair/quran-tajweed
+
+- Source: <https://github.com/cpfair/quran-tajweed>.
+- License: [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/).
+- Files: `content/sources/tajweed/`, including the Tanzil text copy it was made
+  from. The app groups the annotations by colour and maps their offsets to
+  the current Tanzil Uthmani text.
+
+## Line layout: quran-qcf4
+
+- Source: <https://github.com/MohamadHajjRabee/quran-qcf4>, version 1.1.0. Only
+  the line boundaries are kept.
+MIT License
+
+Copyright (c) 2026 Mohamad Hajj Rabee
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+## Amiri Quran font
+
+- Copyright 2010-2022 The Amiri Quran Project Authors. SIL Open Font License 1.1.
+- Full text: [`assets/fonts/OFL-AmiriQuran.txt`](assets/fonts/OFL-AmiriQuran.txt).
+
+## Adhkar: rn0x/Adhkar-json
+
+- Source: <https://github.com/rn0x/Adhkar-json>, which names *Hisnul Muslim* by
+  Sa'id al-Qahtani as its origin.
+- Permission, from the README section «الترخيص»:
+  «هذه الملفات بدون رخصة استخدام، يحق لك فعل ما تريد بها مجانا وبدون أي مسائلة
+  قانونية».
+
+## IBM Plex Sans Arabic
+
+- Copyright IBM Corp. SIL Open Font License 1.1.
+- Full text: [`assets/fonts/OFL-IBMPlexSansArabic.txt`](assets/fonts/OFL-IBMPlexSansArabic.txt).
+
+## Place names: GeoNames
+
+- Source: <https://download.geonames.org/export/dump/>, retrieved 2026-12-26.
+- License: [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/).
+- File: `assets/places/places.tsv.gz`, built by `tools/content/build_places.py`.
+
+## Dart and Flutter packages
+
+Direct runtime dependencies are `flutter`, `material_ui`, `crypto`, `sqflite`,
+`path_provider`, `adhan_dart` (MIT), `geolocator` (MIT) and `hijri` (BSD 2-Clause). Exact versions are in `pubspec.lock`.
+Their licenses are shown in the app under Settings.
+
+## Adhan recording
+
+- [Beautiful adhan.ogg](https://commons.wikimedia.org/wiki/File:Beautiful_adhan.ogg)
+  by Adam-synagda, Wikimedia Commons. CC0 1.0 Universal (public domain).
+
+## Ahadith on praying in congregation
+
+- [صحيح البخاري، كتاب الجماعة والإمامة](https://ar.wikisource.org/w/index.php?oldid=484866),
+  Arabic Wikisource contributors.
+  [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+  Five reports are copied without their chains of narration.
+
+## Adhan by Sheikh Hossam Hassanein
+
+Official builds play the adhan in the voice of Sheikh Hossam Hassanein
+(الشيخ حسام حسنين). © 2026 Sheikh Hossam Hassanein, all rights reserved. The
+recordings may only be played inside Wanas AlMuslim: copying, sharing or using
+them elsewhere is not allowed without his written permission.
+
+## Iqama recording
+
+- [Iqama during Ramadan.wav](https://commons.wikimedia.org/wiki/File:Iqama_during_Ramadan.wav)
+  by daSupremo, Wikimedia Commons.
+  [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+  Converted to Ogg Vorbis, raised by 13 dB and peak limited; the changed file, and its
+  CAF copy for iOS, are under the same licence.

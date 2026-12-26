@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Notifications name these at run time, so resource shrinking cannot see the use. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@raw/adhan,@raw/iqama*,@raw/tick,@drawable/ic_stat_wanas" />

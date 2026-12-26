@@ -1,0 +1,56 @@
+package com.wanas.wanasmuslim.adhan
+
+import org.json.JSONObject
+
+/** One prayer alert or follow-up, as lib/data/reminders/adhan_backend.dart writes it. */
+data class AdhanItem(
+    val at: Long,
+    val prayer: String,
+    val event: String,
+    val title: String,
+    val body: String,
+    val popup: Boolean,
+    val ringInSilent: Boolean,
+    val alarmClock: Boolean,
+    val sound: String?,
+    val volume: Int?,
+    val unless: String? = null,
+    val link: String? = null,
+) {
+    fun toJson(): String = JSONObject()
+        .put("at", at)
+        .put("prayer", prayer)
+        .put("event", event)
+        .put("title", title)
+        .put("body", body)
+        .put("popup", popup)
+        .put("ringInSilent", ringInSilent)
+        .put("alarmClock", alarmClock)
+        .putOpt("sound", sound)
+        .putOpt("volume", volume)
+        .putOpt("unless", unless)
+        .putOpt("link", link)
+        .toString()
+
+    companion object {
+        fun from(map: Map<*, *>): AdhanItem = AdhanItem(
+            at = (map["at"] as Number).toLong(),
+            prayer = map["prayer"] as String,
+            event = map["event"] as String,
+            title = map["title"] as String,
+            body = map["body"] as String,
+            popup = map["popup"] == true,
+            ringInSilent = map["ringInSilent"] == true,
+            alarmClock = map["alarmClock"] != false,
+            sound = map["sound"] as String?,
+            volume = (map["volume"] as Number?)?.toInt(),
+            unless = map["unless"] as String?,
+            link = map["link"] as String?,
+        )
+
+        fun parse(json: String): AdhanItem {
+            val o = JSONObject(json)
+            return from(o.keys().asSequence().associateWith { o.get(it) })
+        }
+    }
+}

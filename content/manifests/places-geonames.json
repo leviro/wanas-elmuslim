@@ -1,0 +1,18 @@
+{
+  "dataset_id": "places-geonames-cities15000",
+  "title": "GeoNames cities with more than 15000 people",
+  "original_url": "https://download.geonames.org/export/dump/",
+  "retrieved_at": "2026-12-26",
+  "inputs": {
+    "cities15000.zip": "cc0c5d530a9bea88056774f566b21c03e3283aaa6ebb80e19fb8d7154af69831",
+    "alternatenames/EG.zip": "ef0bc64ece91d84072ea03e41f40556e7b94de4bdba9a72b9a18e736a68c0ae8"
+  },
+  "file_identity": "assets/places/places.tsv.gz",
+  "sha256": "2bf1830437269d90fbeb2430beaaccc755bf23d838e02defdfad79a3d9d565a5",
+  "license": {
+    "name": "Creative Commons Attribution 4.0",
+    "url": "https://creativecommons.org/licenses/by/4.0/",
+    "attribution_required": "GeoNames (https://www.geonames.org/)",
+    "redistribution_uncertain": false
+  }
+}

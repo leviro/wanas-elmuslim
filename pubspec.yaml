@@ -1,0 +1,51 @@
+name: wanasmuslim
+description: "ونس المسلم — Wanas AlMuslim: private daily Quran/wird/adhkar companion. Offline-first."
+publish_to: "none"
+version: 0.1.0
+
+environment:
+  sdk: ^3.9.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: ^1.1.0
+  crypto: ^3.0.3
+  sqflite: ^2.4.1
+  adhan_dart: ^2.0.2
+  geolocator: ^14.2.0
+  hijri: ^3.0.1
+  flutter_local_notifications: ^22.3.3
+  timezone: ^0.11.2
+  in_app_purchase: ^3.3.2
+  in_app_review: ^2.0.12
+  url_launcher: ^6.3.3
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+  sqflite_common_ffi: ^2.4.8
+
+flutter:
+  uses-material-design: true
+  assets:
+    - THIRD_PARTY_NOTICES.md
+    - assets/content/
+    - assets/places/
+    - assets/pages/official/
+    - assets/fonts/OFL-AmiriQuran.txt
+    - assets/fonts/OFL-IBMPlexSansArabic.txt
+  fonts:
+    - family: AmiriQuran
+      fonts:
+        - asset: assets/fonts/AmiriQuran-Regular.ttf
+    - family: PlexArabic
+      fonts:
+        - asset: assets/fonts/IBMPlexSansArabic-Regular.ttf
+        - asset: assets/fonts/IBMPlexSansArabic-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/IBMPlexSansArabic-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/IBMPlexSansArabic-Bold.ttf
+          weight: 700

@@ -1,0 +1,20 @@
+{
+  "dataset_id": "quran-tanzil-simple-clean",
+  "title": "Tanzil Quran Text, Simple Clean (search only)",
+  "original_url": "https://tanzil.net/download/",
+  "retrieved_at": "2026-12-26",
+  "file_identity": "content/sources/quran-simple-clean-tanzil.txt",
+  "sha256": "228df2a717671aeb9d2ff573002bd28d6b3f973f4bc7153554e3a81663d67610",
+  "bytes": 781176,
+  "license": {
+    "name": "Creative Commons Attribution 3.0 / Tanzil terms: verbatim only",
+    "url": "https://tanzil.net/docs/Text_License",
+    "attribution_required": "Tanzil Project, https://tanzil.net/",
+    "redistribution_uncertain": false
+  },
+  "review_state": {
+    "status": "approved_owner",
+    "approved_at": "2026-12-25",
+    "notes": "Provisional owner approval, pending the owner's review inside the app. No independent scholarly review exists."
+  }
+}

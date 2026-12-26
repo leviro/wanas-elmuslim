@@ -1,0 +1,20 @@
+{
+  "dataset_id": "font-amiri-quran",
+  "title": "Amiri Quran font",
+  "original_url": "https://github.com/google/fonts/tree/main/ofl/amiriquran",
+  "retrieved_at": "2026-12-26",
+  "file_identity": "assets/fonts/AmiriQuran-Regular.ttf",
+  "sha256": "e2a47644762d16bdfb6d33e0d8db8c6ff30beae84150ef5a705316bbd829455c",
+  "bytes": 136920,
+  "license": {
+    "name": "SIL Open Font License 1.1",
+    "url": "https://openfontlicense.org/",
+    "attribution_required": "The Amiri Quran Project Authors (Khaled Hosny)",
+    "redistribution_uncertain": false
+  },
+  "review_state": {
+    "status": "approved_owner",
+    "approved_at": "2026-12-25",
+    "notes": "Provisional owner approval, pending the owner's review inside the app. No independent scholarly review exists."
+  }
+}

@@ -1,0 +1,70 @@
+{
+  "manifest_version": 2,
+  "db_asset": "assets/content/content.db",
+  "db_sha256": "793eadbc88bd3f225fea65d0ac7822e63c837ba946e4d85e17f5bfd83b1005a6",
+  "datasets": [
+    {
+      "dataset_id": "quran-tanzil-uthmani-hafs-v1.1",
+      "title": "Tanzil Quran Text — Uthmani (Madina Mushaf script), Hafs an Asim",
+      "review_status": "approved_owner",
+      "attribution": "Tanzil Project, link to https://tanzil.net/",
+      "license": "Creative Commons Attribution 3.0 (per file copyright block) / Tanzil Terms of Use",
+      "url": "https://tanzil.net/pub/download/index.php?quranType=uthmani&outType=txt-2&marks=true&sajdah=true&tatweel=true&agree=true",
+      "sha256": "6933e133dd56db778c801bf738848454e43648105a151e8d84d86a7cae39ec5f"
+    },
+    {
+      "dataset_id": "layout-madani-1441",
+      "title": "Line boundaries of the 1441 AH Madani mushaf (from quran-qcf4)",
+      "review_status": "approved_owner",
+      "attribution": "quran-qcf4 by Mohamad Hajj Rabee; layout of the King Fahd Complex 1441 AH mushaf",
+      "license": "MIT (JSON data), Copyright (c) 2026 Mohamad Hajj Rabee",
+      "url": "https://www.npmjs.com/package/quran-qcf4",
+      "sha256": "3e6ac2d1fd2b1e6dcdb017982ce7fd87895fdde323e1914fcce18864b1a08c8d"
+    },
+    {
+      "dataset_id": "tajweed-cpfair",
+      "title": "Tajweed annotations by cpfair (quran-tajweed)",
+      "review_status": "approved_owner",
+      "attribution": "cpfair/quran-tajweed",
+      "license": "Creative Commons Attribution 4.0",
+      "url": "https://github.com/cpfair/quran-tajweed",
+      "sha256": "1823cc5294e76a7ad32dd2c258a3fd27b7696ec9c8eaadb4557e0d6fcb6d1f75"
+    },
+    {
+      "dataset_id": "quran-tanzil-simple-clean",
+      "title": "Tanzil Quran Text, Simple Clean (search only)",
+      "review_status": "approved_owner",
+      "attribution": "Tanzil Project, https://tanzil.net/",
+      "license": "Creative Commons Attribution 3.0 / Tanzil terms: verbatim only",
+      "url": "https://tanzil.net/download/",
+      "sha256": "228df2a717671aeb9d2ff573002bd28d6b3f973f4bc7153554e3a81663d67610"
+    },
+    {
+      "dataset_id": "adhkar-rn0x-hisnul-muslim-claim",
+      "title": "rn0x/Adhkar-json — claims source: Hisnul Muslim (حصن المسلم)",
+      "review_status": "approved_owner",
+      "attribution": "rn0x/Adhkar-json; texts from Hisnul Muslim by Sa'id al-Qahtani",
+      "license": "Free use, stated in the repository README (section الترخيص)",
+      "url": "https://raw.githubusercontent.com/rn0x/Adhkar-json/main/adhkar.json",
+      "sha256": "ee0df147cc9fdcbc8bed542703ba2d43f70329baa4d8ee7a99adf7929112a65f"
+    },
+    {
+      "dataset_id": "hadith-bukhari-jamaa-wikisource",
+      "title": "صحيح البخاري، كتاب الجماعة والإمامة (ويكي مصدر)",
+      "review_status": "approved_owner",
+      "attribution": "ويكي مصدر العربي (contributors)",
+      "license": "CC BY-SA 4.0",
+      "url": "https://ar.wikisource.org/w/index.php?oldid=484866",
+      "sha256": "902d6468e3b87ac0609f883d6df0a371374b00cd395e469f1362d6ae5258b461"
+    },
+    {
+      "dataset_id": "font-amiri-quran",
+      "title": "Amiri Quran font",
+      "review_status": "approved_owner",
+      "attribution": "The Amiri Quran Project Authors (Khaled Hosny)",
+      "license": "SIL Open Font License 1.1",
+      "url": "https://github.com/google/fonts/tree/main/ofl/amiriquran",
+      "sha256": "e2a47644762d16bdfb6d33e0d8db8c6ff30beae84150ef5a705316bbd829455c"
+    }
+  ]
+}

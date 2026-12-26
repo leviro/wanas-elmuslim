@@ -1,0 +1,21 @@
+{
+  "dataset_id": "layout-madani-1441",
+  "title": "Line boundaries of the 1441 AH Madani mushaf (from quran-qcf4)",
+  "original_url": "https://www.npmjs.com/package/quran-qcf4",
+  "upstream_version": "1.1.0",
+  "retrieved_at": "2026-12-26",
+  "file_identity": "content/sources/layout/madani-1441-lines.json.gz",
+  "sha256": "3e6ac2d1fd2b1e6dcdb017982ce7fd87895fdde323e1914fcce18864b1a08c8d",
+  "bytes": 61653,
+  "license": {
+    "name": "MIT (JSON data), Copyright (c) 2026 Mohamad Hajj Rabee",
+    "url": "https://github.com/MohamadHajjRabee/quran-qcf4/blob/main/LICENSE.md",
+    "attribution_required": "quran-qcf4 by Mohamad Hajj Rabee; layout of the King Fahd Complex 1441 AH mushaf",
+    "redistribution_uncertain": false
+  },
+  "review_state": {
+    "status": "approved_owner",
+    "approved_at": "2026-12-25",
+    "notes": "Provisional owner approval, pending the owner's review inside the app. No independent scholarly review exists."
+  }
+}

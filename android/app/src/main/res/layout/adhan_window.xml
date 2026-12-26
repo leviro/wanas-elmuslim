@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/adhan_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fitsSystemWindows="true"
+    android:gravity="center_horizontal"
+    android:layoutDirection="rtl"
+    android:orientation="vertical"
+    android:padding="28dp">
+
+    <Space android:layout_width="0dp" android:layout_height="0dp" android:layout_weight="1" />
+
+    <TextView
+        android:id="@+id/adhan_title"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:textSize="30sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/adhan_time"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:textSize="44sp" />
+
+    <TextView
+        android:id="@+id/adhan_body"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:gravity="center"
+        android:textSize="16sp" />
+
+    <Space android:layout_width="0dp" android:layout_height="0dp" android:layout_weight="2" />
+
+    <TextView
+        android:id="@+id/adhan_volume_label"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="@string/adhan_volume"
+        android:textSize="14sp" />
+
+    <SeekBar
+        android:id="@+id/adhan_volume"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:contentDescription="@string/adhan_volume" />
+
+    <Button
+        android:id="@+id/adhan_stop"
+        android:layout_width="match_parent"
+        android:layout_height="64dp"
+        android:layout_marginTop="16dp"
+        android:background="@drawable/adhan_button"
+        android:stateListAnimator="@null"
+        android:text="@string/adhan_stop"
+        android:textColor="#F5F2EA"
+        android:textSize="20sp" />
+
+    <Button
+        android:id="@+id/adhan_hide"
+        android:layout_width="match_parent"
+        android:layout_height="52dp"
+        android:layout_marginTop="10dp"
+        android:background="@drawable/adhan_button"
+        android:stateListAnimator="@null"
+        android:text="@string/adhan_hide"
+        android:textColor="#E3A468"
+        android:textSize="16sp" />
+</LinearLayout>

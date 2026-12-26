@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shortcut_quran">متابعة القراءة</string>
+    <string name="widget_link_quran">القرآن</string>
+    <string name="shortcut_adhkar">الأذكار</string>
+    <string name="widget_link_adhkar">الأذكار</string>
+    <string name="shortcut_tasbih">السبحة</string>
+    <string name="widget_link_tasbih">السبحة</string>
+    <string name="shortcut_prayer">مواقيت الصلاة</string>
+    <string name="widget_link_prayer">المواقيت</string>
+    <string name="widget_prayer_title">مواقيت اليوم</string>
+    <string name="widget_next_title">الصلاة القادمة</string>
+    <string name="widget_links_title">وصول سريع</string>
+    <string name="widget_prayer_desc">الصلاة القادمة والأوقات الخمسة</string>
+    <string name="widget_next_desc">الصلاة القادمة بالعد التنازلي</string>
+    <string name="widget_links_desc">القرآن والأذكار والسبحة والمواقيت بضغطة</string>
+    <string name="widget_tasks_title">مهام اليوم</string>
+    <string name="widget_tasks_desc">مهام يومك، وتعلّمها من الشاشة الرئيسية</string>
+    <string name="widget_tasks_done">أتممت مهام اليوم</string>
+    <string name="widget_tasks_empty">افتح ونس المسلم لتظهر مهامك</string>
+    <string name="widget_remaining">بعد %s</string>
+    <string name="widget_empty">افتح ونس المسلم لحساب المواقيت</string>
+    <string name="adhan_channel">الأذان والإقامة</string>
+    <string name="adhan_channel_about">تشغيل تنبيهات الصلاة</string>
+    <string name="nudge_channel">المتابعة والتذكير</string>
+    <string name="adhan_stop">إيقاف</string>
+    <string name="adhan_hide">إخفاء</string>
+    <string name="adhan_volume">مستوى الصوت</string>
+</resources>

@@ -1,0 +1,432 @@
+/// What the user asked to be reminded of, stored as JSON in `app_settings`.
+/// Everything is off until the user turns it on.
+library;
+
+import 'dart:convert';
+
+import '../prayer/prayer_kind.dart';
+import '../user_store.dart';
+
+/// The prayers that have an adhan.
+const List<PrayerKind> kAdhanPrayers = [
+  PrayerKind.fajr,
+  PrayerKind.dhuhr,
+  PrayerKind.asr,
+  PrayerKind.maghrib,
+  PrayerKind.isha,
+];
+
+/// Alerts around one prayer. A minutes value of 0 turns that alert off.
+/// The three moments of a prayer the app can announce.
+enum AlertEvent { before, adhan, iqama }
+
+/// The longest a "before the prayer" or iqama alert can be from the adhan.
+const int kMaxAlertMinutes = 60;
+
+/// How one of a prayer's alerts looks and sounds.
+class AlertStyle {
+  const AlertStyle({
+    this.popup = false,
+    this.ringInSilent = false,
+    this.sound,
+    this.soundName,
+  });
+
+  /// The adhan opens a window and sounds even on a silent phone. The other two
+  /// stay quiet notifications unless the user asks for more, so a phone does
+  /// not ring out in the mosque before the iqama.
+  static const AlertStyle adhanDefault = AlertStyle(
+    popup: true,
+    ringInSilent: true,
+  );
+
+  static const AlertStyle quietDefault = AlertStyle();
+
+  static AlertStyle defaultFor(AlertEvent event) =>
+      event == AlertEvent.adhan ? adhanDefault : quietDefault;
+
+  /// Opens a window over the screen, with a stop button.
+  final bool popup;
+
+  /// Sounds on the alarm volume even when the phone is silent.
+  final bool ringInSilent;
+
+  /// A sound file the user added, and its name. Null is the app's sound for
+  /// this moment.
+  final String? sound;
+  final String? soundName;
+
+  AlertStyle copyWith({
+    bool? popup,
+    bool? ringInSilent,
+    ({String uri, String name})? Function()? sound,
+  }) {
+    final picked = sound?.call();
+    return AlertStyle(
+      popup: popup ?? this.popup,
+      ringInSilent: ringInSilent ?? this.ringInSilent,
+      sound: sound == null ? this.sound : picked?.uri,
+      soundName: sound == null ? soundName : picked?.name,
+    );
+  }
+
+  Map<String, Object> toJson() => {
+    'popup': popup,
+    'silent': ringInSilent,
+    'sound': ?sound,
+    'soundName': ?soundName,
+  };
+
+  static AlertStyle fromJson(Object? j, AlertStyle fallback) {
+    if (j is! Map<String, Object?>) return fallback;
+    return AlertStyle(
+      popup: j['popup'] as bool? ?? fallback.popup,
+      ringInSilent: j['silent'] as bool? ?? fallback.ringInSilent,
+      sound: j['sound'] as String?,
+      soundName: j['soundName'] as String?,
+    );
+  }
+}
+
+class PrayerAlert {
+  const PrayerAlert({
+    this.adhan = true,
+    this.beforeMinutes = 0,
+    this.iqamaMinutes = 0,
+    this.styles = const {},
+  });
+
+  /// On unless the user turns it off.
+  final bool adhan;
+
+  /// "The prayer is near", this long before the adhan. 0 is off.
+  final int beforeMinutes;
+
+  /// Iqama, this long after the adhan. 0 is off.
+  final int iqamaMinutes;
+
+  /// Only the moments the user changed.
+  final Map<AlertEvent, AlertStyle> styles;
+
+  AlertStyle style(AlertEvent event) =>
+      styles[event] ?? AlertStyle.defaultFor(event);
+
+  bool get anyOn => adhan || beforeMinutes > 0 || iqamaMinutes > 0;
+
+  PrayerAlert withStyle(AlertEvent event, AlertStyle style) =>
+      copyWith(styles: {...styles, event: style});
+
+  PrayerAlert copyWith({
+    bool? adhan,
+    int? beforeMinutes,
+    int? iqamaMinutes,
+    Map<AlertEvent, AlertStyle>? styles,
+  }) => PrayerAlert(
+    adhan: adhan ?? this.adhan,
+    beforeMinutes: (beforeMinutes ?? this.beforeMinutes).clamp(
+      0,
+      kMaxAlertMinutes,
+    ),
+    iqamaMinutes: (iqamaMinutes ?? this.iqamaMinutes).clamp(
+      0,
+      kMaxAlertMinutes,
+    ),
+    styles: styles ?? this.styles,
+  );
+
+  Map<String, Object> toJson() => {
+    'adhan': adhan,
+    'before': beforeMinutes,
+    'iqama': iqamaMinutes,
+    if (styles.isNotEmpty)
+      'styles': {for (final e in styles.entries) e.key.name: e.value.toJson()},
+  };
+
+  static PrayerAlert fromJson(Map<String, Object?> j) {
+    final styles = j['styles'];
+    return PrayerAlert(
+      adhan: j['adhan'] != false,
+      beforeMinutes: ((j['before'] as int?) ?? 0).clamp(0, kMaxAlertMinutes),
+      iqamaMinutes: ((j['iqama'] as int?) ?? 0).clamp(0, kMaxAlertMinutes),
+      styles: {
+        if (styles is Map<String, Object?>)
+          for (final event in AlertEvent.values)
+            if (styles[event.name] != null)
+              event: AlertStyle.fromJson(
+                styles[event.name],
+                AlertStyle.defaultFor(event),
+              ),
+      },
+    );
+  }
+}
+
+/// A daily reminder at a time of day the user picks.
+class DailyReminder {
+  const DailyReminder({required this.minutes, this.on = false});
+
+  final bool on;
+
+  /// Minutes after local midnight.
+  final int minutes;
+
+  int get hour => minutes ~/ 60;
+  int get minute => minutes % 60;
+
+  DailyReminder copyWith({bool? on, int? minutes}) =>
+      DailyReminder(on: on ?? this.on, minutes: minutes ?? this.minutes);
+
+  Map<String, Object> toJson() => {'on': on, 'minutes': minutes};
+
+  static DailyReminder fromJson(Object? j, DailyReminder fallback) =>
+      j is Map<String, Object?>
+      ? DailyReminder(
+          on: j['on'] == true,
+          minutes: (j['minutes'] as int?) ?? fallback.minutes,
+        )
+      : fallback;
+}
+
+/// A reminder the user wrote, optionally tied to one of their wirds.
+class CustomReminder {
+  const CustomReminder({
+    required this.id,
+    required this.title,
+    required this.minutes,
+    this.weekdays = const {1, 2, 3, 4, 5, 6, 7},
+    this.wirdId,
+    this.on = true,
+  });
+
+  /// Unique among the custom reminders, from 1 to 999.
+  final int id;
+  final String title;
+  final int minutes;
+
+  /// Days it repeats on, as [DateTime.weekday] numbers.
+  final Set<int> weekdays;
+  final int? wirdId;
+  final bool on;
+
+  CustomReminder copyWith({
+    String? title,
+    int? minutes,
+    Set<int>? weekdays,
+    int? wirdId,
+    bool? on,
+  }) => CustomReminder(
+    id: id,
+    title: title ?? this.title,
+    minutes: minutes ?? this.minutes,
+    weekdays: weekdays ?? this.weekdays,
+    wirdId: wirdId ?? this.wirdId,
+    on: on ?? this.on,
+  );
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'title': title,
+    'minutes': minutes,
+    'weekdays': weekdays.toList()..sort(),
+    'wird': wirdId,
+    'on': on,
+  };
+
+  static CustomReminder fromJson(Map<String, Object?> j) => CustomReminder(
+    id: j['id'] as int,
+    title: j['title'] as String,
+    minutes: j['minutes'] as int,
+    weekdays: {for (final d in j['weekdays'] as List) d as int},
+    wirdId: j['wird'] as int?,
+    on: j['on'] == true,
+  );
+}
+
+/// Reminders for the morning or the evening adhkar, repeated until they are
+/// ticked.
+class AdhkarNudge {
+  const AdhkarNudge({
+    this.on = true,
+    this.start,
+    this.every = 60,
+    this.times = const [],
+  });
+
+  final bool on;
+
+  /// Minute of the day of the first reminder. Null follows the sun: after
+  /// sunrise in the morning, after sunset in the evening.
+  final int? start;
+
+  /// Minutes between reminders; 0 reminds once.
+  final int every;
+
+  /// Minutes of the day picked by the user. When there are any they replace
+  /// [start] and [every].
+  final List<int> times;
+
+  AdhkarNudge copyWith({
+    bool? on,
+    int? Function()? start,
+    int? every,
+    List<int>? times,
+  }) => AdhkarNudge(
+    on: on ?? this.on,
+    start: start == null ? this.start : start(),
+    every: every ?? this.every,
+    times: times ?? this.times,
+  );
+
+  Map<String, Object> toJson() => {
+    'on': on,
+    'start': ?start,
+    'every': every,
+    if (times.isNotEmpty) 'times': times,
+  };
+
+  static AdhkarNudge fromJson(Object? j) {
+    if (j is! Map<String, Object?>) return const AdhkarNudge();
+    bool inDay(int m) => m >= 0 && m < 24 * 60;
+    final start = j['start'] as int?;
+    final every = j['every'] as int? ?? 60;
+    return AdhkarNudge(
+      on: j['on'] != false,
+      start: start != null && inDay(start) ? start : null,
+      every: every == 0 || every >= 15 ? every : 60,
+      times: [...(j['times'] as List?)?.cast<int>().where(inDay) ?? const []],
+    );
+  }
+}
+
+class ReminderSettings {
+  const ReminderSettings({
+    this.prayers = const {},
+    this.morning = const AdhkarNudge(),
+    this.evening = const AdhkarNudge(),
+    this.askAfterPrayer = true,
+    this.sleep = const DailyReminder(minutes: 22 * 60 + 30),
+    this.afterPrayerOn = false,
+    this.afterPrayerMinutes = 15,
+    this.custom = const [],
+    this.alarmClock = false,
+    this.adhanVolume = 100,
+  });
+
+  final Map<PrayerKind, PrayerAlert> prayers;
+  final AdhkarNudge morning;
+  final AdhkarNudge evening;
+
+  /// Ask whether they prayed, when a prayer is still unticked a while after
+  /// its adhan.
+  final bool askAfterPrayer;
+  final DailyReminder sleep;
+
+  /// The adhkar after each prayer, this long after its adhan.
+  final bool afterPrayerOn;
+  final int afterPrayerMinutes;
+  final List<CustomReminder> custom;
+
+  /// Schedule through the system alarm clock. It fires on time on phones that
+  /// delay ordinary reminders, and shows the alarm icon in the status bar.
+  final bool alarmClock;
+
+  /// The alarm volume while the adhan or the iqama plays, 0 to 100. The phone's
+  /// own volume comes back afterwards. Null never touches it.
+  final int? adhanVolume;
+
+  PrayerAlert alert(PrayerKind kind) => prayers[kind] ?? const PrayerAlert();
+
+  /// Whether anything at all would be scheduled.
+  bool get anyOn =>
+      kAdhanPrayers.map(alert).any((a) => a.anyOn) ||
+      morning.on ||
+      evening.on ||
+      sleep.on ||
+      askAfterPrayer ||
+      afterPrayerOn ||
+      custom.any((c) => c.on);
+
+  ReminderSettings copyWith({
+    Map<PrayerKind, PrayerAlert>? prayers,
+    AdhkarNudge? morning,
+    AdhkarNudge? evening,
+    bool? askAfterPrayer,
+    DailyReminder? sleep,
+    bool? afterPrayerOn,
+    int? afterPrayerMinutes,
+    List<CustomReminder>? custom,
+    bool? alarmClock,
+    int? Function()? adhanVolume,
+  }) => ReminderSettings(
+    prayers: prayers ?? this.prayers,
+    morning: morning ?? this.morning,
+    evening: evening ?? this.evening,
+    askAfterPrayer: askAfterPrayer ?? this.askAfterPrayer,
+    sleep: sleep ?? this.sleep,
+    afterPrayerOn: afterPrayerOn ?? this.afterPrayerOn,
+    afterPrayerMinutes: afterPrayerMinutes ?? this.afterPrayerMinutes,
+    custom: custom ?? this.custom,
+    alarmClock: alarmClock ?? this.alarmClock,
+    adhanVolume: adhanVolume == null ? this.adhanVolume : adhanVolume(),
+  );
+
+  String encode() => jsonEncode({
+    'prayers': {
+      for (final MapEntry(:key, :value) in prayers.entries)
+        key.name: value.toJson(),
+    },
+    'morning': morning.toJson(),
+    'evening': evening.toJson(),
+    'askAfterPrayer': askAfterPrayer,
+    'sleep': sleep.toJson(),
+    'afterPrayerOn': afterPrayerOn,
+    'afterPrayerMinutes': afterPrayerMinutes,
+    'custom': [for (final c in custom) c.toJson()],
+    'alarmClock': alarmClock,
+    'adhanVolume': adhanVolume,
+  });
+
+  /// Damaged or missing data gives the all-off defaults.
+  static ReminderSettings decode(String? raw) {
+    if (raw == null) return const ReminderSettings();
+    try {
+      final j = jsonDecode(raw) as Map<String, Object?>;
+      const d = ReminderSettings();
+      final prayers = j['prayers'] as Map<String, Object?>? ?? const {};
+      return ReminderSettings(
+        prayers: {
+          for (final kind in kAdhanPrayers)
+            if (prayers[kind.name] case final Map<String, Object?> alert)
+              kind: PrayerAlert.fromJson(alert),
+        },
+        morning: AdhkarNudge.fromJson(j['morning']),
+        evening: AdhkarNudge.fromJson(j['evening']),
+        askAfterPrayer: j['askAfterPrayer'] != false,
+        sleep: DailyReminder.fromJson(j['sleep'], d.sleep),
+        afterPrayerOn: j['afterPrayerOn'] == true,
+        afterPrayerMinutes:
+            (j['afterPrayerMinutes'] as int?) ?? d.afterPrayerMinutes,
+        custom: [
+          for (final c in j['custom'] as List? ?? const [])
+            CustomReminder.fromJson(c as Map<String, Object?>),
+        ],
+        alarmClock: j['alarmClock'] == true,
+        adhanVolume: j.containsKey('adhanVolume')
+            ? j['adhanVolume'] as int?
+            : d.adhanVolume,
+      );
+    } on FormatException {
+      return const ReminderSettings();
+    } on TypeError {
+      return const ReminderSettings();
+    }
+  }
+}
+
+extension ReminderStore on UserStore {
+  ReminderSettings get reminders =>
+      ReminderSettings.decode(setting('reminders'));
+
+  Future<void> setReminders(ReminderSettings value) =>
+      setSetting('reminders', value.encode());
+}

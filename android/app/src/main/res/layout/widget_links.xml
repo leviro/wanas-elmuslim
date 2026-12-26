@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_surface"
+    android:layoutDirection="rtl"
+    android:orientation="horizontal"
+    android:padding="5dp">
+    <LinearLayout android:id="@+id/link_quran" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:layout_margin="3dp" android:background="@drawable/widget_button" android:gravity="center" android:orientation="vertical">
+        <ImageView android:layout_width="22dp" android:layout_height="22dp" android:src="@drawable/ic_link_quran" android:contentDescription="@null" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingTop="3dp" android:maxLines="1" android:includeFontPadding="false" android:text="@string/widget_link_quran" android:textColor="#F5F2EA" android:textSize="11sp" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/link_adhkar" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:layout_margin="3dp" android:background="@drawable/widget_button" android:gravity="center" android:orientation="vertical">
+        <ImageView android:layout_width="22dp" android:layout_height="22dp" android:src="@drawable/ic_link_adhkar" android:contentDescription="@null" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingTop="3dp" android:maxLines="1" android:includeFontPadding="false" android:text="@string/widget_link_adhkar" android:textColor="#F5F2EA" android:textSize="11sp" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/link_tasbih" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:layout_margin="3dp" android:background="@drawable/widget_button" android:gravity="center" android:orientation="vertical">
+        <ImageView android:layout_width="22dp" android:layout_height="22dp" android:src="@drawable/ic_link_tasbih" android:contentDescription="@null" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingTop="3dp" android:maxLines="1" android:includeFontPadding="false" android:text="@string/widget_link_tasbih" android:textColor="#F5F2EA" android:textSize="11sp" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/link_prayer" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:layout_margin="3dp" android:background="@drawable/widget_button" android:gravity="center" android:orientation="vertical">
+        <ImageView android:layout_width="22dp" android:layout_height="22dp" android:src="@drawable/ic_link_prayer" android:contentDescription="@null" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingTop="3dp" android:maxLines="1" android:includeFontPadding="false" android:text="@string/widget_link_prayer" android:textColor="#F5F2EA" android:textSize="11sp" />
+    </LinearLayout>
+</LinearLayout>

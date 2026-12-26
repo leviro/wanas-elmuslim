@@ -1,0 +1,26 @@
+{
+  "dataset_id": "tajweed-cpfair",
+  "title": "Tajweed annotations by cpfair (quran-tajweed)",
+  "original_url": "https://github.com/cpfair/quran-tajweed",
+  "retrieved_at": "2026-12-26",
+  "file_identity": "content/sources/tajweed/cpfair-tajweed.json.gz",
+  "sha256": "1823cc5294e76a7ad32dd2c258a3fd27b7696ec9c8eaadb4557e0d6fcb6d1f75",
+  "bytes": 321636,
+  "text": {
+    "file_identity": "content/sources/tajweed/cpfair-quran-uthmani.txt.gz",
+    "sha256": "8e3f710333b58a58135acfc0fb41d95170cb26bf0de0c8013027b3aeae19fed9",
+    "bytes": 279812,
+    "note": "The Tanzil text copy the annotation offsets refer to."
+  },
+  "license": {
+    "name": "Creative Commons Attribution 4.0",
+    "url": "https://creativecommons.org/licenses/by/4.0/",
+    "attribution_required": "cpfair/quran-tajweed",
+    "redistribution_uncertain": false
+  },
+  "review_state": {
+    "status": "approved_owner",
+    "approved_at": "2026-12-25",
+    "notes": "Provisional owner approval, pending the owner's review inside the app. No independent scholarly review exists."
+  }
+}

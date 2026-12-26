@@ -1,0 +1,39 @@
+{
+  "dataset_id": "adhkar-rn0x-hisnul-muslim-claim",
+  "title": "rn0x/Adhkar-json — claims source: Hisnul Muslim (حصن المسلم)",
+  "original_url": "https://raw.githubusercontent.com/rn0x/Adhkar-json/main/adhkar.json",
+  "repo_url": "https://github.com/rn0x/Adhkar-json",
+  "upstream_version": "main branch, last push 2023-07-10T22:57Z (repo API)",
+  "upstream_commit": null,
+  "retrieved_at": "2026-12-20T17:52:00Z",
+  "sha256": "ee0df147cc9fdcbc8bed542703ba2d43f70329baa4d8ee7a99adf7929112a65f",
+  "bytes": 148985,
+  "file_identity": "content/sources/adhkar/adhkar-rn0x.json",
+  "serialization": "JSON array: 132 category blocks {id, category(ar), audio, filename, array:[{id, text, count, audio, filename}]}; 267 dhikr items total",
+  "license": {
+    "name": "Free use, stated in the repository README (section الترخيص)",
+    "url": "https://github.com/rn0x/Adhkar-json/blob/main/README.md",
+    "statement": "هذه الملفات بدون رخصة استخدام، يحق لك فعل ما تريد بها مجانا وبدون أي مسائلة قانونية",
+    "statement_checked_at": "2026-12-26",
+    "redistribution_uncertain": false,
+    "attribution_required": "rn0x/Adhkar-json; texts from Hisnul Muslim by Sa'id al-Qahtani",
+    "notes": "The statement covers the files of the repository."
+  },
+  "content_flags": {
+    "no_source_references": "Items carry no book/hadith reference, no grading, no attribution. Spec requires per-item source; must be supplied by owner review against Hisnul Muslim print/digital editions.",
+    "counts_unverified": "count field taken as-is from source, unverified.",
+    "text_unverified": "Arabic text not compared against any approved Hisnul Muslim edition.",
+    "audio_unverified": "Category/item audio files (repo /audio/, ~148MB) not downloaded; recordings 'ar_7esn_AlMoslem_by_Doors_*' — rights and source unverified."
+  },
+  "review_state": {
+    "status": "approved_owner",
+    "approved_at": "2026-12-25",
+    "notes": "Provisional owner approval, pending the owner's review inside the app. No independent scholarly review exists.",
+    "seed_category_mapping": {
+      "morning_evening": "أذكار الصباح والمساء (block id 1 — combined morning+evening in source; NOT split, no inference)",
+      "before_sleep": "أذكار النوم (block id 2)",
+      "on_waking": "أذكار الاستيقاظ من النوم (block id 3)",
+      "after_prayer": "الأذكار بعد السلام من الصلاة"
+    }
+  }
+}

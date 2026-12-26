@@ -1,0 +1,20 @@
+{
+  "dataset_id": "audio-adhan-synagda",
+  "title": "Adhan recording (Beautiful adhan.ogg)",
+  "original_url": "https://commons.wikimedia.org/wiki/File:Beautiful_adhan.ogg",
+  "retrieved_at": "2026-12-26",
+  "file_identity": "android/app/src/main/res/raw/adhan.ogg",
+  "sha256": "35fe06b08fe80505c550c33fed8a783fa9901ddc81ac884958b4be048f5b2a79",
+  "bytes": 1229032,
+  "license": {
+    "name": "CC0 1.0 Universal",
+    "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "attribution_required": "None. Recorded by Adam-synagda.",
+    "redistribution_uncertain": false
+  },
+  "review_state": {
+    "status": "approved_owner",
+    "approved_at": "2026-12-26",
+    "notes": "The owner approved the download. The recording has no Fajr phrase «الصلاة خير من النوم»."
+  }
+}

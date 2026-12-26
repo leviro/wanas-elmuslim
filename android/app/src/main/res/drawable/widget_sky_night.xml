@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The night sky of lib/theme/sky.dart. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <gradient android:angle="270" android:startColor="#070D22" android:centerColor="#14244C" android:endColor="#253A6B" />
+    <corners android:radius="22dp" />
+</shape>

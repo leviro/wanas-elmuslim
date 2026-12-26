@@ -1,0 +1,22 @@
+{
+  "dataset_id": "audio-iqama-dasupremo",
+  "title": "Iqama recording (Iqama during Ramadan.wav)",
+  "original_url": "https://commons.wikimedia.org/wiki/File:Iqama_during_Ramadan.wav",
+  "retrieved_at": "2026-12-26",
+  "original_sha1": "73d5bb067594726ac521296e6325e2892ae40421",
+  "file_identity": "android/app/src/main/res/raw/iqama.ogg",
+  "sha256": "88b5dac72d7bd1d9da203aa2f182dd633748abf9a239a4598f100a7e4b99eba1",
+  "bytes": 307198,
+  "modifications": "Converted from WAV to Ogg Vorbis, raised by 13 dB and peak limited to about -10 LUFS.",
+  "license": {
+    "name": "CC BY-SA 4.0",
+    "url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "attribution_required": "Recorded by daSupremo. The modified file stays under CC BY-SA 4.0.",
+    "redistribution_uncertain": false
+  },
+  "review_state": {
+    "status": "approved_owner",
+    "approved_at": "2026-12-26",
+    "notes": "The owner approved the download. A live recording; the owner has not listened to it yet."
+  }
+}

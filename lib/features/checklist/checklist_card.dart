@@ -1,0 +1,494 @@
+/// Today's to-do list with a progress ring and a small flourish per tick.
+library;
+
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/app_scope.dart';
+import '../../app/notification_router.dart';
+import '../../core/dates.dart';
+import '../../core/tick.dart';
+import '../../data/checklist.dart';
+import '../../data/companion.dart';
+import '../../data/reminders/reminder_settings.dart';
+import '../../data/tasks.dart';
+import '../../theme/app_theme.dart';
+import '../adhkar/adhkar_category_screen.dart';
+import '../companion/follow_up_screen.dart';
+import '../tasks/task_history_screen.dart';
+import '../tasks/task_setup_screen.dart';
+import '../wird/wird_detail_screen.dart';
+
+class ChecklistCard extends StatefulWidget {
+  const ChecklistCard({super.key, this.preview = 4});
+
+  /// Rows shown before "show all".
+  final int preview;
+
+  @override
+  State<ChecklistCard> createState() => _ChecklistCardState();
+}
+
+class _ChecklistCardState extends State<ChecklistCard> {
+  AppScope? _scope;
+  List<ChecklistItem> _items = const [];
+  Set<String> _done = const {};
+
+  /// Rows of the short list. They keep their place when ticked, so the tick
+  /// is seen; a finished set is swapped for the next one a moment later.
+  List<String> _preview = const [];
+  bool _all = false;
+  int _request = 0;
+  Timer? _next;
+  int _streak = 0;
+  int _mosque = 0;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final scope = AppScope.of(context);
+    if (scope.user != _scope?.user) {
+      _scope?.user.removeListener(_load);
+      scope.user.addListener(_load);
+    }
+    _scope = scope;
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _next?.cancel();
+    _scope?.user.removeListener(_load);
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    final scope = _scope!;
+    final request = ++_request;
+    final today = scope.clock();
+    final wirds = await scope.user.wirds(today);
+    final items = dailyChecklist(
+      tasks: scope.user.tasks,
+      wirds: wirds,
+      reminders: scope.user.reminders,
+      day: today,
+      excused: scope.user.excused(today),
+    );
+    final done = await doneTasks(scope.user, items, wirds, today);
+    final streak = obligationStreak(
+      history: await scope.user.checkHistory(
+        DateTime(today.year - 1, today.month, today.day),
+      ),
+      excused: scope.user.excused,
+      today: today,
+    );
+    final mosque = await scope.user.mosquePrayers(
+      DateTime(today.year, today.month, today.day - 6),
+    );
+    if (!mounted || request != _request) return;
+    setState(() {
+      _streak = streak;
+      _mosque = mosque;
+      _items = items;
+      _done = done;
+      final ids = {for (final i in _items) i.id};
+      _preview = _preview.where(ids.contains).take(widget.preview).toList();
+      if (_preview.length < widget.preview) _preview = _firstOpen();
+    });
+  }
+
+  /// Unfinished rows first, then finished ones to fill the space.
+  List<String> _firstOpen() => [
+    ..._items.where((i) => !_done.contains(i.id)),
+    ..._items.where((i) => _done.contains(i.id)),
+  ].take(widget.preview).map((i) => i.id).toList();
+
+  void _moveOn() {
+    if (!mounted ||
+        !_preview.every(_done.contains) ||
+        _items.every((i) => _done.contains(i.id))) {
+      return;
+    }
+    setState(() => _preview = _firstOpen());
+  }
+
+  Future<void> _toggle(ChecklistItem item) async {
+    final scope = _scope!;
+    final on = !_done.contains(item.id);
+    setState(
+      () => _done = on ? {..._done, item.id} : ({..._done}..remove(item.id)),
+    );
+    if (on) await playTick();
+    final today = scope.clock();
+    await scope.user.setChecked(item.id, today, on);
+    final prayer = item.task?.prayer;
+    // A man who ticks a prayer is asked where he prayed it.
+    if (on &&
+        mounted &&
+        item.task?.kind == TaskKind.prayer &&
+        scope.user.gender == Gender.man) {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => FollowUpScreen(prayer: prayer!, day: today),
+        ),
+      );
+    }
+    if (on && !_all && _preview.every(_done.contains)) {
+      _next?.cancel();
+      _next = Timer(const Duration(milliseconds: 900), _moveOn);
+    }
+  }
+
+  Future<void> _openSetup() async {
+    await Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => const TaskSetupScreen()));
+    await _load();
+  }
+
+  Future<void> _openHistory() async {
+    await Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => const TaskHistoryScreen()));
+    await _load();
+  }
+
+  Future<void> _open(ChecklistItem item) async {
+    final navigator = Navigator.of(context);
+    if (item.wirdId case final id?) {
+      await navigator.push(
+        MaterialPageRoute<void>(builder: (_) => WirdDetailScreen(id: id)),
+      );
+    } else if (item.categoryId case final categoryId?) {
+      final categories = await _scope!.adhkar.categories();
+      final category = categories.where((c) => c.id == categoryId).firstOrNull;
+      if (category == null) return;
+      await navigator.push(
+        MaterialPageRoute<void>(
+          builder: (_) => AdhkarCategoryScreen(category: category),
+        ),
+      );
+    } else if (item.seed case final seed?) {
+      final categories = await _scope!.adhkar.categories();
+      final category = categories.where((c) => c.seed == seed).firstOrNull;
+      if (category == null) return;
+      await navigator.push(
+        MaterialPageRoute<void>(
+          builder: (_) => AdhkarCategoryScreen(category: category),
+        ),
+      );
+    } else if (item.task case final task? when task.kind == TaskKind.prayer) {
+      await navigator.push(
+        MaterialPageRoute<void>(
+          builder: (_) =>
+              FollowUpScreen(prayer: task.prayer!, day: _scope!.clock()),
+        ),
+      );
+      await _load();
+    } else if (item.link case final link?) {
+      await openLink(navigator, link);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = AppColors.of(context);
+    final motion = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 320);
+    final done = _items.where((i) => _done.contains(i.id)).length;
+    final complete = _items.isNotEmpty && done == _items.length;
+    final user = AppScope.of(context).user;
+    final excused = user.excused(AppScope.of(context).clock());
+    final standing = [
+      if (_streak > 0) '🔥 ${arabicDigits(_streak)} يوم على فرائضك',
+      if (user.gender == Gender.man && _mosque > 0)
+        '🕌 ${arabicDigits(_mosque)} في المسجد هذا الأسبوع',
+    ].join('  ·  ');
+    final shown = _all
+        ? _items
+        : [for (final id in _preview) ..._items.where((i) => i.id == id)];
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 10, 4, 4),
+        child: AnimatedSize(
+          duration: motion,
+          curve: Curves.easeOutCubic,
+          alignment: Alignment.topCenter,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  _ProgressRing(
+                    value: _items.isEmpty ? 0 : done / _items.length,
+                    complete: complete,
+                    duration: motion,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('مهام اليوم', style: theme.textTheme.titleSmall),
+                        AnimatedSwitcher(
+                          duration: motion,
+                          child: Text(
+                            complete
+                                ? _praise(_streak)
+                                : '${arabicDigits(done)} من ${arabicDigits(_items.length)}',
+                            key: ValueKey('$done/$complete'),
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: complete ? colors.accent : colors.muted,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    style: IconButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                    ),
+                    tooltip: 'تخصيص',
+                    icon: const Icon(Icons.tune_rounded),
+                    onPressed: _openSetup,
+                  ),
+                  IconButton(
+                    style: IconButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                    ),
+                    tooltip: 'متابعة',
+                    icon: const Icon(Icons.history_rounded),
+                    onPressed: _openHistory,
+                  ),
+                ],
+              ),
+              if (!AppScope.of(context).user.tasksChosen) ...[
+                const SizedBox(height: 4),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton.icon(
+                    onPressed: _openSetup,
+                    icon: const Icon(Icons.tune_rounded),
+                    label: const Text('اختر مهام يومك'),
+                  ),
+                ),
+              ],
+              if (standing.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(standing, style: theme.textTheme.bodySmall),
+                ),
+              if (user.gender == null)
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'لأتابع معك الصلاة، أنت:',
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () => user.setGender(Gender.man),
+                      child: const Text('رجل'),
+                    ),
+                    TextButton(
+                      onPressed: () => user.setGender(Gender.woman),
+                      child: const Text('امرأة'),
+                    ),
+                  ],
+                ),
+              if (user.gender == Gender.woman)
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        excused ? 'العذر مفعّل: لا أسئلة عن الصلاة' : '',
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () => user.setExcused(
+                        !excused,
+                        AppScope.of(context).clock(),
+                      ),
+                      child: Text(excused ? 'انتهى العذر' : 'عندي عذر'),
+                    ),
+                  ],
+                ),
+              const SizedBox(height: 2),
+              for (final item in shown)
+                _Row(
+                  key: ValueKey(item.id),
+                  item: item,
+                  done: _done.contains(item.id),
+                  duration: motion,
+                  onToggle: () => _toggle(item),
+                  onOpen:
+                      item.seed != null ||
+                          item.wirdId != null ||
+                          item.categoryId != null ||
+                          item.link != null
+                      ? () => _open(item)
+                      : null,
+                ),
+              if (_items.length > widget.preview)
+                TextButton(
+                  onPressed: () => setState(() => _all = !_all),
+                  child: Text(_all ? 'عرض أقل' : 'عرض الكل'),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The line shown once everything is done, warmer at a milestone.
+String _praise(int streak) => switch (streak) {
+  3 ||
+  7 ||
+  30 ||
+  100 ||
+  365 => 'ما شاء الله، ${arabicDigits(streak)} أيام متتالية',
+  _ => 'أتممت مهام اليوم، تقبّل الله',
+};
+
+class _ProgressRing extends StatelessWidget {
+  const _ProgressRing({
+    required this.value,
+    required this.complete,
+    required this.duration,
+  });
+
+  final double value;
+  final bool complete;
+  final Duration duration;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final colors = AppColors.of(context);
+    return SizedBox.square(
+      dimension: 34,
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(end: value),
+        duration: duration,
+        curve: Curves.easeOutCubic,
+        builder: (context, v, _) => Stack(
+          alignment: Alignment.center,
+          children: [
+            SizedBox.square(
+              dimension: 34,
+              child: CircularProgressIndicator(
+                value: v,
+                strokeWidth: 4,
+                strokeCap: StrokeCap.round,
+                color: colors.accent,
+                backgroundColor: scheme.surfaceContainerHighest,
+              ),
+            ),
+            AnimatedScale(
+              scale: complete ? 1 : 0,
+              duration: duration,
+              curve: Curves.elasticOut,
+              child: Icon(Icons.check_rounded, color: colors.accent),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Row extends StatelessWidget {
+  const _Row({
+    super.key,
+    required this.item,
+    required this.done,
+    required this.duration,
+    required this.onToggle,
+    required this.onOpen,
+  });
+
+  final ChecklistItem item;
+  final bool done;
+  final Duration duration;
+  final VoidCallback onToggle;
+  final VoidCallback? onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = AppColors.of(context);
+    return Row(
+      children: [
+        Semantics(
+          checked: done,
+          label: item.title,
+          button: true,
+          excludeSemantics: true,
+          onTap: onToggle,
+          child: InkResponse(
+            onTap: onToggle,
+            radius: 24,
+            child: SizedBox.square(
+              dimension: 48,
+              child: Center(
+                child: AnimatedContainer(
+                  duration: duration,
+                  curve: Curves.easeOutBack,
+                  width: 22,
+                  height: 22,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: done ? colors.accent : Colors.transparent,
+                    border: Border.all(
+                      color: done ? colors.accent : colors.muted,
+                      width: 2,
+                    ),
+                  ),
+                  child: AnimatedScale(
+                    scale: done ? 1 : 0,
+                    duration: duration,
+                    curve: Curves.elasticOut,
+                    child: Icon(
+                      Icons.check_rounded,
+                      size: 15,
+                      color: theme.colorScheme.surface,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        Expanded(
+          child: InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: onOpen ?? onToggle,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+              child: AnimatedDefaultTextStyle(
+                duration: duration,
+                style: theme.textTheme.bodyMedium!.copyWith(
+                  color: done ? colors.muted : theme.colorScheme.onSurface,
+                  decoration: done
+                      ? TextDecoration.lineThrough
+                      : TextDecoration.none,
+                  decorationColor: colors.muted,
+                ),
+                child: Text(item.title),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}

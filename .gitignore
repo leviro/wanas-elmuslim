@@ -1,0 +1,35 @@
+# Flutter and Dart
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+build/
+coverage/
+
+# Android
+android/key.properties
+*.jks
+*.keystore
+
+# Python
+__pycache__/
+
+# Editors and local files
+.idea/
+*.iml
+.vscode/
+*.log
+.env
+.env.*
+
+# Large raw archives stay local; manifests record their provenance.
+content/sources/*.zip
+
+# Rendered mushaf pages are built locally, not committed.
+dist/
+assets/pages/official/*.webp
+assets/pages/official/index.json
+
+# Recordings licensed to the app only (docs/adhan-recording-license.md): the
+# encrypted copies a release carries, and the key they need.
+android/app/src/main/assets/sealed/
+android/private.properties

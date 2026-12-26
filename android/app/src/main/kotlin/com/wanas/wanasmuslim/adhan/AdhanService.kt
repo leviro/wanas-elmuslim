@@ -1,0 +1,253 @@
+package com.wanas.wanasmuslim.adhan
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
+import android.media.MediaPlayer
+import android.media.RingtoneManager
+import android.net.Uri
+import android.os.Build
+import android.os.Handler
+import android.os.IBinder
+import android.os.Looper
+import android.os.PowerManager
+import android.provider.Settings
+import com.wanas.wanasmuslim.Links
+import com.wanas.wanasmuslim.R
+import java.io.File
+
+/**
+ * Plays one prayer alert in the foreground, so it is heard in full with the app
+ * closed. The notification (and the window) can stop it.
+ */
+class AdhanService : Service() {
+    private var player: MediaPlayer? = null
+    private var item: AdhanItem? = null
+    private var restoreVolume: Int? = null
+    private var focus: AudioFocusRequest? = null
+    private val handler = Handler(Looper.getMainLooper())
+    private val giveUp = Runnable { finish() }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val next = intent?.getStringExtra(AdhanScheduler.EXTRA_ITEM)?.let(AdhanItem::parse)
+        if (intent?.action == STOP || next == null) {
+            finish()
+            return START_NOT_STICKY
+        }
+        // A newer alert takes over from the one still playing.
+        release()
+        item = next
+        current = next
+        val notification = ongoing(next)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            startForeground(PLAYING_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+        } else {
+            startForeground(PLAYING_ID, notification)
+        }
+        // Over other apps this needs the user's permission; without it the
+        // full screen intent covers the lock screen and the rest is a banner.
+        if (next.popup && Settings.canDrawOverlays(this)) {
+            startActivity(AdhanActivity.intent(this, next))
+        }
+        start(next)
+        handler.removeCallbacks(giveUp)
+        handler.postDelayed(giveUp, if (player == null) 60_000 else 8 * 60_000L)
+        return START_NOT_STICKY
+    }
+
+    private fun start(next: AdhanItem) {
+        val audio = getSystemService(AudioManager::class.java)
+        // Never over a phone call.
+        if (audio.mode != AudioManager.MODE_NORMAL) return
+        // The alarm stream sounds on a silent phone; the notification stream
+        // follows the phone.
+        val usage = if (next.ringInSilent) {
+            AudioAttributes.USAGE_ALARM
+        } else {
+            AudioAttributes.USAGE_NOTIFICATION
+        }
+        val attributes = AudioAttributes.Builder()
+            .setUsage(usage)
+            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+            .build()
+        val volume = next.volume
+        if (volume != null && next.ringInSilent) {
+            restoreVolume = audio.getStreamVolume(AudioManager.STREAM_ALARM)
+            val max = audio.getStreamMaxVolume(AudioManager.STREAM_ALARM)
+            audio.setStreamVolume(AudioManager.STREAM_ALARM, Math.round(max * volume / 100f), 0)
+        }
+        focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+            .setAudioAttributes(attributes)
+            .build()
+            .also { audio.requestAudioFocus(it) }
+        player = try {
+            MediaPlayer().apply {
+                setAudioAttributes(attributes)
+                setWakeMode(this@AdhanService, PowerManager.PARTIAL_WAKE_LOCK)
+                load(this, next)
+                setOnCompletionListener { finish() }
+                setOnErrorListener { _, _, _ -> finish(); true }
+                prepare()
+                start()
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /** The sound the user picked, else the app's sound for this moment. */
+    private fun load(player: MediaPlayer, next: AdhanItem) {
+        picked(next.sound)?.let {
+            player.setDataSource(this, it)
+            return
+        }
+        if (next.event == "adhan") {
+            // The reciter's, in builds that carry it.
+            val name = if (next.prayer == "fajr") Recordings.FAJR else Recordings.ADHAN
+            Recordings.open(this, name)?.let {
+                player.setDataSource(it)
+                return
+            }
+        }
+        val bundled = when (next.event) {
+            "adhan" -> R.raw.adhan
+            "iqama" -> resources.getIdentifier("iqama", "raw", packageName)
+            else -> 0
+        }
+        val sound = if (bundled != 0) {
+            own(bundled)
+        } else {
+            RingtoneManager.getActualDefaultRingtoneUri(this, RingtoneManager.TYPE_NOTIFICATION)
+        }
+        player.setDataSource(this, sound!!)
+    }
+
+    private fun own(id: Int) = Uri.parse("android.resource://$packageName/$id")
+
+    /** "raw:<name>" is a sound the app carries, anything else a file. */
+    private fun picked(path: String?): Uri? {
+        if (path == null) return null
+        if (path.startsWith("raw:")) {
+            val id = resources.getIdentifier(path.removePrefix("raw:"), "raw", packageName)
+            return if (id != 0) own(id) else null
+        }
+        val file = File(path)
+        return if (file.exists()) Uri.fromFile(file) else null
+    }
+
+    private fun channel(): NotificationManager {
+        val manager = getSystemService(NotificationManager::class.java)
+        manager.createNotificationChannel(
+            NotificationChannel(CHANNEL, getString(R.string.adhan_channel), NotificationManager.IMPORTANCE_HIGH)
+                .apply {
+                    description = getString(R.string.adhan_channel_about)
+                    // The service plays the sound, on the right stream.
+                    setSound(null, null)
+                    enableVibration(false)
+                },
+        )
+        return manager
+    }
+
+    private fun builder(next: AdhanItem): Notification.Builder {
+        channel()
+        return Notification.Builder(this, CHANNEL)
+            .setSmallIcon(R.drawable.ic_stat_wanas)
+            .setContentTitle(next.title)
+            .setContentText(next.body)
+            .setCategory(Notification.CATEGORY_ALARM)
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
+    }
+
+    private fun ongoing(next: AdhanItem): Notification {
+        val stop = PendingIntent.getService(
+            this,
+            1,
+            Intent(this, AdhanService::class.java).setAction(STOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val window = PendingIntent.getActivity(
+            this,
+            2,
+            AdhanActivity.intent(this, next),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val builder = builder(next)
+            .setOngoing(true)
+            .setContentIntent(window)
+            .setDeleteIntent(stop)
+            .addAction(Notification.Action.Builder(null, getString(R.string.adhan_stop), stop).build())
+        if (next.popup) builder.setFullScreenIntent(window, true)
+        return builder.build()
+    }
+
+    private fun release() {
+        player?.release()
+        player = null
+        val audio = getSystemService(AudioManager::class.java)
+        focus?.let { audio.abandonAudioFocusRequest(it) }
+        focus = null
+        restoreVolume?.let { audio.setStreamVolume(AudioManager.STREAM_ALARM, it, 0) }
+        restoreVolume = null
+    }
+
+    private fun finish() {
+        handler.removeCallbacks(giveUp)
+        release()
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        // A quiet trace stays, so a missed prayer is seen.
+        item?.let {
+            channel().notify(
+                PASSED_ID,
+                builder(it).setAutoCancel(true)
+                    .setContentIntent(Links.pending(this, "prayer"))
+                    .build(),
+            )
+        }
+        item = null
+        current = null
+        sendBroadcast(Intent(FINISHED).setPackage(packageName))
+        stopSelf()
+    }
+
+    override fun onDestroy() {
+        release()
+        current = null
+        super.onDestroy()
+    }
+
+    companion object {
+        const val STOP = "com.wanas.wanasmuslim.ADHAN_STOP"
+        const val FINISHED = "com.wanas.wanasmuslim.ADHAN_FINISHED"
+        private const val CHANNEL = "wanas_adhan_player"
+        private const val PLAYING_ID = 7001
+        private const val PASSED_ID = 7002
+
+        /** What is playing now; the window closes itself when it is nothing. */
+        var current: AdhanItem? = null
+            private set
+
+        fun play(context: Context, item: AdhanItem) {
+            context.startForegroundService(
+                Intent(context, AdhanService::class.java)
+                    .putExtra(AdhanScheduler.EXTRA_ITEM, item.toJson()),
+            )
+        }
+
+        fun stop(context: Context) {
+            if (current != null) {
+                context.startService(Intent(context, AdhanService::class.java).setAction(STOP))
+            }
+        }
+    }
+}
