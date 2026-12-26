@@ -5,8 +5,7 @@
 The code for tips and the rating prompt ships in the app. Both stay inactive
 until these are done in Play Console and in the build.
 
-- [ ] Final application id in place of `com.wanas.elmuslim.dev`.
-- [ ] An upload keystore. Release builds are signed with debug keys today.
+- [ ] The secrets of the Play workflow ([releasing](releasing.md)).
 - [ ] A Play Console account with a merchant profile (Egypt is supported).
 - [ ] In-app products `tip_1`, `tip_2`, `tip_5`, `tip_10`, `tip_50`,
       `tip_100`, priced US$1 to US$100.

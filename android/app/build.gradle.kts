@@ -13,6 +13,11 @@ val private = Properties().apply {
     if (file.exists()) file.inputStream().use(::load)
 }
 
+// The upload key for Google Play, given by the release workflow or whoever
+// builds the bundle by hand (docs/releasing.md). Without it a release is signed
+// with the debug key, which is enough to try it on a phone.
+val uploadKeystore: String? = System.getenv("UPLOAD_KEYSTORE_FILE")
+
 android {
     buildFeatures {
         buildConfig = true
@@ -30,8 +35,8 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.wanas.elmuslim.dev"
+        // Fixed for good once published; iOS uses the same.
+        applicationId = "com.wanas.elmuslim"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
@@ -51,11 +56,21 @@ android {
         checkReleaseBuilds = false
     }
 
+    signingConfigs {
+        if (uploadKeystore != null) {
+            create("upload") {
+                storeFile = file(uploadKeystore)
+                storePassword = System.getenv("UPLOAD_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("UPLOAD_KEY_ALIAS") ?: "upload"
+                keyPassword = System.getenv("UPLOAD_KEYSTORE_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig =
+                signingConfigs.getByName(if (uploadKeystore != null) "upload" else "debug")
         }
     }
 }

@@ -91,8 +91,8 @@ python3 tools/pages/build_pages.py
 flutter build apk --release --split-per-abi
 ```
 
-Release builds are currently signed with the debug key. They are for local
-testing only.
+Without an upload key a release is signed with the debug key, which is only
+good for trying it. Publishing: [docs/releasing.md](docs/releasing.md).
 
 ## Layout
 

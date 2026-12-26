@@ -1,0 +1,88 @@
+name: Google Play
+
+# Builds the signed app bundle and uploads it. Started by hand only. What a
+# release needs and this repository does not hold comes from the private
+# leviro/wanas-private-assets: the reciter's recordings and the mushaf page
+# images. Set up: docs/releasing.md.
+on:
+  workflow_dispatch:
+    inputs:
+      track:
+        description: Release track
+        type: choice
+        options: [internal, alpha, beta, production]
+        default: internal
+      status:
+        description: Keep draft until the app has been published once
+        type: choice
+        options: [draft, completed]
+        default: draft
+      upload:
+        description: Upload to Play (off keeps the bundle, for the first upload by hand)
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: google-play
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    # Holds the secrets, and is open to the main branch only.
+    environment: play
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Fetch the private assets
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: leviro/wanas-private-assets
+          token: ${{ secrets.ASSETS_TOKEN }}
+          path: private-assets
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
+        with:
+          flutter-version: "3.50.3"
+          channel: stable
+      - name: Add the mushaf pages and the recordings
+        run: |
+          command -v ffmpeg || { sudo apt-get update && sudo apt-get install -y ffmpeg; }
+          cp private-assets/pages/*.webp private-assets/pages/index.json assets/pages/official/
+          test "$(ls assets/pages/official/*.webp | wc -l)" -eq 604
+          python3 tools/audio/seal.py private-assets/audio
+          rm -rf private-assets
+      - name: Load the upload key
+        env:
+          UPLOAD_KEYSTORE: ${{ secrets.UPLOAD_KEYSTORE }}
+        run: |
+          test -n "$UPLOAD_KEYSTORE" || { echo "::error::UPLOAD_KEYSTORE is not set"; exit 1; }
+          echo "$UPLOAD_KEYSTORE" | base64 -d > "$RUNNER_TEMP/upload.jks"
+      - run: flutter pub get
+      - run: flutter test
+      - name: Build the bundle
+        env:
+          UPLOAD_KEYSTORE_FILE: ${{ runner.temp }}/upload.jks
+          UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.UPLOAD_KEYSTORE_PASSWORD }}
+        run: flutter build appbundle --release --build-number=${{ github.run_number }}
+      - name: Keep the bundle for the first upload by hand
+        if: ${{ !inputs.upload }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: wanas-${{ github.run_number }}
+          path: build/app/outputs/bundle/release/app-release.aab
+          retention-days: 1
+      - name: Upload to Google Play
+        if: ${{ inputs.upload }}
+        uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: com.wanas.elmuslim
+          releaseFiles: build/app/outputs/bundle/release/app-release.aab
+          mappingFile: build/app/outputs/mapping/release/mapping.txt
+          track: ${{ inputs.track }}
+          status: ${{ inputs.status }}
