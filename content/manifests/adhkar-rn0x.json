@@ -28,7 +28,7 @@
   "review_state": {
     "status": "approved_owner",
     "approved_at": "2026-12-25",
-    "notes": "Provisional owner approval, pending the owner's review inside the app. No independent scholarly review exists.",
+    "notes": "Reviewed and approved by the owner. No independent scholarly review exists.",
     "seed_category_mapping": {
       "morning_evening": "أذكار الصباح والمساء (block id 1 — combined morning+evening in source; NOT split, no inference)",
       "before_sleep": "أذكار النوم (block id 2)",

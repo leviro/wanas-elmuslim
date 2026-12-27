@@ -48,10 +48,9 @@ How the pages will be delivered in production is not decided yet.
 
 ## Review status
 
-Approved provisionally by the owner on 2026-12-25, pending review inside the
-app. There is no independent scholarly review.
+Reviewed and approved by the owner (recorded 2026-12-27).
 
-While reviewing, long-press an ayah and choose the note action, or use the note
+To report a mistake, long-press an ayah and choose the note action, or use the note
 button on a dhikr. Notes are listed in Settings and can be copied out.
 
 ## Open questions
