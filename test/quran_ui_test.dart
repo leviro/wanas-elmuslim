@@ -375,6 +375,26 @@ void main() {
     expect(find.text(_subtitle(317, 16)), findsOneWidget);
   });
 
+  testWidgets('a tap keeps the page reading reached', (tester) async {
+    _useScreen(tester, const Size(360, 780));
+    final s = await _open(tester);
+    await _show(tester, s, 317);
+    for (var i = 0; i < 2; i++) {
+      await tester.drag(find.byType(PageView), const Offset(300, 0));
+      await tester.pumpAndSettle();
+    }
+    final at = tester.getRect(_line(319, 1)).bottomCenter.dy;
+
+    // Hiding the bar, then showing it again.
+    for (var tap = 0; tap < 2; tap++) {
+      await tester.tapAt(Offset(2, at));
+      await tester.pumpAndSettle();
+      expect(_line(319, 1), findsOneWidget);
+      expect(_line(317, 1), findsNothing);
+    }
+    expect(find.text(_subtitle(319, 16)), findsOneWidget);
+  });
+
   testWidgets('with animations off the bar and mode switch are instant', (
     tester,
   ) async {

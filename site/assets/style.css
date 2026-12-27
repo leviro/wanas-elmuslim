@@ -269,6 +269,7 @@ a[href^="mailto:"] {
 }
 
 .play-status {
+  position: relative;
   margin: 0.4rem 0 0;
   display: inline-flex;
   align-items: center;
@@ -293,6 +294,14 @@ a[href^="mailto:"] {
 
 .play-status a:focus-visible {
   outline-color: var(--cream);
+}
+
+/* The whole pill is the link, padding included. */
+.play-status a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
 }
 
 .hero-media {

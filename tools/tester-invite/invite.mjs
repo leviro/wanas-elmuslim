@@ -1,4 +1,5 @@
-// Sends the "you are on the testers list" email through SpaceMail.
+// Sends the "you are on the testers list" email through SpaceMail. The design
+// is invite.html, plain HTML with {{PLACEHOLDERS}} that any server can fill.
 // Add the address to the Play Console email list first, then send.
 //
 //   node --env-file=.env invite.mjs someone@gmail.com "الاسم"
@@ -6,10 +7,14 @@
 //
 // Or import sendInvite() from the signup server.
 
+import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import nodemailer from 'nodemailer';
 
 const SUPPORT = 'support@wanas-elmuslim.com';
+// Where a tester on the list agrees to join. The app shows in Play only after.
+const OPTIN_LINK = 'https://play.google.com/apps/testing/com.wanas.elmuslim';
+const TEMPLATE = readFileSync(new URL('./invite.html', import.meta.url), 'utf8');
 const EMAIL = /^[^\s@<>(),;:"\\[\]]+@[^\s@<>(),;:"\\[\]]+\.[a-z]{2,}$/i;
 
 const escapeHtml = (text) =>
@@ -19,44 +24,30 @@ const escapeHtml = (text) =>
 const cleanName = (name = '') =>
   name.replace(/[\p{Cc}\p{Cf}]+/gu, ' ').trim().slice(0, 60);
 
-export function inviteMessage({ to, name, link }) {
+export function inviteMessage({ to, name, link, optIn = OPTIN_LINK }) {
   if (!EMAIL.test(to)) throw new Error(`Invalid email address: ${to}`);
   if (!link?.startsWith('https://')) throw new Error('INVITE_LINK must be an https link');
+  if (!optIn.startsWith('https://')) throw new Error('OPTIN_LINK must be an https link');
   const who = cleanName(name);
-  const hello = who ? `السلام عليكم ${who}،` : 'السلام عليكم،';
-  const added = 'أضفنا بريدك إلى قائمة اختبار تطبيق ونس المسلم.';
-  const steps = [
-    `افتح الرابط من هاتفك الأندرويد بحساب Google نفسه: ${to}`,
-    'وافق على الانضمام إلى الاختبار.',
-    'نزّل التطبيق من Google Play.',
-  ];
-  const help = `إذا ظهر أن التطبيق غير متاح لك، فتأكد من الحساب أو راسلنا على ${SUPPORT}.`;
+  const values = {
+    GREETING: who ? `السلام عليكم ${who}،` : 'السلام عليكم،',
+    EMAIL: to,
+    OPTIN_LINK: optIn,
+    STORE_LINK: link,
+    SUPPORT,
+  };
 
+  const html = TEMPLATE.replace(/\{\{([A-Z_]+)\}\}/g, (_, key) => {
+    if (!(key in values)) throw new Error(`invite.html: unknown placeholder ${key}`);
+    return escapeHtml(values[key]);
+  });
   const text = [
-    hello,
-    added,
-    steps.map((step, i) => `${i + 1}. ${step}`).join('\n'),
-    link,
-    help,
+    values.GREETING,
+    `أضفنا بريدك (${to}) إلى قائمة اختبار تطبيق ونس المسلم.`,
+    `1. افتح الرابط من هاتفك الأندرويد بحساب Google نفسه، ثم وافق على الانضمام:\n${optIn}`,
+    `2. نزّل التطبيق من Google Play:\n${link}`,
+    `إذا ظهر أن التطبيق غير متاح لك، فتأكد من الحساب أو راسلنا على ${SUPPORT}.`,
   ].join('\n\n');
-
-  const html = `<!doctype html>
-<html lang="ar" dir="rtl">
-<body style="margin:0;padding:24px 12px;background:#f4f1ea;font-family:Tahoma,Arial,sans-serif;color:#1f2a24;">
-  <div dir="rtl" style="max-width:520px;margin:0 auto;background:#ffffff;border-radius:16px;padding:28px 24px;text-align:right;line-height:1.9;font-size:16px;">
-    <h1 style="margin:0 0 16px;font-size:22px;color:#14513b;">ونس المسلم</h1>
-    <p style="margin:0 0 8px;">${escapeHtml(hello)}</p>
-    <p style="margin:0 0 16px;">${escapeHtml(added)}</p>
-    <ol style="margin:0 0 24px;padding:0 20px 0 0;">
-      ${steps.map((step) => `<li>${escapeHtml(step)}</li>`).join('\n      ')}
-    </ol>
-    <p style="margin:0 0 24px;text-align:center;">
-      <a href="${escapeHtml(link)}" style="display:inline-block;background:#14513b;color:#ffffff;text-decoration:none;border-radius:10px;padding:12px 28px;">انضم إلى الاختبار</a>
-    </p>
-    <p style="margin:0;font-size:14px;color:#5b665f;">${escapeHtml(help)}</p>
-  </div>
-</body>
-</html>`;
 
   return {
     to: { name: who, address: to },
@@ -80,7 +71,12 @@ function transport(env) {
 }
 
 export async function sendInvite({ to, name }, env = process.env) {
-  const message = inviteMessage({ to, name, link: env.INVITE_LINK });
+  const message = inviteMessage({
+    to,
+    name,
+    link: env.INVITE_LINK,
+    optIn: env.OPTIN_LINK || undefined,
+  });
   return transport(env).sendMail({
     from: { name: 'ونس المسلم', address: env.MAIL_FROM || env.SMTP_USER },
     ...message,
@@ -95,7 +91,8 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     process.exit(2);
   }
   if (dryRun) {
-    console.log(inviteMessage({ to, name, link: process.env.INVITE_LINK }).text);
+    const { INVITE_LINK: link, OPTIN_LINK: optIn } = process.env;
+    console.log(inviteMessage({ to, name, link, optIn: optIn || undefined }).text);
   } else {
     const info = await sendInvite({ to, name });
     console.log(`Sent to ${to}: ${info.response}`);

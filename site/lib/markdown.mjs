@@ -71,9 +71,11 @@ export function substitutePlaceholders(text, config, lang, { forFrontMatter = fa
   const emailValue = email
     ? (forFrontMatter ? email : `[${email}](mailto:${email})`)
     : '[CONTACT_EMAIL]';
+  // Until the app has a store page, visitors join the closed test instead.
+  const beta = lang === 'ar' ? 'انضم للنسخة التجريبية' : 'Join the beta';
   const playValue = playUrl
     ? (forFrontMatter ? 'Google Play' : `[Google Play](${playUrl})`)
-    : (lang === 'ar' ? 'قريباً على Google Play' : 'Coming soon to Google Play');
+    : (forFrontMatter ? beta : `[${beta}](/join?src=site)`);
 
   const out = text
     .replaceAll('{{DEVELOPER_NAME}}', devValue)
