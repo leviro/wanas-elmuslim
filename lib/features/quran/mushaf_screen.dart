@@ -517,6 +517,10 @@ class _MushafScreenState extends State<MushafScreen> {
                               children: [
                                 if (!_barVisible) _quietHeader(context),
                                 Expanded(
+                                  // Without the key, adding the quiet header
+                                  // rebuilds the PageView, which then opens at
+                                  // the first page again.
+                                  key: const ValueKey('mushaf-pages'),
                                   child: PageView.builder(
                                     controller: _controller,
                                     itemCount: kMushafPageCount,
