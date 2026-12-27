@@ -24,7 +24,8 @@ android {
     }
 
     namespace = "com.wanas.wanasmuslim"
-    compileSdk = flutter.compileSdkVersion
+    // flutter_local_notifications 23 needs 37, above Flutter's default.
+    compileSdk = maxOf(flutter.compileSdkVersion, 37)
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
@@ -86,5 +87,5 @@ flutter {
 }
 
 dependencies {
-    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
 }
