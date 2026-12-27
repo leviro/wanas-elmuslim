@@ -440,7 +440,7 @@ class SectionHeader extends StatelessWidget {
           const SizedBox(width: 8),
         ],
         Expanded(child: Text(title, style: theme.textTheme.titleMedium)),
-        if (action != null) action!,
+        ?action,
       ],
     );
   }
