@@ -1,7 +1,8 @@
 # Releasing to Google Play
 
 The **Google Play** workflow (`.github/workflows/play.yml`) builds a signed app
-bundle and uploads it. It is started by hand, from `main`.
+bundle and uploads it. A `v*` tag starts it, or a person does by hand. Nothing
+else releases.
 
 ## Set up once
 
@@ -36,6 +37,10 @@ bundle and uploads it. It is started by hand, from `main`.
    gh secret set PLAY_SERVICE_ACCOUNT_JSON --env play < service-account.json
    ```
 
+5. **Tags.** In Settings, Environments, `play`, Deployment branches and tags,
+   add the tag rule `v*` next to `main`. Without it a tag cannot read the
+   secrets.
+
 ## The first upload
 
 Play's API cannot make an app's first release. Run the workflow with `upload`
@@ -48,9 +53,23 @@ protection off: it would send people who got the APK elsewhere to Play.
 
 ## Every release
 
-Start the workflow and pick the track (`alpha` is closed testing) and the
-status. Keep `draft` until the app has been published once. The version name
-comes from `pubspec.yaml`; the version code is the run number.
+Tag the commit on `main` and push the tag:
+
+```bash
+git tag v0.1.1 origin/main
+git push origin v0.1.1
+```
+
+The workflow uploads to closed testing (`alpha`), creates the GitHub release and
+attaches the APK that Play signed. The tag is the version name and the run number
+is the version code.
+
+Two repository variables change the defaults: `PLAY_TRACK` (`alpha`) and
+`PLAY_RELEASE_STATUS` (`completed`). Set the second to `draft` while the app has
+never been published, or Play refuses the upload.
+
+Started by hand, the workflow asks for the track and the status. It makes no
+GitHub release, and the version name comes from `pubspec.yaml`.
 
 ## The APK for direct download
 
