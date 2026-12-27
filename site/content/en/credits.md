@@ -1,14 +1,14 @@
 ---
 title: Credits and Licences | Wanas AlMuslim
 description: Sources, licences, and attributions for the Quran pages, text, tajweed, adhkar, audio recordings, fonts, place names, and packages used in Wanas AlMuslim.
-updated: 2026-12-26
+updated: 2026-12-27
 ---
 
 # Credits and Licences
 
 ## Content review status
 
-The Quran and adhkar texts in Wanas AlMuslim are provisionally approved by the project owner pending review inside the app; no scholar has reviewed them yet. Please report any mistakes through the [Support page](/en/support).
+The project owner has reviewed and approved the Quran and adhkar texts in Wanas AlMuslim. Please report any mistakes through the [Support page](/en/support).
 
 ## Source code licence
 

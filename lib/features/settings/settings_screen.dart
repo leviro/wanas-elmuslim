@@ -461,15 +461,6 @@ class SettingsScreen extends StatelessWidget {
                     ),
                   ),
                 ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-                child: Text(
-                  'معتمد من المالك مبدئياً — لا توجد مراجعة علمية مستقلة.',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-              ),
               const SizedBox(height: 16),
               Card(
                 child: ListTile(

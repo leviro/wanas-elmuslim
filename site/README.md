@@ -116,5 +116,5 @@ minutes.
 - The Arabic privacy policy and terms here are Modern Standard Arabic. The store
   papers are Egyptian Arabic. Read both and confirm they say the same.
 - The privacy page adds a "This website" section that the store papers do not have.
-- The home page and the credits page say no scholar has reviewed the texts, as
-  the repository README does.
+- The home page and the credits page say the project owner reviewed the texts,
+  as the repository README does.

@@ -55,9 +55,8 @@ compiles and has not been run on a device yet.
 
 ## Content status
 
-The Quran and adhkar are **provisionally approved by the project owner** pending
-review inside the app. No scholar has reviewed them. Please report any mistake
-with the note button on the ayah or dhikr.
+The **project owner has reviewed and approved** the Quran and adhkar. Please
+report any mistake with the note button on the ayah or dhikr.
 
 Quran text comes unchanged from Tanzil, and the printed pages come from the
 King Fahd Complex. Sources and licenses are listed in

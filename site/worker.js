@@ -82,6 +82,8 @@ async function forward(request, env) {
   }
   try {
     const target = new URL(url.pathname, env.APP_ORIGIN || APP_ORIGIN);
+    // The server reads where a visitor came from, as in /join?src=telegram.
+    target.search = url.search;
     // The server's own redirects go back to the browser as they are.
     const response = await fetch(target, { method: request.method, headers, body, redirect: 'manual' });
     return response.status > 500 ? unavailable() : response;

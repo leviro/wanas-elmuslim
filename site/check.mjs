@@ -646,8 +646,8 @@ async function checkAppLinks() {
   }), { ASSETS: assets });
   try {
     for (const [i, page] of SERVER_PAGES.entries()) {
-      await send(ORIGIN + page);
-      const want = [`https://api.wanas-elmuslim.com${page}`, 'content-type', 'manual'];
+      await send(`${ORIGIN}${page}?src=check`);
+      const want = [`https://api.wanas-elmuslim.com${page}?src=check`, 'content-type', 'manual'];
       if (JSON.stringify(forwarded[i]) !== JSON.stringify(want)) {
         fail('_worker.js', `${page} not forwarded as expected: ${JSON.stringify(forwarded[i])}`);
       }

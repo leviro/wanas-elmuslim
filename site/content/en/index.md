@@ -132,6 +132,6 @@ Yes, the adhan is enabled by default for the five prayers and rings even on a si
 
 Yes, the source code is under Apache-2.0 on [GitHub](https://github.com/leviro/wanas-elmuslim). The licence does not cover the Quran text, adhkar data, fonts or recordings; see the [Credits page](/en/credits).
 
-### Has a scholar reviewed the texts?
+### Have the texts been reviewed?
 
-No, no scholar has reviewed them yet. The project owner approved the Quran and adhkar texts provisionally, pending review inside the app; please report any mistake through the [Support page](/en/support).
+Yes, the project owner reviewed and approved the Quran and adhkar texts; please report any mistake through the [Support page](/en/support).
