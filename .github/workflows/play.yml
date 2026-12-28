@@ -117,6 +117,7 @@ jobs:
           packageName: com.wanas.elmuslim
           releaseFiles: build/app/outputs/bundle/release/app-release.aab
           mappingFile: build/app/outputs/mapping/release/mapping.txt
+          whatsNewDirectory: distribution/whatsnew
           track: ${{ env.TRACK }}
           status: ${{ env.STATUS }}
       - name: Create the GitHub release

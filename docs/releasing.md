@@ -53,7 +53,9 @@ protection off: it would send people who got the APK elsewhere to Play.
 
 ## Every release
 
-Tag the commit on `main` and push the tag:
+Add the version to `CHANGELOG.md`. Write what Play shows as new in
+`distribution/whatsnew/whatsnew-ar` (at most 500 characters). Then tag the
+commit on `main` and push the tag:
 
 ```bash
 git tag v0.1.1 origin/main

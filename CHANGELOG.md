@@ -1,0 +1,43 @@
+# Changelog
+
+## 0.2.0 (2026-12-28)
+
+### Added
+
+- Qibla compass with degrees, from the prayer place.
+- Nearby mosques from Google Places; without a key, the maps app.
+- Prayer times for the coming days beside the Hijri calendar.
+- Fajr alarm that asks one, three or five sums before it stops.
+- Fasting days, with a reminder the evening before and a record.
+- The 99 names of Allah, al-Muyassar tafsir, and the Forty of al-Nawawi with a
+  memory game.
+- Purification rulings for men and women, and an optional profile kept on the
+  phone.
+- Greeting cards, and sharing an ayah as text or picture. A card without the
+  app's signature can be paid for once its Play products exist.
+- Sebha phrases, monthly totals, timed counting and guided sessions.
+- Daily ayah and dhikr, a weekly challenge, achievements and ahadith on the
+  worth of dhikr.
+- Floating dhikr on screen, by voice or both, in the voice of Sheikh Hossam
+  Hassanein. The voice follows the notification or the media volume.
+- The Sheikh's iqama, and more adhan voices under open licences.
+- A 4x1 widget with the next prayer and iqama.
+- A button to report a mistake in the content. Its server is not live yet.
+
+### Changed
+
+- Adhkar: morning and evening apart, your own order, counts that match the
+  text, and Quran quotes drawn as in the mushaf.
+- The adhan and iqama fade in over 3 seconds. "Try" buttons play at 60%.
+- Permissions have their own page.
+- Licence: Apache 2.0 with the Commons Clause.
+
+### Fixed
+
+- Widget countdowns no longer run below zero.
+- Follow-up reminders can no longer delay an adhan.
+
+## 0.1.x
+
+The first releases: the Quran, adhkar, prayer times and adhan, "Did you
+pray?", daily tasks, the floating reminder and widgets.

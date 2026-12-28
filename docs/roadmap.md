@@ -33,7 +33,8 @@ Needs content with a clear licence:
 Needs the network or a server (each waits for the owner's yes):
 
 - [ ] Recitations on demand from Cloudflare R2.
-- [ ] More adhan recordings under open licences.
+- [x] More adhan recordings under open licences (Ahmed Khalaf, the Prophet's
+      Mosque).
 
 Project:
 
@@ -42,6 +43,23 @@ Project:
 - [x] How the web links work (`docs/links.md`).
 - [x] Libraries up to date.
 - [ ] Islamic wallpapers: set aside for now.
+
+## Left after 0.2.0
+
+- [ ] The report server. Until it is live, the app says it cannot send.
+- [ ] A Google Places key (`MAPS_API_KEY` secret) for the list inside the app.
+- [ ] The two card products in Play Console
+      ([paid-signature.md](paid-signature.md)).
+- [ ] A general feedback form in the app (asked 2026-12-27).
+- [ ] Permission for adhans from TVQuran and the reciters' offices. The Mecca
+      recording waits for proof of its uploader's rights.
+- [ ] A qualified person reads the tafsir, the Forty, the names and the
+      purification texts.
+- [ ] Heard and seen on a phone: the try at 60%, the fade, the Fajr alarm at
+      night and the compass.
+- [ ] The floating voice may come late on a locked phone that delays alarms
+      (seen on ColorOS).
+- [ ] Play closed test: 12 testers for 14 days.
 
 ## Encouragement
 
@@ -58,11 +76,11 @@ forgiving:
 The code for tips and the rating prompt ships in the app. Both stay inactive
 until these are done in Play Console and in the build.
 
-- [ ] The secrets of the Play workflow ([releasing](releasing.md)).
+- [x] The secrets of the Play workflow ([releasing](releasing.md)).
 - [ ] A Play Console account with a merchant profile (Egypt is supported).
 - [ ] In-app products `tip_1`, `tip_2`, `tip_5`, `tip_10`, `tip_50`,
       `tip_100`, priced US$1 to US$100.
-- [ ] A privacy policy page for the store listing.
+- [x] A privacy policy page for the store listing.
 - [ ] Exact-alarm declaration for the prayer alerts.
 
 Play's payments policy sets two limits:
