@@ -67,7 +67,7 @@ const AI_BOTS = [
 
 function buildManifest() {
   const pages = [];
-  const pairedNames = ['index', 'privacy', 'terms', 'support', 'credits'];
+  const pairedNames = ['index', 'privacy', 'terms', 'support', 'credits', 'voice'];
 
   for (const name of pairedNames) {
     const arUrl = name === 'index' ? '/' : `/${name}`;
@@ -278,13 +278,13 @@ function generateLlmsTxt(indexablePages, config) {
 
   return `# Wanas AlMuslim (ونس المسلم)
 
-> Free, offline, open-source Android app with an Arabic interface for a Muslim's day: Quran, prayer times, adhan, adhkar, daily tasks, tasbih, and Hijri calendar.
+> Free, offline, source-available Android app with an Arabic interface for a Muslim's day: Quran, prayer times, adhan, adhkar, daily tasks, tasbih, and Hijri calendar.
 
 - Platform: Android (interface in Arabic). Not available for iPhone.
 ${owner}- Status: ${availability}
-- Privacy: works offline; no account, no server, no ads, no analytics or tracking; app data stays on the device (the phone's own backup may include it).
-- Licence: code is open source under Apache-2.0 at https://github.com/leviro/wanas-elmuslim (Quran text, adhkar data, fonts, and recordings have their own licences).
-- Recitation audio, translations, and tafsir are not included yet.
+- Privacy: works offline, except the nearby mosques list (Google Places) and reporting a mistake; no account, no ads, no analytics or tracking; app data stays on the device (the phone's own backup may include it).
+- Licence: source code at https://github.com/leviro/wanas-elmuslim under Apache-2.0 with the Commons Clause and a no-paid-features condition (Quran text, adhkar data, fonts, and recordings have their own licences).
+- Tafsir al-Muyassar is included. Recitation audio and translations are not included yet.
 
 ## Arabic pages
 

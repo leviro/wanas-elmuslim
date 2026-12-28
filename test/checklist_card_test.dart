@@ -172,6 +172,14 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
       expect(tester.takeException(), isNull, reason: '$mode');
     }
+    // The card's reads finish in turn, some in the fake zone; let them all
+    // through before the screen goes.
+    for (var i = 0; i < 4; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pump();
+    }
     await tester.pumpWidget(const SizedBox());
   });
 }

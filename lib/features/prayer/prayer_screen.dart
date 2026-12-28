@@ -6,16 +6,18 @@ import '../../app/app_scope.dart';
 import '../../core/arabic_search.dart';
 import '../../data/app_settings.dart';
 import '../../data/prayer/cities.dart';
-import '../../data/prayer/location.dart';
 import '../../data/prayer/prayer_calculator.dart';
 import '../../data/prayer/prayer_config.dart';
 import '../../data/prayer/prayer_kind.dart';
+import '../mosques/mosques_screen.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/sky.dart';
 import '../calendar/hijri_date_line.dart';
 import '../reminders/reminders_screen.dart';
 import 'prayer_alert_screen.dart';
 import 'prayer_format.dart';
+import 'timetable_screen.dart';
+import 'use_my_location.dart';
 
 class PrayerScreen extends StatefulWidget {
   const PrayerScreen({super.key});
@@ -56,18 +58,11 @@ class _PrayerScreenState extends State<PrayerScreen> {
     ).user.setPrayerConfig(config.copyWith(place: picked));
   }
 
-  Future<void> _useGps(PrayerConfig config) async {
+  Future<void> _useGps() async {
     if (_locatingGps) return;
     setState(() => _locatingGps = true);
-    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
-    final user = AppScope.of(context).user;
     try {
-      final PrayerPlace place = await currentGpsPlace();
-      await user.setPrayerConfig(config.copyWith(place: place));
-    } on PrayerLocationException catch (e) {
-      if (mounted) {
-        messenger.showSnackBar(SnackBar(content: Text(e.message)));
-      }
+      await useMyLocation(context);
     } finally {
       if (mounted) setState(() => _locatingGps = false);
     }
@@ -98,6 +93,13 @@ class _PrayerScreenState extends State<PrayerScreen> {
       appBar: AppBar(
         title: const Text('مواقيت الصلاة'),
         actions: [
+          IconButton(
+            tooltip: 'الأيام القادمة',
+            icon: const Icon(Icons.calendar_view_week_rounded),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const TimetableScreen()),
+            ),
+          ),
           IconButton(
             tooltip: 'إعدادات الأذان',
             icon: const Icon(Icons.notifications_active_outlined),
@@ -225,9 +227,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
                             label: const Text('اختيار مدينة'),
                           ),
                           OutlinedButton.icon(
-                            onPressed: _locatingGps
-                                ? null
-                                : () => _useGps(config),
+                            onPressed: _locatingGps ? null : _useGps,
                             icon: _locatingGps
                                 ? const SizedBox(
                                     width: 18,
@@ -238,6 +238,11 @@ class _PrayerScreenState extends State<PrayerScreen> {
                                   )
                                 : const Icon(Icons.my_location_outlined),
                             label: const Text('موقعي الحالي'),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: () => openMosques(context),
+                            icon: const Icon(Icons.mosque_outlined),
+                            label: const Text('المساجد القريبة'),
                           ),
                         ],
                       ),

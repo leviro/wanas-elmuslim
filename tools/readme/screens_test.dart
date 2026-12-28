@@ -160,7 +160,7 @@ void main() {
     await shoot(tester, 'adhkar', morning, (data) async {
       final all = await data.adhkar.categories();
       return AdhkarCategoryScreen(
-        category: all.firstWhere((c) => c.seed == 'morning_evening'),
+        category: all.firstWhere((c) => c.seed == 'morning'),
       );
     });
   });

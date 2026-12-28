@@ -102,6 +102,8 @@ class _SupportScreenState extends State<SupportScreen> {
   void _onUpdates(List<PurchaseDetails> purchases) {
     if (!mounted) return;
     for (final purchase in purchases) {
+      // The card passes are bought, and finished, from the greeting cards.
+      if (!purchase.productID.startsWith('tip_')) continue;
       switch (purchase.status) {
         case PurchaseStatus.pending:
           _status = 'جارٍ إتمام عملية الدفع…';
@@ -237,6 +239,21 @@ class _SupportScreenState extends State<SupportScreen> {
                   ),
                 ),
               ),
+            const SizedBox(height: 24),
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.mic_none_rounded),
+                title: const Text('تبرّع بصوتك'),
+                subtitle: const Text(
+                  'للأذان والأذكار، داخل التطبيق فقط وبإقرار منك.',
+                ),
+                trailing: const Icon(Icons.open_in_new_outlined),
+                onTap: () => launchUrl(
+                  Uri.parse('https://wanas-elmuslim.com/voice'),
+                  mode: LaunchMode.externalApplication,
+                ),
+              ),
+            ),
             const SizedBox(height: 24),
             const SectionHeader(title: 'المساهمة على GitHub', icon: Icons.code),
             const SizedBox(height: 12),

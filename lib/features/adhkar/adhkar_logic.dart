@@ -5,14 +5,18 @@ import '../../core/arabic_search.dart';
 import '../../data/adhkar_repository.dart';
 import '../../data/prayer/prayer_kind.dart';
 
-const String kSeedMorningEvening = 'morning_evening';
+const String kSeedMorning = 'morning';
+const String kSeedEvening = 'evening';
 const String kSeedBeforeSleep = 'before_sleep';
 const String kSeedOnWaking = 'on_waking';
 const String kSeedAfterPrayer = 'after_prayer';
+const String kSeedVirtues = 'virtues';
+const String kSeedSalawat = 'salawat';
 
-/// The four primary sets shown in the compact grid on the adhkar home screen.
+/// The primary sets shown in the compact grid on the adhkar home screen.
 const List<String> kMainAdhkarSeeds = <String>[
-  kSeedMorningEvening,
+  kSeedMorning,
+  kSeedEvening,
   kSeedBeforeSleep,
   kSeedAfterPrayer,
   kSeedOnWaking,
@@ -114,6 +118,13 @@ AdhkarSetProgress _progressFromCounted({
   );
 }
 
+/// [items] in [order] of ids. Items the order does not name keep their place
+/// after those it does.
+List<DhikrItem> orderedItems(List<DhikrItem> items, Iterable<String> order) {
+  final byId = {for (final item in items) item.id: item};
+  return [for (final id in order) ?byId.remove(id), ...byId.values];
+}
+
 /// Index of the first unfinished dhikr in [items], or 0 when all are finished
 /// or [items] is empty.
 int firstUnfinishedIndex(List<DhikrItem> items, Map<String, int> counts) {
@@ -157,7 +168,7 @@ class NowAdhkarChoice {
 NowAdhkarChoice selectNowAdhkar(PrayerKind period, DateTime now) =>
     switch (period) {
       PrayerKind.fajr || PrayerKind.sunrise => const NowAdhkarChoice(
-        seed: kSeedMorningEvening,
+        seed: kSeedMorning,
         title: 'أذكار الصباح',
         badge: 'وقت الصباح',
       ),
@@ -167,7 +178,7 @@ NowAdhkarChoice selectNowAdhkar(PrayerKind period, DateTime now) =>
         badge: 'بعد الظهر',
       ),
       PrayerKind.asr || PrayerKind.maghrib => const NowAdhkarChoice(
-        seed: kSeedMorningEvening,
+        seed: kSeedEvening,
         title: 'أذكار المساء',
         badge: 'وقت المساء',
       ),
@@ -185,7 +196,8 @@ String? checklistIdForCompletedSeed(
   required DateTime now,
   required PrayerKind period,
 }) => switch (seed) {
-  kSeedMorningEvening => now.hour < 12 ? 'adhkar:morning' : 'adhkar:evening',
+  kSeedMorning => 'adhkar:morning',
+  kSeedEvening => 'adhkar:evening',
   kSeedBeforeSleep => 'adhkar:sleep',
   kSeedAfterPrayer =>
     period == PrayerKind.sunrise ? null : 'after:${period.name}',

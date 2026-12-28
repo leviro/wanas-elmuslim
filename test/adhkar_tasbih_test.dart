@@ -56,22 +56,19 @@ void main() {
     });
 
     test('checklist id mapping for main seeds and periods', () {
-      expect(
-        checklistIdForCompletedSeed(
-          kSeedMorningEvening,
-          now: DateTime(2026, 12, 25, 11, 59),
-          period: PrayerKind.sunrise,
-        ),
-        'adhkar:morning',
-      );
-      expect(
-        checklistIdForCompletedSeed(
-          kSeedMorningEvening,
-          now: DateTime(2026, 12, 25, 12, 0),
-          period: PrayerKind.dhuhr,
-        ),
-        'adhkar:evening',
-      );
+      for (final (seed, id) in const [
+        (kSeedMorning, 'adhkar:morning'),
+        (kSeedEvening, 'adhkar:evening'),
+      ]) {
+        expect(
+          checklistIdForCompletedSeed(
+            seed,
+            now: DateTime(2026, 12, 25, 12),
+            period: PrayerKind.dhuhr,
+          ),
+          id,
+        );
+      }
       expect(
         checklistIdForCompletedSeed(
           kSeedBeforeSleep,
@@ -232,52 +229,51 @@ void main() {
       expect(find.byType(ListView), findsOneWidget);
     });
 
-    testWidgets(
-      'completing morning_evening marks morning before 12 and evening after',
-      (tester) async {
-        for (final (hour, expectedId) in const [
-          (9, 'adhkar:morning'),
-          (17, 'adhkar:evening'),
-        ]) {
-          final now = DateTime(2026, 12, 25, hour, 15);
-          final services = (await tester.runAsync(
-            () => openTestServices(clock: () => now),
-          ))!;
-          final category = (await tester.runAsync(() async {
-            final categories = await services.adhkar.categories();
-            return categories.firstWhere((c) => c.seed == kSeedMorningEvening);
-          }))!;
-          final items = (await tester.runAsync(
-            () => services.adhkar.items(category.id),
-          ))!;
+    testWidgets('completing each set marks its own checklist item', (
+      tester,
+    ) async {
+      for (final (hour, seed, expectedId) in const [
+        (9, kSeedMorning, 'adhkar:morning'),
+        (17, kSeedEvening, 'adhkar:evening'),
+      ]) {
+        final now = DateTime(2026, 12, 25, hour, 15);
+        final services = (await tester.runAsync(
+          () => openTestServices(clock: () => now),
+        ))!;
+        final category = (await tester.runAsync(() async {
+          final categories = await services.adhkar.categories();
+          return categories.firstWhere((c) => c.seed == seed);
+        }))!;
+        final items = (await tester.runAsync(
+          () => services.adhkar.items(category.id),
+        ))!;
 
-          // Complete all items except the last tap of the final item.
-          await tester.runAsync(() async {
-            for (var i = 0; i < items.length; i++) {
-              final item = items[i];
-              final taps = i == items.length - 1 ? item.count - 1 : item.count;
-              for (var t = 0; t < taps; t++) {
-                await services.user.tickDhikr(item.id, now, item.count);
-              }
+        // Complete all items except the last tap of the final item.
+        await tester.runAsync(() async {
+          for (var i = 0; i < items.length; i++) {
+            final item = items[i];
+            final taps = i == items.length - 1 ? item.count - 1 : item.count;
+            for (var t = 0; t < taps; t++) {
+              await services.user.tickDhikr(item.id, now, item.count);
             }
-          });
+          }
+        });
 
-          await pumpScreen(
-            tester,
-            services,
-            AdhkarCategoryScreen(key: ValueKey(hour), category: category),
-          );
-          await tester.tap(find.textContaining('/'));
-          await tester.pump(const Duration(milliseconds: 450));
-          await tester.pumpAndSettle();
+        await pumpScreen(
+          tester,
+          services,
+          AdhkarCategoryScreen(key: ValueKey(hour), category: category),
+        );
+        await tester.tap(find.textContaining('/'));
+        await tester.pump(const Duration(milliseconds: 450));
+        await tester.pumpAndSettle();
 
-          final checked = await tester.runAsync(
-            () => services.user.checkedItems(now),
-          );
-          expect(checked, contains(expectedId));
-        }
-      },
-    );
+        final checked = await tester.runAsync(
+          () => services.user.checkedItems(now),
+        );
+        expect(checked, contains(expectedId));
+      }
+    });
 
     testWidgets('completing before_sleep marks adhkar:sleep', (tester) async {
       final now = DateTime(2026, 12, 25, 22, 0);
@@ -481,7 +477,7 @@ void main() {
       final services = (await tester.runAsync(openTestServices))!;
       final category = (await tester.runAsync(() async {
         final categories = await services.adhkar.categories();
-        return categories.firstWhere((c) => c.seed == kSeedMorningEvening);
+        return categories.firstWhere((c) => c.seed == kSeedMorning);
       }))!;
 
       tester.view.physicalSize = const Size(320, 568);

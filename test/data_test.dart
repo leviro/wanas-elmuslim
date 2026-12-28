@@ -116,11 +116,16 @@ void main() {
 
   test('adhkar come with their source counts', () async {
     final categories = await services.adhkar.categories();
-    expect(categories, hasLength(132));
-    expect(categories.where((c) => c.seed != null), hasLength(4));
-    final morning = categories.firstWhere((c) => c.seed == 'morning_evening');
+    expect(categories, hasLength(133));
+    // The five of the day, and the two the dhikr of the day is taken from.
+    expect(categories.where((c) => c.seed != null), hasLength(7));
+    final morning = categories.firstWhere((c) => c.seed == 'morning');
+    // Evening is listed right after morning.
+    expect(categories[categories.indexOf(morning) + 1].seed, 'evening');
     final items = await services.adhkar.items(morning.id);
-    expect(items, hasLength(24));
+    expect(items, hasLength(25));
+    // The long ones close the set.
+    expect(items.reversed.take(3).map((i) => i.count), everyElement(100));
     expect(items.map((i) => i.count), contains(100));
     expect(await services.adhkar.itemsByIds([items.first.id]), hasLength(1));
   });

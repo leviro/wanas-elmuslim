@@ -141,7 +141,7 @@ void main() {
       () => services.adhkar.categories(),
     ))!;
     final plain = categories.firstWhere((c) => c.seed == null);
-    final seeded = categories.firstWhere((c) => c.seed == 'morning_evening');
+    final seeded = categories.firstWhere((c) => c.seed == 'morning');
 
     await pumpScreen(tester, services, const TaskSetupScreen());
 

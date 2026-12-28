@@ -6,7 +6,13 @@ import org.json.JSONException
 import org.json.JSONObject
 
 /** One prayer, with its time already written the way the app writes it. */
-data class Moment(val name: String, val label: String, val at: Long)
+data class Moment(
+    val name: String,
+    val label: String,
+    val at: Long,
+    val iqamaLabel: String,
+    val iqamaAt: Long,
+)
 
 /** A day's prayers under the date they are shown with. */
 data class Day(val date: String, val prayers: List<Moment>)
@@ -28,14 +34,18 @@ class Schedule private constructor(
         return null
     }
 
+    /** The prayer whose iqama is still ahead: the running one, else the next. */
+    fun awaiting(now: Long): Moment? =
+        days.asSequence().flatMap { it.prayers }.firstOrNull { it.iqamaAt > now }
+
     fun sky(now: Long): String = skies.lastOrNull { it.first <= now }?.second ?: "night"
 
-    /** When the next prayer or sky change is due. */
-    fun nextChange(now: Long): Long? =
-        listOfNotNull(
-            next(now)?.second?.at,
-            skies.firstOrNull { it.first > now }?.first,
-        ).minOrNull()
+    /** When a countdown next ends: the coming adhan or iqama. */
+    fun nextTarget(now: Long): Long? =
+        listOfNotNull(next(now)?.second?.at, awaiting(now)?.iqamaAt).minOrNull()
+
+    /** When the sky behind the widgets next changes. */
+    fun nextSky(now: Long): Long? = skies.firstOrNull { it.first > now }?.first
 
     companion object {
         private const val PREFS = "wanas_widgets"
@@ -63,7 +73,14 @@ class Schedule private constructor(
                 Day(
                     day.getString("date"),
                     day.getJSONArray("prayers").map {
-                        Moment(it.getString("name"), it.getString("time"), it.getLong("at"))
+                        Moment(
+                            it.getString("name"),
+                            it.getString("time"),
+                            it.getLong("at"),
+                            // A schedule saved before iqama times were handed over.
+                            it.optString("iqamaTime"),
+                            it.optLong("iqama", it.getLong("at")),
+                        )
                     },
                 )
             }

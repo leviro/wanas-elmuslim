@@ -432,10 +432,12 @@ void main() {
       findsOneWidget,
     );
 
-    // Share sends the exact same formatted text as copy.
+    // Sharing as words sends the exact same formatted text as copy.
     await tester.tap(
       find.descendant(of: toolbar, matching: find.byTooltip('مشاركة الآية')),
     );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('كنص'));
     await tester.pumpAndSettle();
     expect(
       deviceCalls.any(

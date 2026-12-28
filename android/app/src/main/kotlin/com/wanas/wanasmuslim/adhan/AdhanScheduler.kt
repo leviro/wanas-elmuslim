@@ -9,15 +9,25 @@ import com.wanas.wanasmuslim.Links
 import org.json.JSONArray
 
 /**
- * Keeps the coming prayer alerts and sets one alarm for the next of them. When
- * it fires, the receiver plays it and asks for the one after.
+ * Keeps the coming prayer alerts and follow-ups, and sets one alarm for the
+ * next of each. When it fires, the receiver plays it and asks for the one after.
  */
 object AdhanScheduler {
     const val FIRE = "com.wanas.wanasmuslim.ADHAN"
+    const val RETRY = "com.wanas.wanasmuslim.ADHAN_RETRY"
+
+    /**
+     * Minutes before an unanswered challenge rings again, growing each time.
+     * After the last one it gives up, so it never becomes a nuisance.
+     */
+    private val RETRY_MINUTES = intArrayOf(5, 10, 15)
     const val EXTRA_ITEM = "item"
     private const val PREFS = "wanas_adhan"
     private const val ITEMS = "items"
     private const val LAST = "last"
+    private const val LAST_NUDGE = "last_nudge"
+
+    private val AdhanItem.isNudge: Boolean get() = event == "nudge"
 
     private fun prefs(context: Context) =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -34,23 +44,61 @@ object AdhanScheduler {
         return (0 until json.length()).map { AdhanItem.parse(json.getString(it)) }
     }
 
-    /** Everything due at [at]: one alarm stands for all of them. */
-    fun at(context: Context, at: Long): List<AdhanItem> = items(context).filter { it.at == at }
+    /** Everything of [item]'s kind due with it: one alarm stands for all of them. */
+    fun dueWith(context: Context, item: AdhanItem): List<AdhanItem> =
+        items(context).filter { it.at == item.at && it.isNudge == item.isNudge }
 
-    /** Marks everything up to [at] as played, so it is not set again. */
-    fun played(context: Context, at: Long) {
-        prefs(context).edit().putLong(LAST, at).apply()
+    /** Marks its kind as played up to [item], so it is not set again. */
+    fun played(context: Context, item: AdhanItem) {
+        val key = if (item.isNudge) LAST_NUDGE else LAST
+        prefs(context).edit().putLong(key, item.at).apply()
     }
 
-    fun setNext(context: Context) {
+    /** Rings [item] again later, unless it has rung enough. */
+    fun retry(context: Context, item: AdhanItem) {
+        val minutes = RETRY_MINUTES.getOrNull(item.attempt) ?: return
+        val at = System.currentTimeMillis() + minutes * 60_000L
+        val pending = retryIntent(context, item.copy(at = at, attempt = item.attempt + 1))
         val alarms = context.getSystemService(AlarmManager::class.java)
-        val last = prefs(context).getLong(LAST, 0)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarms.canScheduleExactAlarms()) {
+            alarms.setAlarmClock(AlarmManager.AlarmClockInfo(at, Links.pending(context, "prayer")), pending)
+        } else {
+            alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
+        }
+    }
+
+    fun cancelRetry(context: Context) {
+        context.getSystemService(AlarmManager::class.java).cancel(retryIntent(context, null))
+    }
+
+    private fun retryIntent(context: Context, item: AdhanItem?): PendingIntent =
+        PendingIntent.getBroadcast(
+            context,
+            3,
+            Intent(context, AdhanReceiver::class.java)
+                .setAction(RETRY)
+                .putExtra(EXTRA_ITEM, item?.toJson()),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
+    /**
+     * Prayer alerts and follow-ups have an alarm each: some phones hold a
+     * follow-up back past the next adhan, which must not wait for it.
+     */
+    fun setNext(context: Context) {
+        setNext(context, nudge = false)
+        setNext(context, nudge = true)
+    }
+
+    private fun setNext(context: Context, nudge: Boolean) {
+        val alarms = context.getSystemService(AlarmManager::class.java)
+        val last = prefs(context).getLong(if (nudge) LAST_NUDGE else LAST, 0)
         // A minute of grace: an alarm due just now still fires.
         val from = maxOf(last + 1, System.currentTimeMillis() - 60_000)
-        val next = items(context).firstOrNull { it.at >= from }
+        val next = items(context).firstOrNull { it.isNudge == nudge && it.at >= from }
         val pending = PendingIntent.getBroadcast(
             context,
-            0,
+            if (nudge) 1 else 0,
             Intent(context, AdhanReceiver::class.java)
                 .setAction(FIRE)
                 .putExtra(EXTRA_ITEM, next?.toJson()),

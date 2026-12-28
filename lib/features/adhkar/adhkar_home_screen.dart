@@ -9,13 +9,14 @@ import '../../core/dates.dart';
 import '../../data/adhkar_repository.dart';
 import '../../data/app_settings.dart';
 import '../../data/prayer/prayer_calculator.dart';
+import '../../data/tasbih.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/sky.dart';
-import '../tasbih/tasbih_logic.dart';
 import '../tasbih/tasbih_screen.dart';
 import 'adhkar_category_screen.dart';
 import 'adhkar_logic.dart';
 import 'adhkar_ring.dart';
+import 'dhikr_text.dart';
 
 class AdhkarHomeScreen extends StatefulWidget {
   const AdhkarHomeScreen({super.key});
@@ -75,7 +76,7 @@ class _AdhkarHomeScreenState extends State<AdhkarHomeScreen> {
           counts,
         );
         _favourites = favourites;
-        _tasbihToday = counts[kTasbihDhikrId] ?? 0;
+        _tasbihToday = tasbihTotal(counts);
         _loaded = true;
         _error = null;
       });
@@ -106,7 +107,8 @@ class _AdhkarHomeScreenState extends State<AdhkarHomeScreen> {
   }
 
   IconData _iconForSeed(String? seed) => switch (seed) {
-    kSeedMorningEvening => Icons.wb_twilight_rounded,
+    kSeedMorning => Icons.wb_twilight_rounded,
+    kSeedEvening => Icons.nights_stay_outlined,
     kSeedBeforeSleep => Icons.bedtime_outlined,
     kSeedOnWaking => Icons.wb_sunny_outlined,
     kSeedAfterPrayer => Icons.mosque_outlined,
@@ -601,11 +603,11 @@ class _MainSetsGrid extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Expanded(child: tile(categories[i])),
-                const SizedBox(width: 8),
-                if (i + 1 < categories.length)
-                  Expanded(child: tile(categories[i + 1]))
-                else
-                  const Expanded(child: SizedBox.shrink()),
+                // An odd one out takes the whole row.
+                if (i + 1 < categories.length) ...[
+                  const SizedBox(width: 8),
+                  Expanded(child: tile(categories[i + 1])),
+                ],
               ],
             ),
           ),
@@ -711,7 +713,7 @@ class _FavouriteTile extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(item.text, style: theme.textTheme.bodyMedium),
+                DhikrText(item.text, style: theme.textTheme.bodyMedium),
                 const SizedBox(height: 8),
                 Wrap(
                   spacing: 8,

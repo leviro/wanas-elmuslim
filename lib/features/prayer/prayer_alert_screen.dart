@@ -13,21 +13,31 @@ import '../../data/reminders/adhan_backend.dart';
 import '../../data/reminders/notification_service.dart';
 import '../../data/reminders/reminder_settings.dart';
 import '../../theme/app_theme.dart';
+import '../settings/permissions.dart';
 import '../../theme/sky.dart';
 import 'prayer_format.dart';
 
 const List<int> _minuteChips = <int>[5, 10, 15, 20, 30, 45, 60];
 
-/// The CC0 adhan, named the way AdhanService reads a bundled sound.
-const ({String uri, String name}) _otherAdhan = (
+/// The CC0 adhan, named after the author its source gives (docs/licenses.md).
+const ({String uri, String name}) _cc0Adhan = (
   uri: 'raw:adhan',
-  name: 'أذان آخر',
+  name: 'أذان آدم سيناجدا',
 );
 
+/// Adhans by others, carried in the app under their licences
+/// (THIRD_PARTY_NOTICES.md). The Fajr one has «الصلاة خير من النوم».
+const List<({String uri, String name, bool fajr})> _adhanVoices = [
+  (uri: 'raw:adhan_nabawi', name: 'أذان المسجد النبوي', fajr: false),
+  (uri: 'raw:adhan_khalaf_1', name: 'أذان أحمد خلف ١', fajr: false),
+  (uri: 'raw:adhan_khalaf_2', name: 'أذان أحمد خلف ٢', fajr: false),
+  (uri: 'raw:adhan_khalaf_fajr', name: 'أذان الفجر لأحمد خلف', fajr: true),
+];
+
 String _defaultSoundName(AlertEvent event, bool reciter) => switch (event) {
-  AlertEvent.adhan => reciter ? 'أذان الشيخ حسام حسنين' : 'الأذان المرفق',
+  AlertEvent.adhan => reciter ? 'أذان الشيخ حسام حسنين' : _cc0Adhan.name,
   AlertEvent.before => 'نغمة التنبيه',
-  AlertEvent.iqama => 'إقامة التطبيق',
+  AlertEvent.iqama => reciter ? 'إقامة الشيخ حسام حسنين' : 'إقامة التطبيق',
 };
 
 String _offsetLabel(int offset) {
@@ -54,6 +64,7 @@ class _PrayerAlertScreenState extends State<PrayerAlertScreen>
   Set<AdhanPermission> _missing = const <AdhanPermission>{};
   bool _checkedMissing = false;
   bool _reciter = false;
+  bool _silent = false;
 
   @override
   void initState() {
@@ -90,10 +101,12 @@ class _PrayerAlertScreenState extends State<PrayerAlertScreen>
     if (notifications == null) return;
     final Set<AdhanPermission> missing = await notifications.adhan.missing();
     final bool reciter = await notifications.adhan.hasReciter();
+    final bool silent = await notifications.adhan.phoneSilent();
     if (!mounted) return;
     setState(() {
       _missing = missing;
       _reciter = reciter;
+      _silent = silent;
     });
   }
 
@@ -129,7 +142,9 @@ class _PrayerAlertScreenState extends State<PrayerAlertScreen>
       ),
       AlertEvent.iqama => alert.copyWith(
         iqamaMinutes: on
-            ? (alert.iqamaMinutes > 0 ? alert.iqamaMinutes : 15)
+            ? (alert.iqamaMinutes > 0
+                  ? alert.iqamaMinutes
+                  : kDefaultIqamaMinutes)
             : 0,
       ),
     };
@@ -198,10 +213,10 @@ class _PrayerAlertScreenState extends State<PrayerAlertScreen>
     final String? picked = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
+      isScrollControlled: true,
       builder: (BuildContext context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+        child: ListView(
+          shrinkWrap: true,
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
@@ -227,8 +242,8 @@ class _PrayerAlertScreenState extends State<PrayerAlertScreen>
               ListTile(
                 minTileHeight: 56,
                 leading: const Icon(Icons.music_note_outlined),
-                title: Text(_otherAdhan.name),
-                trailing: style.sound == _otherAdhan.uri
+                title: Text(_cc0Adhan.name),
+                trailing: style.sound == _cc0Adhan.uri
                     ? Icon(
                         Icons.check_outlined,
                         color: Theme.of(context).colorScheme.primary,
@@ -236,6 +251,21 @@ class _PrayerAlertScreenState extends State<PrayerAlertScreen>
                     : null,
                 onTap: () => Navigator.of(context).pop('other'),
               ),
+            if (event == AlertEvent.adhan)
+              for (final voice in _adhanVoices)
+                if (voice.fajr == (widget.kind == PrayerKind.fajr))
+                  ListTile(
+                    minTileHeight: 56,
+                    leading: const Icon(Icons.record_voice_over_outlined),
+                    title: Text(voice.name),
+                    trailing: style.sound == voice.uri
+                        ? Icon(
+                            Icons.check_outlined,
+                            color: Theme.of(context).colorScheme.primary,
+                          )
+                        : null,
+                    onTap: () => Navigator.of(context).pop(voice.uri),
+                  ),
             if (notifications != null)
               ListTile(
                 minTileHeight: 56,
@@ -254,7 +284,12 @@ class _PrayerAlertScreenState extends State<PrayerAlertScreen>
       return;
     }
     if (picked == 'other') {
-      await _setSound(event, _otherAdhan);
+      await _setSound(event, _cc0Adhan);
+      return;
+    }
+    for (final voice in _adhanVoices) {
+      if (picked != voice.uri) continue;
+      await _setSound(event, (uri: voice.uri, name: voice.name));
       return;
     }
     if (notifications == null) return;
@@ -269,15 +304,6 @@ class _PrayerAlertScreenState extends State<PrayerAlertScreen>
     final PrayerConfig config = scope.user.prayerConfig;
     final int clamped = minutes.clamp(-kMaxPrayerOffset, kMaxPrayerOffset);
     await scope.user.setPrayerConfig(config.withOffset(widget.kind, clamped));
-  }
-
-  Future<void> _requestAdhanPermission(AdhanPermission permission) async {
-    final NotificationService? notifications = AppScope.of(
-      context,
-    ).notifications;
-    if (notifications == null) return;
-    await notifications.adhan.request(permission);
-    await _refreshMissing();
   }
 
   @override
@@ -299,7 +325,6 @@ class _PrayerAlertScreenState extends State<PrayerAlertScreen>
           final DateTime time = today.times[kind]!;
           final int offset = config.offsets[kind] ?? 0;
           final TextTheme text = Theme.of(context).textTheme;
-          final ColorScheme scheme = Theme.of(context).colorScheme;
 
           final bool anyPopup =
               (alert.beforeMinutes > 0 &&
@@ -307,20 +332,10 @@ class _PrayerAlertScreenState extends State<PrayerAlertScreen>
               (alert.adhan && alert.style(AlertEvent.adhan).popup) ||
               (alert.iqamaMinutes > 0 && alert.style(AlertEvent.iqama).popup);
 
-          const List<(AdhanPermission permission, String label)>
-          permissionRows = <(AdhanPermission, String)>[
-            (AdhanPermission.overlay, 'السماح بالظهور فوق التطبيقات'),
-            (AdhanPermission.fullScreen, 'السماح بالظهور على شاشة القفل'),
-            (AdhanPermission.battery, 'السماح بالعمل في الخلفية'),
-          ];
-          final List<(AdhanPermission, String)> visiblePermissions =
-              <(AdhanPermission, String)>[
-                for (final (AdhanPermission permission, String label)
-                    in permissionRows)
-                  if (_missing.contains(permission) &&
-                      (permission == AdhanPermission.battery || anyPopup))
-                    (permission, label),
-              ];
+          // The window needs more than the background: only if one is wanted.
+          final bool notAllowed = _missing.any(
+            (permission) => permission == AdhanPermission.battery || anyPopup,
+          );
 
           Widget alertSection({
             required AlertEvent event,
@@ -339,6 +354,7 @@ class _PrayerAlertScreenState extends State<PrayerAlertScreen>
                 kind == PrayerKind.fajr &&
                 event == AlertEvent.adhan,
             hasNotifications: hasNotifications,
+            silentNow: _silent,
             onToggle: (bool on) => unawaited(_toggleEvent(event, on)),
             onMinutesChanged: (int value) =>
                 unawaited(_setMinutes(event, value)),
@@ -427,47 +443,11 @@ class _PrayerAlertScreenState extends State<PrayerAlertScreen>
                 isOn: alert.iqamaMinutes > 0,
                 minutes: alert.iqamaMinutes > 0 ? alert.iqamaMinutes : null,
               ),
-              if (hasNotifications && visiblePermissions.isNotEmpty) ...[
+              if (hasNotifications && notAllowed) ...[
                 const SizedBox(height: 16),
-                const SectionHeader(
-                  title: 'الأذونات',
-                  icon: Icons.shield_outlined,
-                ),
-                const SizedBox(height: 8),
-                Card(
-                  child: Column(
-                    children: [
-                      for (int i = 0; i < visiblePermissions.length; i++) ...[
-                        if (i > 0)
-                          Divider(height: 1, color: scheme.outlineVariant),
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(12, 4, 8, 4),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  visiblePermissions[i].$2,
-                                  style: text.bodyMedium,
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              TextButton(
-                                style: TextButton.styleFrom(
-                                  minimumSize: const Size(48, 48),
-                                ),
-                                onPressed: () => unawaited(
-                                  _requestAdhanPermission(
-                                    visiblePermissions[i].$1,
-                                  ),
-                                ),
-                                child: const Text('السماح'),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
+                PermissionsNotice(
+                  message: 'ينقص إذن حتى يعمل الأذان كما ينبغي.',
+                  onReturn: _refreshMissing,
                 ),
               ],
             ],
@@ -542,6 +522,7 @@ class _AlertSection extends StatelessWidget {
     required this.defaultSoundName,
     required this.showFajrHint,
     required this.hasNotifications,
+    required this.silentNow,
     required this.onToggle,
     required this.onMinutesChanged,
     required this.onStyleChanged,
@@ -557,6 +538,9 @@ class _AlertSection extends StatelessWidget {
   final String defaultSoundName;
   final bool showFajrHint;
   final bool hasNotifications;
+
+  /// The phone is on silent or vibrate now.
+  final bool silentNow;
   final ValueChanged<bool> onToggle;
   final ValueChanged<int> onMinutesChanged;
   final ValueChanged<AlertStyle> onStyleChanged;
@@ -587,7 +571,10 @@ class _AlertSection extends StatelessWidget {
                     style: text.labelSmall?.copyWith(color: extra.muted),
                   ),
                   Text(
-                    style.soundName ?? defaultSoundName,
+                    // Earlier versions saved this one under another name.
+                    style.sound == _cc0Adhan.uri
+                        ? _cc0Adhan.name
+                        : style.soundName ?? defaultSoundName,
                     style: text.bodyMedium,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -697,12 +684,17 @@ class _AlertSection extends StatelessWidget {
                         ),
                       ],
                     ),
+                    if (silentNow && !style.ringInSilent)
+                      Text(
+                        'هاتفك على الصامت الآن، فلن تسمع هذا التنبيه.',
+                        style: text.bodySmall?.copyWith(color: extra.accent),
+                      ),
                     InkWell(onTap: onSoundTap, child: soundRow),
                     if (showFajrHint)
                       Padding(
                         padding: const EdgeInsets.only(top: 4),
                         child: Text(
-                          'يمكنك إضافة تسجيل لأذان الفجر من هاتفك.',
+                          'اختر أذان الفجر لأحمد خلف، أو أضف تسجيلاً من هاتفك.',
                           style: text.bodySmall?.copyWith(color: extra.muted),
                         ),
                       ),

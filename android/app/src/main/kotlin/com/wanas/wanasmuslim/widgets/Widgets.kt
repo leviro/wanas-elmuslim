@@ -32,6 +32,12 @@ class NextPrayerWidget : AppWidgetProvider() {
         Widgets.updateAll(context)
 }
 
+/** A strip with the next prayer and its iqama. */
+class IqamaWidget : AppWidgetProvider() {
+    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) =
+        Widgets.updateAll(context)
+}
+
 /** One tap into the sections used most. */
 class LinksWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
@@ -69,7 +75,11 @@ object Widgets {
         val highlight = (if (bright) 0xFF6E2C0B else 0xFFFFD29A).toInt()
     }
 
-    private val providers = listOf(PrayerWidget::class.java, NextPrayerWidget::class.java)
+    private val providers = listOf(
+        PrayerWidget::class.java,
+        NextPrayerWidget::class.java,
+        IqamaWidget::class.java,
+    )
 
     fun updateAll(context: Context) {
         Tasks.update(context)
@@ -81,10 +91,16 @@ object Widgets {
             val ids = manager.getAppWidgetIds(ComponentName(context, provider))
             if (ids.isEmpty()) continue
             placed = true
-            val wide = provider == PrayerWidget::class.java
-            manager.updateAppWidget(ids, render(context, schedule, now, wide))
+            manager.updateAppWidget(
+                ids,
+                if (provider == IqamaWidget::class.java) {
+                    strip(context, schedule, now)
+                } else {
+                    render(context, schedule, now, provider == PrayerWidget::class.java)
+                },
+            )
         }
-        if (placed) scheduleRefresh(context, schedule?.nextChange(now))
+        if (placed && schedule != null) scheduleRefresh(context, schedule, now)
     }
 
     private fun render(context: Context, schedule: Schedule?, now: Long, wide: Boolean): RemoteViews {
@@ -139,22 +155,76 @@ object Widgets {
         return views
     }
 
-    /** Redraws at the next change. The half-hour system update covers a late one. */
-    private fun scheduleRefresh(context: Context, at: Long?) {
-        if (at == null) return
+    /**
+     * Before the adhan it counts down to it; between the adhan and the iqama it
+     * keeps that prayer and counts down to the iqama.
+     */
+    private fun strip(context: Context, schedule: Schedule?, now: Long): RemoteViews {
+        val views = RemoteViews(context.packageName, R.layout.widget_iqama)
+        val sky = schedule?.sky(now) ?: "night"
+        val ink = Ink(sky)
+        views.setInt(R.id.root, "setBackgroundResource", backgrounds.getValue(sky))
+        views.setOnClickPendingIntent(R.id.root, Links.pending(context, "prayer"))
+        for (id in intArrayOf(R.id.next_name, R.id.countdown, R.id.iqama_time)) {
+            views.setTextColor(id, ink.on)
+        }
+        views.setTextColor(R.id.next_time, ink.highlight)
+        for (id in intArrayOf(R.id.countdown_label, R.id.iqama_label)) {
+            views.setTextColor(id, ink.muted)
+        }
+        val rest = intArrayOf(
+            R.id.next_time,
+            R.id.countdown,
+            R.id.countdown_label,
+            R.id.iqama_time,
+            R.id.iqama_label,
+        )
+        val prayer = schedule?.awaiting(now)
+        if (prayer == null) {
+            views.setTextViewText(R.id.next_name, context.getString(R.string.widget_empty))
+            views.setTextViewTextSize(R.id.next_name, android.util.TypedValue.COMPLEX_UNIT_SP, 13f)
+            for (id in rest) views.setViewVisibility(id, View.GONE)
+            return views
+        }
+        for (id in rest) views.setViewVisibility(id, View.VISIBLE)
+        views.setTextViewText(R.id.next_name, prayer.name)
+        views.setTextViewText(R.id.next_time, prayer.label)
+        views.setTextViewText(R.id.iqama_time, prayer.iqamaLabel)
+        val called = prayer.at <= now
+        views.setTextViewText(
+            R.id.countdown_label,
+            context.getString(if (called) R.string.widget_to_iqama else R.string.widget_to_adhan),
+        )
+        val target = if (called) prayer.iqamaAt else prayer.at
+        views.setChronometer(R.id.countdown, SystemClock.elapsedRealtime() + (target - now), null, true)
+        views.setChronometerCountDown(R.id.countdown, true)
+        return views
+    }
+
+    /**
+     * A countdown left alone runs below zero, so its end is set as an alarm
+     * clock: some phones hold every other alarm back for most of an hour (seen
+     * on a realme 11). The sky behind it can wait.
+     */
+    private fun scheduleRefresh(context: Context, schedule: Schedule, now: Long) {
         val alarms = context.getSystemService(AlarmManager::class.java)
-        val pending = PendingIntent.getBroadcast(
+        fun refresh(code: Int) = PendingIntent.getBroadcast(
             context,
-            0,
+            code,
             Intent(context, PrayerWidget::class.java).setAction(REFRESH),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        // RTC: it need not wake a sleeping phone, only be right when it is looked at.
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarms.canScheduleExactAlarms()) {
-            alarms.setExact(AlarmManager.RTC, at + 1000, pending)
-        } else {
-            alarms.set(AlarmManager.RTC, at + 1000, pending)
+        schedule.nextTarget(now)?.let {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarms.canScheduleExactAlarms()) {
+                alarms.setAlarmClock(
+                    AlarmManager.AlarmClockInfo(it + 1000, Links.pending(context, "prayer")),
+                    refresh(0),
+                )
+            } else {
+                alarms.set(AlarmManager.RTC_WAKEUP, it + 1000, refresh(0))
+            }
         }
+        schedule.nextSky(now)?.let { alarms.set(AlarmManager.RTC, it + 1000, refresh(1)) }
     }
 
     /**
@@ -174,6 +244,7 @@ object Widgets {
         val provider = when (kind) {
             "prayer" -> PrayerWidget::class.java
             "next" -> NextPrayerWidget::class.java
+            "iqama" -> IqamaWidget::class.java
             "tasks" -> TasksWidget::class.java
             else -> LinksWidget::class.java
         }

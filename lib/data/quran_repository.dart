@@ -7,7 +7,15 @@ import 'quran_models.dart';
 
 export 'quran_models.dart';
 
+typedef _Letters = ({
+  String text,
+  List<int> starts,
+  List<({int surah, int ayah, int index})> words,
+  Map<(int, int), int> counts,
+});
+
 /// Read access to the bundled mushaf.
+
 class QuranRepository {
   QuranRepository(this._db);
 
@@ -105,6 +113,15 @@ class QuranRepository {
     return rows.first['text'] as String;
   }
 
+  /// The short commentary (التفسير الميسر) on [ref].
+  Future<String> tafsir(AyahRef ref) async {
+    final rows = await _db.rawQuery(
+      'SELECT text FROM tafsir WHERE surah = ? AND ayah = ?',
+      [ref.surah, ref.ayah],
+    );
+    return rows.first['text'] as String;
+  }
+
   Future<List<JuzStart>> juzStarts() async => _juz ??= [
     for (final r in await _db.rawQuery(
       // One pass: the lowest (surah, ayah) of each juz.
@@ -117,6 +134,121 @@ class QuranRepository {
         AyahRef(r['surah'] as int, r['ayah'] as int),
       ),
   ];
+
+  final Map<String, Future<List<MushafWord>?>> _quotes = {};
+  Future<_Letters>? _letters;
+
+  /// The mushaf words of [quote], a quotation from the Quran in everyday
+  /// spelling, or null when it is not found letter for letter. Marks, alefs and
+  /// hamzas are ignored, since the two scripts write them differently. The same
+  /// future is returned for the same quote.
+  Future<List<MushafWord>?> quoted(String quote) =>
+      _quotes[quote] ??= _find(quote);
+
+  /// Alef and every hamza seat are dropped: the two spellings put them apart.
+  static String _bareLetters(String word) => normalizeArabicForSearch(
+    word,
+  ).replaceAll(RegExp('[^\u0621-\u064A]|[\u0621\u0624\u0626\u0627]'), '');
+
+  /// The whole Quran as one run of bare letters, and where each word starts.
+  Future<_Letters> _quranLetters() async {
+    final rows = await _db.rawQuery(
+      'SELECT surah, ayah, search FROM ayat ORDER BY surah, ayah',
+    );
+    final text = StringBuffer();
+    final starts = <int>[];
+    final words = <({int surah, int ayah, int index})>[];
+    final counts = <(int, int), int>{};
+    for (final r in rows) {
+      final surah = r['surah'] as int, ayah = r['ayah'] as int;
+      final parts = (r['search'] as String).split(' ');
+      counts[(surah, ayah)] = parts.length;
+      for (var i = 0; i < parts.length; i++) {
+        starts.add(text.length);
+        words.add((surah: surah, ayah: ayah, index: i));
+        text.write(_bareLetters(parts[i]));
+      }
+    }
+    starts.add(text.length);
+    return (
+      text: text.toString(),
+      starts: starts,
+      words: words,
+      counts: counts,
+    );
+  }
+
+  Future<List<MushafWord>?> _find(String quote) async {
+    final needle = quote.split(RegExp(r'\s+')).map(_bareLetters).join();
+    if (needle.isEmpty) return null;
+    final quran = await (_letters ??= _quranLetters());
+    // Only a match that starts and ends on whole words counts.
+    int? wordAt(int offset) {
+      var low = 0, high = quran.starts.length - 1;
+      while (low <= high) {
+        final mid = (low + high) >> 1;
+        if (quran.starts[mid] == offset) return mid;
+        quran.starts[mid] < offset ? low = mid + 1 : high = mid - 1;
+      }
+      return null;
+    }
+
+    var at = quran.text.indexOf(needle);
+    while (at >= 0) {
+      final first = wordAt(at), end = wordAt(at + needle.length);
+      if (first != null && end != null) {
+        return _wordsOf(quran, quran.words.sublist(first, end));
+      }
+      at = quran.text.indexOf(needle, at + 1);
+    }
+    return null;
+  }
+
+  /// The mushaf's words for a run of search words, with the ayah medallions of
+  /// the ayat it finishes.
+  Future<List<MushafWord>?> _wordsOf(
+    _Letters quran,
+    List<({int surah, int ayah, int index})> run,
+  ) async {
+    final found = <MushafWord>[];
+    var start = 0;
+    while (start < run.length) {
+      final (:surah, :ayah, index: from) = run[start];
+      var next = start;
+      while (next < run.length &&
+          run[next].surah == surah &&
+          run[next].ayah == ayah) {
+        next++;
+      }
+      final to = run[next - 1].index;
+      final number = await pageOf(AyahRef(surah, ayah));
+      final all = [
+        for (final line in (await page(number)).lines)
+          if (line.kind == MushafLineKind.ayah)
+            for (final word in line.words)
+              if (word.surah == surah && word.ayah == ayah) word,
+      ];
+      final words = [
+        for (final w in all)
+          if (!w.isAyahEnd) w,
+      ];
+      // A few words are split differently by the two scripts, so a part of an
+      // ayah is counted from whichever end it touches.
+      final count = quran.counts[(surah, ayah)]!;
+      if (from == 0 && to == count - 1) {
+        found.addAll(words);
+      } else if (from == 0 || words.length == count) {
+        found.addAll(words.sublist(from, to + 1));
+      } else if (to == count - 1) {
+        found.addAll(words.sublist(words.length - (count - from)));
+      } else {
+        return null;
+      }
+      if (to == count - 1) found.addAll(all.where((w) => w.isAyahEnd));
+      start = next;
+    }
+    return found;
+  }
 
   /// Ayat containing [query], matched on modern spelling without diacritics.
   Future<List<QuranSearchHit>> search(String query, {int limit = 100}) async {

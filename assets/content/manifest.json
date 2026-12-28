@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "db_asset": "assets/content/content.db",
-  "db_sha256": "793eadbc88bd3f225fea65d0ac7822e63c837ba946e4d85e17f5bfd83b1005a6",
+  "db_sha256": "e34e133a87550e69d9a676cb6e9d23682901cb80abcb6cf6f85b2dede171bdf6",
   "datasets": [
     {
       "dataset_id": "quran-tanzil-uthmani-hafs-v1.1",
@@ -56,6 +56,60 @@
       "license": "CC BY-SA 4.0",
       "url": "https://ar.wikisource.org/w/index.php?oldid=484866",
       "sha256": "902d6468e3b87ac0609f883d6df0a371374b00cd395e469f1362d6ae5258b461"
+    },
+    {
+      "dataset_id": "hadith-bukhari-daawat-wikisource",
+      "title": "صحيح البخاري، كتاب الدعوات (ويكي مصدر)",
+      "review_status": "approved_owner",
+      "attribution": "ويكي مصدر العربي (contributors)",
+      "license": "CC BY-SA 4.0",
+      "url": "https://ar.wikisource.org/w/index.php?oldid=305391",
+      "sha256": "5920fca45414a3226beb2666c27951a742be9113f07c8ad851d2e6d6eb110ece"
+    },
+    {
+      "dataset_id": "hadith-muslim-dhikr-wikisource",
+      "title": "صحيح مسلم، كتاب الذكر والدعاء والتوبة والاستغفار (ويكي مصدر)",
+      "review_status": "approved_owner",
+      "attribution": "ويكي مصدر العربي (contributors)",
+      "license": "CC BY-SA 4.0",
+      "url": "https://ar.wikisource.org/w/index.php?oldid=20567",
+      "sha256": "e0b1d3d22db68dcb298ea4c9539e95608b09a4438677f6a76cd41c83b702f431"
+    },
+    {
+      "dataset_id": "tafsir-muyassar-quranenc",
+      "title": "التفسير الميسر (موسوعة القرآن الكريم، الإصدار V1.0.1)",
+      "review_status": "approved_owner",
+      "attribution": "التفسير الميسر، مجمع الملك فهد لطباعة المصحف الشريف، من موسوعة القرآن الكريم (QuranEnc.com)، الإصدار V1.0.1",
+      "license": "QuranEnc terms of republication",
+      "url": "https://quranenc.com/ar/browse/arabic_moyassar",
+      "sha256": "e04309a03eca3f7633673db8bd669e662dd43499ca5a85da33e6481651bc7727"
+    },
+    {
+      "dataset_id": "nawawi-hadeethenc",
+      "title": "الأربعون النووية بشرحها (موسوعة الأحاديث النبوية، الإصدار 2)",
+      "review_status": "approved_owner",
+      "attribution": "موسوعة الأحاديث النبوية HadeethEnc.com، الإصدار 2",
+      "license": "HadeethEnc terms of republication",
+      "url": "https://hadeethenc.com/ar/home",
+      "sha256": "61bda036c7fae04e3a4e0d46dd85fc6c2bbd3b7d27bd3e1608b1582a154a0b3c"
+    },
+    {
+      "dataset_id": "names-of-allah-wikipedia",
+      "title": "أسماء الله الحسنى برواية الترمذي مع معانيها (ويكيبيديا العربية)",
+      "review_status": "approved_owner",
+      "attribution": "ويكيبيديا العربية (contributors)",
+      "license": "CC BY-SA 4.0",
+      "url": "https://ar.wikipedia.org/w/index.php?oldid=76008909",
+      "sha256": "a6f992addf07aa37ed6bfb8bd4597a30a075df168dd0243c07c017412061f338"
+    },
+    {
+      "dataset_id": "tahara-hadeethenc",
+      "title": "أحاديث الطهارة بشرحها (موسوعة الأحاديث النبوية، الإصدار 2)",
+      "review_status": "approved_owner",
+      "attribution": "موسوعة الأحاديث النبوية HadeethEnc.com، الإصدار 2",
+      "license": "HadeethEnc terms of republication",
+      "url": "https://hadeethenc.com/ar/home",
+      "sha256": "31c0250f731696195b19ce521c5a0036978bb3121ff362cf36e43ac81074707a"
     },
     {
       "dataset_id": "font-amiri-quran",

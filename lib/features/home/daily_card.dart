@@ -1,0 +1,209 @@
+/// The ayah and the dhikr of the day.
+library;
+
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/app_scope.dart';
+import '../../core/dates.dart';
+import '../../core/tick.dart';
+import '../../data/adhkar_repository.dart';
+import '../../data/checklist.dart';
+import '../../data/daily.dart';
+import '../../data/quran_models.dart';
+import '../../theme/app_theme.dart';
+import '../adhkar/adhkar_category_screen.dart';
+import '../adhkar/adhkar_logic.dart';
+import '../adhkar/dhikr_text.dart';
+import '../quran/open_mushaf.dart';
+import '../share/ayah_card.dart';
+
+typedef _Daily = ({
+  AyahRef ref,
+  String ayah,
+  String surah,
+  int page,
+  AdhkarCategory category,
+  DhikrItem dhikr,
+});
+
+class DailyCard extends StatefulWidget {
+  const DailyCard({super.key});
+
+  @override
+  State<DailyCard> createState() => _DailyCardState();
+}
+
+class _DailyCardState extends State<DailyCard> {
+  Future<_Daily>? _daily;
+  int? _day;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final scope = AppScope.of(context);
+    final now = scope.clock();
+    if (_day != dayNumber(now)) {
+      _day = dayNumber(now);
+      _daily = _load(scope, now);
+    }
+  }
+
+  Future<_Daily> _load(AppScope scope, DateTime now) async {
+    final ref = ayahOfDay(now);
+    final surahs = await scope.quran.surahs();
+    final categories = await scope.adhkar.categories();
+    final sources = [
+      for (final seed in const [kSeedVirtues, kSeedSalawat])
+        categories.firstWhere((c) => c.seed == seed),
+    ];
+    final entries = [
+      for (final category in sources)
+        for (final item in await scope.adhkar.items(category.id))
+          (category, item),
+    ];
+    final (category, dhikr) = entries[dayNumber(now) % entries.length];
+    return (
+      ref: ref,
+      ayah: await scope.quran.ayahText(ref),
+      surah: surahs[ref.surah - 1].name,
+      page: await scope.quran.pageOf(ref),
+      category: category,
+      dhikr: dhikr,
+    );
+  }
+
+  Future<void> _setRead(bool on) async {
+    final scope = AppScope.of(context);
+    if (on) await playTick();
+    await scope.user.setChecked(kDailyAyahCheck, scope.clock(), on);
+  }
+
+  /// The ayah in full until it is read, then one line saying so.
+  Widget _ayah(BuildContext context, _Daily daily, bool read) {
+    final theme = Theme.of(context);
+    final muted = theme.textTheme.bodySmall?.copyWith(
+      color: AppColors.of(context).muted,
+    );
+    final where = 'سورة ${daily.surah} · ${arabicDigits(daily.ref.ayah)}';
+    void open() => openMushaf(context, page: daily.page, highlight: daily.ref);
+
+    if (read) {
+      return ListTile(
+        dense: true,
+        leading: Icon(
+          Icons.check_circle_rounded,
+          color: AppColors.of(context).accent,
+        ),
+        title: const Text('قرأت آية اليوم'),
+        subtitle: Text(where),
+        trailing: IconButton(
+          tooltip: 'لم أقرأها',
+          icon: const Icon(Icons.undo_rounded),
+          onPressed: () => _setRead(false),
+        ),
+        onTap: open,
+      );
+    }
+    return InkWell(
+      onTap: open,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('آية اليوم', style: theme.textTheme.titleSmall),
+            Text(
+              daily.ayah,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontFamily: kQuranFont,
+                fontSize: 21,
+                height: 1.9,
+              ),
+            ),
+            Row(
+              children: [
+                Expanded(child: Text(where, style: muted)),
+                TextButton.icon(
+                  onPressed: () => _setRead(true),
+                  icon: const Icon(Icons.check_rounded),
+                  label: const Text('قرأتها'),
+                ),
+                IconButton(
+                  tooltip: 'مشاركة آية اليوم',
+                  icon: const Icon(Icons.share_outlined),
+                  onPressed: () => shareAyahImage(
+                    context,
+                    text: daily.ayah,
+                    surahName: daily.surah,
+                    ref: daily.ref,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scope = AppScope.of(context);
+    return FutureBuilder<_Daily>(
+      future: _daily,
+      builder: (context, snapshot) {
+        final daily = snapshot.data;
+        if (daily == null) return const SizedBox.shrink();
+        return Card(
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ListenableBuilder(
+                listenable: scope.user,
+                builder: (context, _) => FutureBuilder<Set<String>>(
+                  future: scope.user.checkedItems(scope.clock()),
+                  builder: (context, checked) => _ayah(
+                    context,
+                    daily,
+                    checked.data?.contains(kDailyAyahCheck) ?? false,
+                  ),
+                ),
+              ),
+              const Divider(height: 1),
+              InkWell(
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => AdhkarCategoryScreen(
+                      category: daily.category,
+                      initialItemId: daily.dhikr.id,
+                    ),
+                  ),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text('ذكر اليوم', style: theme.textTheme.titleSmall),
+                      DhikrText(
+                        daily.dhikr.text,
+                        maxLines: 3,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          height: 1.8,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}

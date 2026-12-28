@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.NotificationManager
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
@@ -27,7 +28,8 @@ class AdhanChannel(private val activity: Activity, messenger: BinaryMessenger) {
                     result.success(null)
                 }
                 "test" -> {
-                    AdhanService.play(activity, AdhanItem.from(call.arguments as Map<*, *>))
+                    val item = AdhanItem.from(call.arguments as Map<*, *>)
+                    AdhanService.play(activity, item.copy(preview = true))
                     result.success(null)
                 }
                 "stop" -> {
@@ -36,6 +38,10 @@ class AdhanChannel(private val activity: Activity, messenger: BinaryMessenger) {
                 }
                 "pickSound" -> pick(result)
                 "hasReciter" -> result.success(Recordings.present(activity))
+                "phoneSilent" -> result.success(
+                    activity.getSystemService(AudioManager::class.java).ringerMode !=
+                        AudioManager.RINGER_MODE_NORMAL,
+                )
                 "hasDhikrVoice" -> result.success(Recordings.hasPhrases(activity))
                 "missing" -> result.success(missing())
                 "request" -> {

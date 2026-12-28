@@ -95,6 +95,8 @@ jobs:
         env:
           UPLOAD_KEYSTORE_FILE: ${{ runner.temp }}/upload.jks
           UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.UPLOAD_KEYSTORE_PASSWORD }}
+          # For the nearby mosques; without it the button opens the maps app.
+          MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
         # The version name is the tag's, or pubspec.yaml's without a tag.
         run: >-
           flutter build appbundle --release
@@ -115,6 +117,7 @@ jobs:
           packageName: com.wanas.elmuslim
           releaseFiles: build/app/outputs/bundle/release/app-release.aab
           mappingFile: build/app/outputs/mapping/release/mapping.txt
+          whatsNewDirectory: distribution/whatsnew
           track: ${{ env.TRACK }}
           status: ${{ env.STATUS }}
       - name: Create the GitHub release

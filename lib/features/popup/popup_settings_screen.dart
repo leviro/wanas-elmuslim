@@ -65,9 +65,9 @@ class _PopupSettingsScreenState extends State<PopupSettingsScreen>
     await configureDhikrPopup(value.encodeForAndroid());
   }
 
-  Future<void> _turn(DhikrPopup popup, bool on) async {
-    await _save(popup.copyWith(on: on));
-    if (on && _needsPermission) {
+  Future<void> _turn(DhikrPopup popup, {bool? screen, bool? voice}) async {
+    await _save(popup.copyWith(screen: screen, voice: voice));
+    if (screen == true && _needsPermission) {
       await _android.request(AdhanPermission.overlay);
     }
   }
@@ -117,16 +117,86 @@ class _PopupSettingsScreenState extends State<PopupSettingsScreen>
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
             children: [
               Card(
-                child: SwitchListTile(
-                  title: const Text('تشغيل التذكير'),
-                  subtitle: const Text(
-                    'نافذة صغيرة وأنت تستخدم الهاتف. تُغلق بلمسة وتُسحب لأي مكان.',
-                  ),
-                  value: popup.on,
-                  onChanged: (on) => _turn(popup, on),
+                child: Column(
+                  children: [
+                    SwitchListTile(
+                      title: const Text('على الشاشة'),
+                      subtitle: const Text(
+                        'نافذة صغيرة وأنت تستخدم الهاتف. تُغلق بلمسة وتُسحب لأي مكان.',
+                      ),
+                      value: popup.screen,
+                      onChanged: (on) => _turn(popup, screen: on),
+                    ),
+                    SwitchListTile(
+                      title: const Text('بالصوت'),
+                      subtitle: Text(
+                        'مع النافذة يقول الذكر المكتوب، ووحده أي ذكر. يسكت في الصامت وعدم الإزعاج والمكالمات. '
+                        '${_recorded ? 'بصوت الشيخ حسام حسنين، ولك أن تختار ملفًا آخر لأي ذكر.' : 'اختر ملفًا لكل ذكر تريد سماعه.'}',
+                      ),
+                      value: popup.voice,
+                      onChanged: (on) => _turn(popup, voice: on),
+                    ),
+                    if (popup.voice)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text('يُسمع والهاتف', style: text.titleSmall),
+                            const SizedBox(height: 6),
+                            SegmentedButton<SoundWhen>(
+                              showSelectedIcon: false,
+                              segments: const [
+                                ButtonSegment(
+                                  value: SoundWhen.unlocked,
+                                  label: Text('مفتوح'),
+                                ),
+                                ButtonSegment(
+                                  value: SoundWhen.locked,
+                                  label: Text('مقفل'),
+                                ),
+                                ButtonSegment(
+                                  value: SoundWhen.both,
+                                  label: Text('في الحالتين'),
+                                ),
+                              ],
+                              selected: {popup.soundWhen},
+                              onSelectionChanged: (s) =>
+                                  _save(popup.copyWith(soundWhen: s.first)),
+                            ),
+                            const SizedBox(height: 14),
+                            Text('يتبع مستوى صوت', style: text.titleSmall),
+                            const SizedBox(height: 6),
+                            SegmentedButton<SoundPath>(
+                              showSelectedIcon: false,
+                              segments: const [
+                                ButtonSegment(
+                                  value: SoundPath.notification,
+                                  label: Text('الإشعارات'),
+                                ),
+                                ButtonSegment(
+                                  value: SoundPath.media,
+                                  label: Text('الوسائط'),
+                                ),
+                              ],
+                              selected: {popup.path},
+                              onSelectionChanged: (s) =>
+                                  _save(popup.copyWith(path: s.first)),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              popup.path == SoundPath.media
+                                  ? 'كالفيديوهات، ويُسمع ولو كان صوت الإشعارات مكتومًا.'
+                                  : 'كالتنبيهات، وهو الأنسب.',
+                              style: text.bodySmall,
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
                 ),
               ),
-              if (popup.on && _needsPermission)
+              if (popup.screen && _needsPermission)
                 Card(
                   child: ListTile(
                     leading: const Icon(Icons.warning_amber_rounded),
@@ -174,56 +244,47 @@ class _PopupSettingsScreenState extends State<PopupSettingsScreen>
                   ),
                 ),
               ),
-              const SizedBox(height: 8),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-                  child: Row(
-                    children: [
-                      Text('مدة ظهوره', style: text.titleSmall),
-                      Expanded(
-                        child: Slider(
-                          value: popup.seconds.toDouble(),
-                          min: kMinPopupSeconds.toDouble(),
-                          max: kMaxPopupSeconds.toDouble(),
-                          divisions: 5,
-                          label: arabicDigits(popup.seconds),
-                          onChanged: (v) =>
-                              _save(popup.copyWith(seconds: v.round())),
+              if (popup.screen) ...[
+                const SizedBox(height: 8),
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                    child: Row(
+                      children: [
+                        Text('مدة ظهوره', style: text.titleSmall),
+                        Expanded(
+                          child: Slider(
+                            value: popup.seconds.toDouble(),
+                            min: kMinPopupSeconds.toDouble(),
+                            max: kMaxPopupSeconds.toDouble(),
+                            divisions: 5,
+                            label: arabicDigits(popup.seconds),
+                            onChanged: (v) =>
+                                _save(popup.copyWith(seconds: v.round())),
+                          ),
                         ),
-                      ),
-                      Text(
-                        '${arabicDigits(popup.seconds)} ث',
-                        style: text.titleSmall,
-                      ),
-                    ],
+                        Text(
+                          '${arabicDigits(popup.seconds)} ث',
+                          style: text.titleSmall,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 16),
-              Text('مكان ظهوره', style: text.titleSmall),
-              const SizedBox(height: 4),
-              SegmentedButton<bool>(
-                showSelectedIcon: false,
-                segments: const [
-                  ButtonSegment(value: false, label: Text('أعلى اليمين')),
-                  ButtonSegment(value: true, label: Text('أعلى اليسار')),
-                ],
-                selected: {popup.left},
-                onSelectionChanged: (s) => _save(popup.copyWith(left: s.first)),
-              ),
-              const SizedBox(height: 8),
-              Card(
-                child: SwitchListTile(
-                  title: const Text('صوت الذكر'),
-                  subtitle: Text(
-                    'يُسمع مع النافذة على صوت الإشعارات، ويسكت في الوضع الصامت. '
-                    '${_recorded ? 'بصوت الشيخ حسام حسنين، ولك أن تختار ملفًا آخر لأي ذكر.' : 'اختر ملفًا لكل ذكر تريد سماعه.'}',
-                  ),
-                  value: popup.voice,
-                  onChanged: (on) => _save(popup.copyWith(voice: on)),
+                const SizedBox(height: 16),
+                Text('مكان ظهوره', style: text.titleSmall),
+                const SizedBox(height: 4),
+                SegmentedButton<bool>(
+                  showSelectedIcon: false,
+                  segments: const [
+                    ButtonSegment(value: false, label: Text('أعلى اليمين')),
+                    ButtonSegment(value: true, label: Text('أعلى اليسار')),
+                  ],
+                  selected: {popup.left},
+                  onSelectionChanged: (s) =>
+                      _save(popup.copyWith(left: s.first)),
                 ),
-              ),
+              ],
               const SizedBox(height: 16),
               Text('الأذكار', style: text.titleSmall),
               const SizedBox(height: 4),
@@ -268,7 +329,9 @@ class _PopupSettingsScreenState extends State<PopupSettingsScreen>
               ),
               const SizedBox(height: 16),
               OutlinedButton.icon(
-                onPressed: _needsPermission ? null : testDhikrPopup,
+                onPressed: !popup.on || (popup.screen && _needsPermission)
+                    ? null
+                    : testDhikrPopup,
                 icon: const Icon(Icons.play_arrow_rounded),
                 label: const Text('تجربة'),
               ),

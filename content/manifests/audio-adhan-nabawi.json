@@ -1,0 +1,23 @@
+{
+  "dataset_id": "audio-adhan-nabawi",
+  "title": "Adhan recorded at the Prophet's Mosque, Madinah (ejaz215)",
+  "original_url": "https://commons.wikimedia.org/wiki/File:33937_ejaz215_call-to-prayer-from-the-prophet-s-mo.ogg",
+  "first_published": "https://web.archive.org/web/20150330001430/http://www.freesound.org/people/ejaz215/sounds/33937/",
+  "retrieved_at": "2026-12-28",
+  "original_sha1": "4aa432b9e44804e7d72af4429bd743aa5fa9e3a4",
+  "file_identity": "android/app/src/main/res/raw/adhan_nabawi.ogg",
+  "sha256": "4c21a548ecb1702fb8a925bd94c2999d43896c772894e5438391c670d1e8db8a",
+  "bytes": 1719331,
+  "modifications": "Mixed to mono, the leading silence cut, brought to about -14 LUFS.",
+  "license": {
+    "name": "CC BY 3.0",
+    "url": "https://creativecommons.org/licenses/by/3.0/",
+    "attribution_required": "Recorded at the Prophet's Mosque by ejaz215.",
+    "redistribution_uncertain": false
+  },
+  "review_state": {
+    "status": "approved_owner",
+    "approved_at": "2026-12-28",
+    "notes": "The archived Freesound page has the uploader recording it at the mosque under CC BY; the muezzin is not named. The owner has not listened to it yet."
+  }
+}

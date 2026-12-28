@@ -413,6 +413,16 @@ class UserStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Distinct mushaf pages opened from [from] through [to].
+  Future<int> pagesReadBetween(DateTime from, DateTime to) async =>
+      Sqflite.firstIntValue(
+        await _db.rawQuery(
+          'SELECT COUNT(DISTINCT page) FROM read_pages '
+          'WHERE day BETWEEN ? AND ?',
+          [formatLocalDay(from), formatLocalDay(to)],
+        ),
+      )!;
+
   // --- daily checklist ------------------------------------------------------
 
   Future<Set<String>> checkedItems(DateTime day) async => {
@@ -441,6 +451,19 @@ class UserStore extends ChangeNotifier {
     }
     notifyListeners();
   }
+
+  /// On how many days [item] was ticked from [from] (`yyyy-mm-dd`, empty for
+  /// ever) up to, not including, [before].
+  Future<int> checkedDays(
+    String item, {
+    required String from,
+    required DateTime before,
+  }) async => Sqflite.firstIntValue(
+    await _db.rawQuery(
+      'SELECT COUNT(*) FROM checks WHERE item = ? AND day >= ? AND day < ?',
+      [item, from, formatLocalDay(before)],
+    ),
+  )!;
 
   /// Tells the screens to read again, after the home screen widget wrote to
   /// the database itself.
@@ -652,6 +675,42 @@ class UserStore extends ChangeNotifier {
       r['dhikr_id'] as String: r['count'] as int,
   };
 
+  /// Repetitions of [id] counted from [from] through [to].
+  /// Everything ever counted on the sebha, whatever the phrase.
+  Future<int> sebhaTotal() async => Sqflite.firstIntValue(
+    await _db.rawQuery(
+      "SELECT COALESCE(SUM(count), 0) FROM dhikr_counts "
+      "WHERE dhikr_id = 'tasbih' OR dhikr_id LIKE 'tasbih:%'",
+    ),
+  )!;
+
+  Future<int> dhikrSum(String id, DateTime from, DateTime to) async =>
+      Sqflite.firstIntValue(
+        await _db.rawQuery(
+          'SELECT COALESCE(SUM(count), 0) FROM dhikr_counts '
+          'WHERE dhikr_id = ? AND day BETWEEN ? AND ?',
+          [id, formatLocalDay(from), formatLocalDay(to)],
+        ),
+      )!;
+
+  /// Totals of [ids] per month (`yyyy-mm`), the newest month first.
+  Future<List<({String month, String id, int count})>> dhikrByMonth(
+    List<String> ids,
+  ) async => [
+    for (final r in await _db.rawQuery(
+      'SELECT substr(day, 1, 7) AS month, dhikr_id, SUM(count) AS n '
+      'FROM dhikr_counts '
+      'WHERE dhikr_id IN (${List.filled(ids.length, '?').join(', ')}) '
+      'GROUP BY month, dhikr_id ORDER BY month DESC',
+      ids,
+    ))
+      (
+        month: r['month'] as String,
+        id: r['dhikr_id'] as String,
+        count: r['n'] as int,
+      ),
+  ];
+
   /// Adds one repetition, never beyond [target]. Returns the new count.
   Future<int> tickDhikr(String id, DateTime day, int target) async {
     final key = formatLocalDay(day);
@@ -673,6 +732,26 @@ class UserStore extends ChangeNotifier {
     });
     notifyListeners();
     return result;
+  }
+
+  /// Adds [amount] repetitions counted elsewhere, such as in a guided
+  /// session.
+  Future<void> addDhikr(String id, DateTime day, int amount) async {
+    if (amount <= 0) return;
+    final key = formatLocalDay(day);
+    await _db.transaction((txn) async {
+      await txn.rawInsert(
+        'INSERT INTO dhikr_counts (dhikr_id, day, count) VALUES (?, ?, ?) '
+        'ON CONFLICT(dhikr_id, day) DO UPDATE SET count = count + ?',
+        [id, key, amount, amount],
+      );
+      await txn.rawInsert(
+        'INSERT INTO journey_days (day, adhkar_done) VALUES (?, ?) '
+        'ON CONFLICT(day) DO UPDATE SET adhkar_done = adhkar_done + ?',
+        [key, amount, amount],
+      );
+    });
+    notifyListeners();
   }
 
   Future<void> resetDhikr(String id, DateTime day) async {

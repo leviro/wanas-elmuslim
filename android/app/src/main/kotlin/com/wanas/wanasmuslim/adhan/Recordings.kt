@@ -9,13 +9,14 @@ import javax.crypto.spec.IvParameterSpec
 import javax.crypto.spec.SecretKeySpec
 
 /**
- * The reciter's voice: the adhan, and the phrases of the floating reminder. It
+ * The reciter's voice: the adhan, the iqama, and the phrases of the floating reminder. It
  * may only be played inside the app, so it ships encrypted (tools/audio/seal.py) and is kept out of the
  * repository; a build may not have it.
  */
 object Recordings {
     const val ADHAN = "adhan"
     const val FAJR = "adhan_fajr"
+    const val IQAMA = "iqama"
 
     /** The reciter saying the built-in reminder phrase at [index]. */
     fun phrase(index: Int) = "tasbih_${index + 1}"
@@ -24,7 +25,7 @@ object Recordings {
 
     private fun keyed() = BuildConfig.AUDIO_KEY.length == 64
 
-    private fun has(context: Context, name: String): Boolean = try {
+    fun has(context: Context, name: String): Boolean = try {
         context.assets.open(path(name)).close()
         true
     } catch (_: IOException) {

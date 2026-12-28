@@ -94,7 +94,7 @@ Future<Database> openContentDatabase(
   DatabaseFactory? factory,
 }) async {
   if (manifest.datasets.any((d) => !d.isApproved)) {
-    throw const ContentException('المحتوى غير معتمد بعد، فتم حجب العرض.');
+    throw const ContentException('تعذّر التحقق من المحتوى، فتم حجب العرض.');
   }
   final name = 'content-${manifest.dbSha256.substring(0, 16)}.db';
   final file = File('$directory/$name');

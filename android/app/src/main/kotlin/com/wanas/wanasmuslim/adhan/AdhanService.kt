@@ -24,7 +24,9 @@ import android.os.Looper
 import android.os.PowerManager
 import android.provider.Settings
 import com.wanas.wanasmuslim.Links
+import com.wanas.wanasmuslim.PREVIEW_VOLUME
 import com.wanas.wanasmuslim.R
+import com.wanas.wanasmuslim.setShare
 import java.io.File
 
 /**
@@ -34,7 +36,7 @@ import java.io.File
 class AdhanService : Service() {
     private var player: MediaPlayer? = null
     private var item: AdhanItem? = null
-    private var restoreVolume: Int? = null
+    private var restoreVolume: (() -> Unit)? = null
     private var focus: AudioFocusRequest? = null
     private var keys: MediaSession? = null
     private val handler = Handler(Looper.getMainLooper())
@@ -48,6 +50,14 @@ class AdhanService : Service() {
             finish()
             return START_NOT_STICKY
         }
+        // An alert without questions, such as the iqama, must not end an
+        // unanswered challenge: it rings again later.
+        if (next.questions == 0) {
+            item?.takeIf { it.questions > 0 && !solved }?.let { AdhanScheduler.retry(this, it) }
+        } else if (next.attempt == 0) {
+            AdhanScheduler.cancelRetry(this)
+        }
+        solved = false
         // A newer alert takes over from the one still playing.
         release()
         item = next
@@ -60,7 +70,7 @@ class AdhanService : Service() {
         }
         // Over other apps this needs the user's permission; without it the
         // full screen intent covers the lock screen and the rest is a banner.
-        if (next.popup && Settings.canDrawOverlays(this)) {
+        if ((next.popup || next.questions > 0) && Settings.canDrawOverlays(this)) {
             startActivity(AdhanActivity.intent(this, next))
         }
         start(next)
@@ -84,16 +94,23 @@ class AdhanService : Service() {
             .setUsage(usage)
             .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
             .build()
-        val volume = next.volume
-        if (volume != null && next.ringInSilent) {
-            restoreVolume = audio.getStreamVolume(AudioManager.STREAM_ALARM)
-            val max = audio.getStreamMaxVolume(AudioManager.STREAM_ALARM)
-            audio.setStreamVolume(AudioManager.STREAM_ALARM, Math.round(max * volume / 100f), 0)
+        // A try is heard at one level whatever is set. On a silent phone the
+        // notification stream is left alone: raising it would end the silence.
+        val stream =
+            if (next.ringInSilent) AudioManager.STREAM_ALARM else AudioManager.STREAM_NOTIFICATION
+        val percent =
+            if (next.preview) PREVIEW_VOLUME else next.volume?.takeIf { next.ringInSilent }
+        if (percent != null &&
+            (next.ringInSilent || audio.ringerMode == AudioManager.RINGER_MODE_NORMAL)
+        ) {
+            restoreVolume = audio.setShare(stream, percent)
         }
         focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
             .setAudioAttributes(attributes)
             .build()
             .also { audio.requestAudioFocus(it) }
+        // Where the sound starts, and how long it takes to reach all of it.
+        var climb: Pair<Float, Long>? = null
         player = try {
             MediaPlayer().apply {
                 setAudioAttributes(attributes)
@@ -102,12 +119,31 @@ class AdhanService : Service() {
                 setOnCompletionListener { finish() }
                 setOnErrorListener { _, _, _ -> finish(); true }
                 prepare()
+                climb = when {
+                    // Half a minute, gentler to wake to.
+                    next.questions > 0 -> 0.3f to 30_000L
+                    // A short tone, as a build without the recording has, is
+                    // left as it is.
+                    (next.event == "adhan" || next.event == "iqama") && duration > FADE_MS ->
+                        0.1f to FADE_MS
+                    else -> null
+                }
+                climb?.let { setVolume(it.first, it.first) }
                 start()
             }
         } catch (_: Exception) {
             null
         }
-        if (next.stopOnVolume && player != null) listenForVolumeKeys()
+        if (next.stopOnVolume && next.questions == 0 && player != null) listenForVolumeKeys()
+        climb?.let { (from, over) -> player?.let { rise(it, from, over) } }
+    }
+
+    /** Grows evenly from [from] of the sound to all of it over [over] ms. */
+    private fun rise(playing: MediaPlayer, from: Float, over: Long, at: Long = 0) {
+        if (player !== playing) return
+        val level = from + (1 - from) * minOf(1f, at.toFloat() / over)
+        playing.setVolume(level, level)
+        if (at < over) handler.postDelayed({ rise(playing, from, over, at + over / 30) }, over / 30)
     }
 
     /**
@@ -138,9 +174,13 @@ class AdhanService : Service() {
             player.setDataSource(this, it)
             return
         }
-        if (next.event == "adhan") {
+        if (next.event == "adhan" || next.event == "iqama") {
             // The reciter's, in builds that carry it.
-            val name = if (next.prayer == "fajr") Recordings.FAJR else Recordings.ADHAN
+            val name = when {
+                next.event == "iqama" -> Recordings.IQAMA
+                next.prayer == "fajr" -> Recordings.FAJR
+                else -> Recordings.ADHAN
+            }
             Recordings.open(this, name)?.let {
                 player.setDataSource(it)
                 return
@@ -212,9 +252,11 @@ class AdhanService : Service() {
         val builder = builder(next)
             .setOngoing(true)
             .setContentIntent(window)
-            .setDeleteIntent(stop)
-            .addAction(Notification.Action.Builder(null, getString(R.string.adhan_stop), stop).build())
-        if (next.popup) builder.setFullScreenIntent(window, true)
+        if (next.questions == 0) {
+            builder.setDeleteIntent(stop)
+                .addAction(Notification.Action.Builder(null, getString(R.string.adhan_stop), stop).build())
+        }
+        if (next.popup || next.questions > 0) builder.setFullScreenIntent(window, true)
         return builder.build()
     }
 
@@ -226,12 +268,14 @@ class AdhanService : Service() {
         val audio = getSystemService(AudioManager::class.java)
         focus?.let { audio.abandonAudioFocusRequest(it) }
         focus = null
-        restoreVolume?.let { audio.setStreamVolume(AudioManager.STREAM_ALARM, it, 0) }
+        restoreVolume?.invoke()
         restoreVolume = null
     }
 
     private fun finish() {
         handler.removeCallbacks(giveUp)
+        // Nobody answered: ring again later, further apart each time.
+        item?.takeIf { it.questions > 0 && !solved }?.let { AdhanScheduler.retry(this, it) }
         release()
         stopForeground(STOP_FOREGROUND_REMOVE)
         // A quiet trace stays, so a missed prayer is seen.
@@ -261,6 +305,17 @@ class AdhanService : Service() {
         private const val CHANNEL = "wanas_adhan_player"
         private const val PLAYING_ID = 7001
         private const val PASSED_ID = 7002
+        private const val FADE_MS = 3_000L
+
+        /** Whether the questions of the alert now playing were answered. */
+        private var solved = false
+
+        /** Stops an alert whose questions were answered, and its retries. */
+        fun solved(context: Context) {
+            solved = true
+            AdhanScheduler.cancelRetry(context)
+            stop(context)
+        }
 
         /** What is playing now; the window closes itself when it is nothing. */
         var current: AdhanItem? = null

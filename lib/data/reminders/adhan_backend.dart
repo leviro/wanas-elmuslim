@@ -22,6 +22,7 @@ class AdhanAlarm {
     this.stopOnVolume = false,
     this.unless,
     this.link,
+    this.questions = 0,
   });
 
   final DateTime at;
@@ -49,6 +50,9 @@ class AdhanAlarm {
   /// A volume key silences it.
   final bool stopOnVolume;
 
+  /// Sums to answer before it can be stopped.
+  final int questions;
+
   /// For a nudge: the checklist item that silences it once ticked that day,
   /// and where a tap leads.
   final String? unless;
@@ -66,6 +70,7 @@ class AdhanAlarm {
     'sound': ?sound,
     'volume': ?volume,
     'stopOnVolume': stopOnVolume,
+    'questions': questions,
     'unless': ?unless,
     'link': ?link,
   };
@@ -101,6 +106,10 @@ abstract class AdhanBackend {
 
   /// Whether this build has his voice for the floating reminder's phrases.
   Future<bool> hasDhikrVoice();
+
+  /// Whether the phone is on silent or vibrate, where an alert that follows it
+  /// is not heard.
+  Future<bool> phoneSilent();
 
   /// The permissions not given yet.
   Future<Set<AdhanPermission>> missing();
@@ -143,6 +152,9 @@ class ChannelAdhanBackend implements AdhanBackend {
 
   @override
   Future<bool> hasReciter() async => await _call<bool>('hasReciter') ?? false;
+
+  @override
+  Future<bool> phoneSilent() async => await _call<bool>('phoneSilent') ?? false;
 
   @override
   Future<bool> hasDhikrVoice() async =>

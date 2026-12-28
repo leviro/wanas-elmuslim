@@ -13,6 +13,7 @@ import 'package:wanasmuslim/data/content_database.dart';
 import 'package:wanasmuslim/data/official_pages.dart';
 import 'package:wanasmuslim/data/prayer/prayer_kind.dart';
 import 'package:wanasmuslim/data/quran_repository.dart';
+import 'package:wanasmuslim/data/reports.dart';
 import 'package:wanasmuslim/data/reminders/notification_service.dart';
 import 'package:wanasmuslim/data/reminders/reminder_settings.dart';
 import 'package:wanasmuslim/data/user_store.dart';
@@ -31,6 +32,7 @@ class TestServices {
 Future<TestServices> openTestServices({
   DateTime Function()? clock,
   NotificationService? notifications,
+  Future<bool> Function(ContentReport report)? report,
 }) async {
   TestWidgetsFlutterBinding.ensureInitialized();
   sqfliteFfiInit();
@@ -56,6 +58,7 @@ Future<TestServices> openTestServices({
     pages: const OfficialPages.none(),
     notifications: notifications,
     clock: clock ?? () => DateTime(2026, 12, 25, 9, 30),
+    report: report ?? (_) async => true,
     child: child,
   );
   return TestServices(scope, user, quran, adhkar);

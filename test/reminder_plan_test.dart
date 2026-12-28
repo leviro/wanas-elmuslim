@@ -115,11 +115,11 @@ void main() {
       // Included: Day 0 evening, Day 0 sleep, Day 1 morning, Day 1 evening, Day 1 sleep.
       expect(content.length, 5);
       expect(content[0].at, DateTime(2026, 12, 25, 17, 15));
-      expect(content[0].payload, 'adhkar:morning_evening');
+      expect(content[0].payload, 'adhkar:evening');
       expect(content[1].at, DateTime(2026, 12, 25, 22, 45));
       expect(content[1].payload, 'adhkar:before_sleep');
       expect(content[2].at, DateTime(2026, 12, 26, 6, 30));
-      expect(content[2].payload, 'adhkar:morning_evening');
+      expect(content[2].payload, 'adhkar:morning');
     },
   );
 

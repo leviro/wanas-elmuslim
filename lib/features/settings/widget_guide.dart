@@ -10,6 +10,11 @@ import '../../theme/app_theme.dart';
 const List<({String kind, String title, String detail})> _widgets = [
   (kind: 'prayer', title: 'مواقيت اليوم', detail: 'الصلاة القادمة والأوقات'),
   (kind: 'next', title: 'الصلاة القادمة', detail: 'مربع صغير بالعد التنازلي'),
+  (
+    kind: 'iqama',
+    title: 'الصلاة والإقامة',
+    detail: 'شريط ٤×١ بالأذان والإقامة',
+  ),
   (kind: 'tasks', title: 'مهام اليوم', detail: 'علّم مهامك من الشاشة الرئيسية'),
   (kind: 'links', title: 'وصول سريع', detail: 'القرآن والأذكار والسبحة'),
 ];

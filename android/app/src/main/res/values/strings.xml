@@ -10,6 +10,11 @@
     <string name="widget_link_prayer">المواقيت</string>
     <string name="widget_prayer_title">مواقيت اليوم</string>
     <string name="widget_next_title">الصلاة القادمة</string>
+    <string name="widget_iqama_title">الصلاة والإقامة</string>
+    <string name="widget_iqama_desc">شريط بالصلاة القادمة ووقت الإقامة</string>
+    <string name="widget_iqama_label">الإقامة</string>
+    <string name="widget_to_adhan">الأذان بعد</string>
+    <string name="widget_to_iqama">الإقامة بعد</string>
     <string name="widget_links_title">وصول سريع</string>
     <string name="widget_prayer_desc">الصلاة القادمة والأوقات الخمسة</string>
     <string name="widget_next_desc">الصلاة القادمة بالعد التنازلي</string>
@@ -26,4 +31,9 @@
     <string name="adhan_stop">إيقاف</string>
     <string name="adhan_hide">إخفاء</string>
     <string name="adhan_volume">مستوى الصوت</string>
+    <string name="challenge_progress">سؤال %1$s من %2$s</string>
+    <string name="challenge_emergency">إيقاف اضطراري (اضغط مطولاً)</string>
+    <string name="challenge_awake">صباح الخير</string>
+    <string name="challenge_next">قل: «الحمد لله الذي أحيانا بعد ما أماتنا وإليه النشور»، ثم توضأ وصلِّ.</string>
+    <string name="challenge_close">إغلاق</string>
 </resources>

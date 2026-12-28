@@ -1,0 +1,27 @@
+{
+  "dataset_id": "nawawi-hadeethenc",
+  "title": "الأربعون النووية بشرحها (موسوعة الأحاديث النبوية، الإصدار 2)",
+  "original_url": "https://hadeethenc.com/ar/home",
+  "upstream_file": "https://hadeethenc.com/ar/browse/download/ar/sqlite",
+  "upstream_sha256": "1d5a2b5e89c07903550883af37a29f720e291eb8ca1ab28121bb0e7437fb6c70",
+  "retrieved_at": "2026-12-28",
+  "file_identity": "content/sources/nawawi/hadeethenc-nawawi42.json",
+  "sha256": "61bda036c7fae04e3a4e0d46dd85fc6c2bbd3b7d27bd3e1608b1582a154a0b3c",
+  "bytes": 146811,
+  "serialization": "The 42 rows of the Forty copied from the Arabic SQLite file, fields unchanged. The order is al-Nawawi's.",
+  "license": {
+    "name": "HadeethEnc terms of republication",
+    "url": "https://hadeethenc.com/ar/home",
+    "attribution_required": "موسوعة الأحاديث النبوية HadeethEnc.com، الإصدار 2",
+    "redistribution_uncertain": false,
+    "terms": "Republish without change, addition or removal; credit the publisher and HadeethEnc.com; state the version; report remarks to HadeethEnc.com; follow new versions; no unsuitable advertisements."
+  },
+  "content_flags": {
+    "not_compared": "Not compared against a printed edition of the Forty."
+  },
+  "review_state": {
+    "status": "approved_owner",
+    "approved_at": "2026-12-28",
+    "notes": "Added at the owner's request; not yet reviewed in the app."
+  }
+}

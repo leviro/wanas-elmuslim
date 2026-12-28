@@ -53,9 +53,21 @@ python3 tools/content/build_content.py
 - Colours come from the theme (`Theme.of`, `AppColors.of`).
 - UI strings are Arabic. Displayed numbers go through `arabicDigits`.
 - Every screen must fit a 360 x 640 phone at 1.8 text scale.
-- No analytics, ads, accounts or network calls. A new dependency needs a reason
-  in the pull request.
-- No streaks, points, leaderboards or guilt wording.
+- No analytics, ads or accounts. A network call needs a reason in the pull
+  request and an update to the privacy page.
+- The one paid option is the maintainer's: greeting cards without the signature.
+  By contributing you agree your work may ship in the app that sells it.
+- Encouragement may use progress and challenges. It stays private: no
+  leaderboards, no comparing people, no guilt wording.
+- A new dependency needs a reason in the pull request.
+
+## Content and media
+
+- Only add text, pictures, sounds, fonts or data whose licence allows use and
+  redistribution in this app, with its manifest or notice.
+- Nothing that goes against Islamic teaching or public decency.
+- Media of a real person needs their written permission. See
+  [docs/voice-donation.md](docs/voice-donation.md) for donated voices.
 
 ## Commits and pull requests
 
@@ -63,5 +75,6 @@ python3 tools/content/build_content.py
   `quran: keep the page when switching view`.
 - Describe what you tested. For visual changes, add a screenshot.
 
-By contributing you agree to the [Code of Conduct](CODE_OF_CONDUCT.md) and to
-license your code under Apache-2.0.
+By contributing you agree to the [Code of Conduct](CODE_OF_CONDUCT.md), and you
+license your contribution under [the project licence](LICENSE), confirming that
+it is yours to license.

@@ -12,6 +12,7 @@ import com.wanas.wanasmuslim.widgets.Schedule
 import com.wanas.wanasmuslim.widgets.Widgets
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
@@ -20,6 +21,10 @@ class MainActivity : FlutterActivity() {
     private var links: MethodChannel? = null
     private var openedWith: String? = null
     private var adhan: AdhanChannel? = null
+    private var compass: Compass? = null
+    private var speaker: Speaker? = null
+
+    private fun speaker() = speaker ?: Speaker(this).also { speaker = it }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -49,6 +54,9 @@ class MainActivity : FlutterActivity() {
         }
         Links.publishShortcuts(this)
         adhan = AdhanChannel(this, messenger)
+        compass = Compass(this).also {
+            EventChannel(messenger, "wanas/compass").setStreamHandler(it)
+        }
         MethodChannel(messenger, "wanas/device").setMethodCallHandler { call, result ->
             when (call.method) {
                 "keepScreenOn" -> {
@@ -64,7 +72,30 @@ class MainActivity : FlutterActivity() {
                     result.success(null)
                 }
                 "popupTest" -> {
-                    DhikrPopup.show(this, test = true)
+                    DhikrPopup.fire(this, test = true)
+                    result.success(null)
+                }
+                "placesAccess" -> result.success(Places.access(this))
+                "appVersion" -> result.success(
+                    packageManager.getPackageInfo(packageName, 0).versionName,
+                )
+                "voice" -> speaker().voice(result)
+                "voices" -> result.success(speaker().voices())
+                "speak" -> {
+                    speaker().speak(
+                        call.argument<String>("text")!!,
+                        call.argument<String>("voice"),
+                        call.argument<Double>("rate")!!.toFloat(),
+                    )
+                    result.success(null)
+                }
+                "recorded" -> result.success(speaker().recorded(call.arguments as Int))
+                "recite" -> {
+                    speaker().recite(call.arguments as Int)
+                    result.success(null)
+                }
+                "stopSpeaking" -> {
+                    speaker?.stop()
                     result.success(null)
                 }
                 "share" -> {
@@ -114,7 +145,15 @@ class MainActivity : FlutterActivity() {
         Links.take(intent)?.let { links?.invokeMethod("open", it) }
     }
 
+    override fun onStop() {
+        // Nothing is read aloud once the app is out of sight.
+        speaker?.stop()
+        super.onStop()
+    }
+
     override fun onDestroy() {
+        compass?.stop()
+        speaker?.shutdown()
         pool?.release()
         pool = null
         super.onDestroy()

@@ -7,10 +7,12 @@ import '../../core/platform.dart';
 import '../../data/app_settings.dart';
 import '../../data/companion.dart';
 import '../../data/quran_models.dart';
-import '../../data/user_store.dart';
 import '../../theme/app_theme.dart';
 import '../popup/popup_settings_screen.dart';
+import '../prayer/prayer_screen.dart';
+import '../profile/profile_screen.dart';
 import '../reminders/reminders_screen.dart';
+import 'permissions.dart';
 import 'widget_guide.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -70,15 +72,36 @@ class SettingsScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              const SectionHeader(
+                title: 'الصلاة والتنبيهات',
+                icon: Icons.notifications_active_outlined,
+              ),
+              const SizedBox(height: 12),
+              const PermissionsTile(),
+              const SizedBox(height: 8),
               Card(
                 child: ListTile(
                   leading: const Icon(Icons.alarm_rounded),
                   title: const Text('الأذان والتذكيرات'),
-                  subtitle: const Text('طريقة التنبيه ومواعيد الأذكار'),
+                  subtitle: const Text('كل صلاة، والصوت، ومواعيد الأذكار'),
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
                       builder: (_) => const RemindersScreen(),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Card(
+                child: ListTile(
+                  leading: const Icon(Icons.mosque_outlined),
+                  title: const Text('المواقيت وطريقة الحساب'),
+                  subtitle: const Text('موقعك وطريقة الحساب وضبط الدقائق'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const PrayerScreen(),
                     ),
                   ),
                 ),
@@ -114,23 +137,19 @@ class SettingsScreen extends StatelessWidget {
               Card(
                 child: ListTile(
                   leading: const Icon(Icons.person_outline_rounded),
-                  title: const Text('متابعة الصلاة لـ'),
-                  subtitle: Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: SegmentedButton<Gender>(
-                      emptySelectionAllowed: true,
-                      showSelectedIcon: false,
-                      segments: const [
-                        ButtonSegment(value: Gender.man, label: Text('رجل')),
-                        ButtonSegment(
-                          value: Gender.woman,
-                          label: Text('امرأة'),
-                        ),
-                      ],
-                      selected: {?user.gender},
-                      onSelectionChanged: (picked) {
-                        if (picked.isNotEmpty) user.setGender(picked.first);
-                      },
+                  title: const Text('ملفي'),
+                  subtitle: Text(switch ([
+                    if (user.name.isNotEmpty) user.name,
+                    if (user.gender case final gender?)
+                      gender == Gender.man ? 'رجل' : 'امرأة',
+                  ]) {
+                    [] => 'الاسم وتاريخ الميلاد والجنس (اختياري)',
+                    final parts => parts.join(' · '),
+                  }),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const ProfileScreen(),
                     ),
                   ),
                 ),
@@ -294,94 +313,6 @@ class SettingsScreen extends StatelessWidget {
                     ],
                   ),
                 ),
-              ),
-              const SizedBox(height: 24),
-              const SectionHeader(
-                title: 'ملاحظات المراجعة',
-                icon: Icons.sticky_note_2_outlined,
-              ),
-              const SizedBox(height: 12),
-              FutureBuilder<List<ReviewNote>>(
-                future: user.notes(),
-                builder: (context, snapshot) {
-                  final notes = snapshot.data ?? const <ReviewNote>[];
-                  if (snapshot.connectionState == ConnectionState.waiting &&
-                      !snapshot.hasData) {
-                    return const Padding(
-                      padding: EdgeInsets.all(16),
-                      child: Center(child: CircularProgressIndicator()),
-                    );
-                  }
-                  if (notes.isEmpty) {
-                    return Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(18),
-                        child: Text(
-                          'لا ملاحظات.',
-                          style: theme.textTheme.bodyLarge?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
-                    );
-                  }
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      for (final note in notes)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 10),
-                          child: Card(
-                            child: Padding(
-                              padding: const EdgeInsets.all(16),
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          note.ref,
-                                          style: theme.textTheme.labelMedium
-                                              ?.copyWith(
-                                                color: scheme.onSurfaceVariant,
-                                              ),
-                                        ),
-                                        const SizedBox(height: 4),
-                                        Text(
-                                          note.text,
-                                          style: theme.textTheme.bodyLarge,
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  IconButton(
-                                    tooltip: 'حذف',
-                                    icon: const Icon(Icons.delete_outline),
-                                    onPressed: () => user.deleteNote(note.id),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      OutlinedButton.icon(
-                        onPressed: () => _copyText(
-                          context,
-                          [
-                            for (final note in notes)
-                              '${note.ref}: ${note.text}',
-                          ].join('\n'),
-                          'نُسخت الملاحظات إلى الحافظة.',
-                        ),
-                        icon: const Icon(Icons.content_copy_outlined),
-                        label: const Text('نسخ كل الملاحظات'),
-                      ),
-                    ],
-                  );
-                },
               ),
               const SizedBox(height: 24),
               const SectionHeader(

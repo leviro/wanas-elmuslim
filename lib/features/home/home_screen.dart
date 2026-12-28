@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/app_scope.dart';
 import '../../core/dates.dart';
 import '../../core/hijri.dart';
+import '../../data/companion.dart';
 import '../../data/adhkar_repository.dart';
 import '../../data/app_settings.dart';
 import '../../data/prayer/prayer_calculator.dart';
@@ -13,6 +14,7 @@ import '../../data/prayer/prayer_kind.dart';
 import '../../data/quran_models.dart';
 import '../../data/reminders/reminder_settings.dart';
 import '../../data/user_store.dart';
+import '../../data/weekly_challenge.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/brand.dart';
 import '../adhkar/adhkar_category_screen.dart';
@@ -23,9 +25,11 @@ import '../journey/journey_screen.dart';
 import '../notifications/notifications_screen.dart';
 import '../quran/open_mushaf.dart';
 import '../settings/settings_screen.dart';
+import '../tasbih/tasbih_screen.dart';
 import '../wird/wird_detail_screen.dart';
 import '../wird/wird_form.dart';
 import '../wird/wird_format.dart';
+import 'daily_card.dart';
 import 'destinations.dart';
 import 'prayer_hero_card.dart';
 
@@ -48,7 +52,8 @@ class HomeScreen extends StatelessWidget {
             ],
             const SizedBox(height: 10),
             const RevealIn(order: 1, child: PrayerHeroCard()),
-            const SizedBox(height: 10),
+            // Clear of the sky's glow and clouds.
+            const SizedBox(height: 18),
             const RevealIn(order: 2, child: DestinationGrid()),
             const SizedBox(height: 10),
             _HomeDynamicSections(scope: scope),
@@ -194,7 +199,11 @@ class _HomeHeader extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          _greetingForHour(now.hour),
+                          scope.user.name.isEmpty
+                              ? _greetingForHour(now.hour)
+                              : '${_greetingForHour(now.hour)} يا ${shortName(scope.user.name)}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.titleMedium,
                         ),
                         Text(
@@ -276,9 +285,11 @@ class _HomeData {
     required this.nowDone,
     required this.wirds,
     required this.lastSevenDays,
+    required this.challengeDone,
   });
 
   final int page;
+  final int challengeDone;
   final String surahName;
   final AyahRef? lastRead;
 
@@ -293,12 +304,12 @@ class _HomeData {
 ({String seed, String title, IconData icon}) _adhkarFor(PrayerKind period) =>
     switch (period) {
       PrayerKind.fajr || PrayerKind.sunrise => (
-        seed: 'morning_evening',
+        seed: 'morning',
         title: 'أذكار الصباح',
         icon: Icons.wb_twilight_rounded,
       ),
       PrayerKind.asr || PrayerKind.maghrib => (
-        seed: 'morning_evening',
+        seed: 'evening',
         title: 'أذكار المساء',
         icon: Icons.nights_stay_outlined,
       ),
@@ -358,6 +369,11 @@ class _HomeDynamicSections extends StatelessWidget {
       nowDone: done,
       wirds: wirds,
       lastSevenDays: lastSevenDays,
+      challengeDone: await challengeProgress(
+        scope.user,
+        challengeFor(now),
+        now,
+      ),
     );
   }
 
@@ -381,6 +397,14 @@ class _HomeDynamicSections extends StatelessWidget {
               children: [
                 RevealIn(order: 3, child: _NowRow(data: data)),
                 const SizedBox(height: 10),
+                const DailyCard(),
+                const SizedBox(height: 10),
+                _ChallengeCard(
+                  challenge: challengeFor(scope.clock()),
+                  done: data.challengeDone,
+                  lastPage: data.page,
+                ),
+                const SizedBox(height: 10),
                 const RevealIn(order: 4, child: ChecklistCard(preview: 3)),
                 const SizedBox(height: 4),
                 _WirdSection(wirds: data.wirds),
@@ -394,6 +418,57 @@ class _HomeDynamicSections extends StatelessWidget {
           },
         );
       },
+    );
+  }
+}
+
+/// This week's goal, one line with how far it is. A tap goes where it is done.
+class _ChallengeCard extends StatelessWidget {
+  const _ChallengeCard({
+    required this.challenge,
+    required this.done,
+    required this.lastPage,
+  });
+
+  final WeeklyChallenge challenge;
+  final int done;
+  final int lastPage;
+
+  @override
+  Widget build(BuildContext context) {
+    final phrase = challenge.phrase;
+    final reached = done >= challenge.target;
+    return Card(
+      child: ListTile(
+        dense: true,
+        leading: Icon(
+          reached ? Icons.check_circle_rounded : Icons.emoji_events_outlined,
+          color: AppColors.of(context).accent,
+        ),
+        title: Text('تحدي الأسبوع: ${challenge.title}'),
+        subtitle: reached
+            ? const Text('أنجزته، جزاك الله خيرًا')
+            : Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: LinearProgressIndicator(
+                  value: (done / challenge.target).clamp(0, 1),
+                ),
+              ),
+        trailing: Text(
+          '${arabicDigits(done)} من ${arabicDigits(challenge.target)}',
+        ),
+        onTap: () {
+          if (phrase == null) {
+            openMushaf(context, page: lastPage);
+          } else {
+            Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => TasbihScreen(phrase: phrase),
+              ),
+            );
+          }
+        },
+      ),
     );
   }
 }
@@ -690,7 +765,7 @@ class _LastSevenDaysSection extends StatelessWidget {
                 MaterialPageRoute<void>(builder: (_) => const JourneyScreen()),
               );
             },
-            child: const Text('طريقي'),
+            child: const Text('إنجازاتي'),
           ),
         ),
         TactilePress(

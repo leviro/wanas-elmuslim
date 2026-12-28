@@ -1,0 +1,27 @@
+{
+  "dataset_id": "hadith-muslim-dhikr-wikisource",
+  "title": "صحيح مسلم، كتاب الذكر والدعاء والتوبة والاستغفار (ويكي مصدر)",
+  "original_url": "https://ar.wikisource.org/w/index.php?oldid=20567",
+  "upstream_version": "revision 20567 of 2008-12-10T15:36:15Z",
+  "retrieved_at": "2026-12-28",
+  "sha256": "e0b1d3d22db68dcb298ea4c9539e95608b09a4438677f6a76cd41c83b702f431",
+  "bytes": 64610,
+  "file_identity": "content/sources/hadith/muslim-dhikr-wikisource.wikitext",
+  "serialization": "Wikitext of one page. Chapters are === headings, each hadith is one line starting [number].",
+  "license": {
+    "name": "CC BY-SA 4.0",
+    "url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "attribution_required": "ويكي مصدر العربي (contributors)",
+    "redistribution_uncertain": false
+  },
+  "content_flags": {
+    "unvocalized": "The page carries no harakat.",
+    "numbering": "Hadith numbers are the page's own. They were not matched to a printed edition.",
+    "not_compared": "The selected texts were not compared against a printed edition."
+  },
+  "review_state": {
+    "status": "approved_owner",
+    "approved_at": "2026-12-28",
+    "notes": "The owner approved downloading this source and reviews the texts inside the app."
+  }
+}

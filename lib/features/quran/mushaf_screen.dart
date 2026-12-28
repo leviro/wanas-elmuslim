@@ -6,12 +6,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/app_scope.dart';
 import '../../app/device.dart';
-import '../../app/note_dialog.dart';
 import '../../core/dates.dart';
 import '../../data/app_settings.dart';
 import '../../data/quran_models.dart';
 import '../../theme/app_theme.dart';
+import '../share/ayah_card.dart';
 import 'ayah_toolbar.dart';
+import 'tafsir_sheet.dart';
 import 'mushaf_lines_page.dart';
 import 'mushaf_list_page.dart';
 import 'mushaf_text.dart';
@@ -213,6 +214,14 @@ class _MushafScreenState extends State<MushafScreen> {
         onPressed: () => _toggleBookmark(ref),
       ),
       AyahToolbarAction(
+        tooltip: 'التفسير',
+        icon: Icons.article_outlined,
+        onPressed: () async {
+          _hideToolbar();
+          await showTafsir(context, ref);
+        },
+      ),
+      AyahToolbarAction(
         tooltip: 'نسخ الآية',
         icon: Icons.copy_outlined,
         onPressed: () async {
@@ -227,26 +236,14 @@ class _MushafScreenState extends State<MushafScreen> {
         icon: Icons.share_outlined,
         onPressed: () async {
           _hideToolbar();
-          final formatted = await _formattedAyah(ref);
-          await shareText(formatted);
-        },
-      ),
-      AyahToolbarAction(
-        tooltip: 'حفظ موضع القراءة',
-        icon: Icons.push_pin_outlined,
-        onPressed: () async {
-          _hideToolbar();
-          final AppScope(:quran, :user, :clock) = _scope!;
-          await user.recordReading(ref, await quran.pageOf(ref), clock());
-          if (mounted) _say('حُفظ موضع القراءة');
-        },
-      ),
-      AyahToolbarAction(
-        tooltip: 'ملاحظة مراجعة',
-        icon: Icons.rate_review_outlined,
-        onPressed: () async {
-          _hideToolbar();
-          await showNoteDialog(context, 'quran ${ref.surah}:${ref.ayah}');
+          final text = await _scope!.quran.ayahText(ref);
+          if (!mounted) return;
+          await shareAyahImage(
+            context,
+            text: text,
+            surahName: _surahs![ref.surah - 1].name,
+            ref: ref,
+          );
         },
       ),
     ];

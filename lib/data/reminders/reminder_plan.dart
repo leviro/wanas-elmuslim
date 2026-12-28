@@ -4,6 +4,7 @@ library;
 
 import '../../core/dates.dart';
 import '../companion.dart';
+import '../fasting.dart';
 import '../prayer/prayer_calculator.dart';
 import '../prayer/prayer_config.dart';
 import '../prayer/prayer_kind.dart';
@@ -30,7 +31,11 @@ class PlannedReminder {
     this.prayer,
     this.event,
     this.unless,
+    this.discreet = false,
   });
+
+  /// Kept off the lock screen, such as the days of excuse.
+  final bool discreet;
 
   /// Set on a follow-up: the checklist item that silences it once ticked. The
   /// app's Android code looks at the moment it is due.
@@ -52,6 +57,11 @@ class PlannedReminder {
 
 const int _slotsPerDay = 2000;
 const int _slotSleep = 32;
+const int _slotFast = 34;
+const int _slotExcuse = 36;
+
+/// The evening before a fast, when the reminder is due.
+const int _fastReminderHour = 21;
 const int _slotAskBase = 40;
 const int _slotMorningAgain = 1000;
 const int _slotEveningAgain = 1100;
@@ -94,8 +104,12 @@ List<PlannedReminder> planReminders({
   Set<String> done = const {},
   int? followDays,
   int limit = kMaxPlannedReminders,
+  int hijriOffset = 0,
+  ({DateTime start, int days})? excuse,
 }) {
-  if (days <= 0 || !settings.anyOn) return const <PlannedReminder>[];
+  if (days <= 0 || (!settings.anyOn && excuse == null)) {
+    return const <PlannedReminder>[];
+  }
 
   final DateTime localNow = now.toLocal();
   final List<PlannedReminder> planned = <PlannedReminder>[];
@@ -233,7 +247,7 @@ List<PlannedReminder> planReminders({
             title: title,
             body: k == 0 ? 'وقتها الآن' : 'لم تقرأها بعد',
             channel: ReminderChannel.adhkar,
-            payload: 'adhkar:morning_evening',
+            payload: id,
             unless: id,
           ),
         );
@@ -258,6 +272,24 @@ List<PlannedReminder> planReminders({
       id: 'adhkar:evening',
       title: 'أذكار المساء',
     );
+
+    final tomorrow = DateTime(day.year, day.month, day.day + 1);
+    final fasts = fastsOn(
+      tomorrow,
+      offset: hijriOffset,
+    ).where(settings.fasting.contains);
+    if (fasts.isNotEmpty) {
+      addIfFuture(
+        PlannedReminder(
+          id: _reminderId(day, _slotFast),
+          at: DateTime(day.year, day.month, day.day, _fastReminderHour),
+          title: 'غدًا صيام ${fasts.first.arabicName}',
+          body: 'انوِ الصيام، ولا تنسَ السحور.',
+          channel: ReminderChannel.custom,
+          payload: 'fasting',
+        ),
+      );
+    }
 
     if (settings.sleep.on) {
       addIfFuture(
@@ -314,6 +346,29 @@ List<PlannedReminder> planReminders({
           ),
         );
       }
+    }
+  }
+
+  // The day before the excuse is due to end, then each day it may, until she
+  // says it has.
+  if (excuse case (:final start, :final days)) {
+    DateTime on(int offset, int hour) =>
+        DateTime(start.year, start.month, start.day + days - 1 + offset, hour);
+    for (var k = -1; k < 7; k++) {
+      final at = on(k, k < 0 ? 18 : 10);
+      addIfFuture(
+        PlannedReminder(
+          id: _reminderId(DateTime(at.year, at.month, at.day), _slotExcuse),
+          at: at,
+          title: 'تذكير خاص',
+          body: k < 0
+              ? 'غدًا موعدك المتوقع. جهّزي ما تحتاجين إليه.'
+              : 'هل انتهى العذر؟',
+          channel: ReminderChannel.custom,
+          payload: 'tahara',
+          discreet: true,
+        ),
+      );
     }
   }
 

@@ -25,6 +25,9 @@ enum TaskKind {
   /// Reaching a count on the tasbih; ticks itself.
   tasbih,
 
+  /// One hadith of al-Nawawi's Forty at a time, [TaskDef.target] days each.
+  nawawi,
+
   /// The user's own words.
   custom;
 
@@ -33,6 +36,9 @@ enum TaskKind {
 }
 
 const Set<int> kEveryDay = {1, 2, 3, 4, 5, 6, 7};
+
+/// The hadiths in al-Nawawi's Forty, which holds two more than its name.
+const int kFortyCount = 42;
 
 class TaskDef {
   const TaskDef(
@@ -43,6 +49,7 @@ class TaskDef {
     this.target = 0,
     this.title = '',
     this.weekdays = kEveryDay,
+    this.since = '',
   });
 
   final TaskKind kind;
@@ -53,10 +60,12 @@ class TaskDef {
   /// For [TaskKind.adhkar]: the section's id.
   final int? category;
 
-  /// Tells custom tasks apart.
+  /// Tells custom tasks apart. For [TaskKind.nawawi], the hadiths passed
+  /// before [since].
   final int number;
 
-  /// Pages for [TaskKind.quran], count for [TaskKind.tasbih].
+  /// Pages for [TaskKind.quran], count for [TaskKind.tasbih], days a hadith
+  /// stays for [TaskKind.nawawi].
   final int target;
 
   /// The section's title as stored, or the user's words for a custom task.
@@ -64,6 +73,9 @@ class TaskDef {
 
   /// `DateTime.weekday` values it appears on.
   final Set<int> weekdays;
+
+  /// The day, `yyyy-mm-dd`, the current pace of [TaskKind.nawawi] started.
+  final String since;
 
   /// The five prayers and the morning and evening adhkar stay on the list
   /// every day.
@@ -88,6 +100,7 @@ class TaskDef {
     TaskKind.prayer => 'prayer:${prayer!.name}',
     TaskKind.quran => 'quran',
     TaskKind.tasbih => 'tasbih',
+    TaskKind.nawawi => 'nawawi',
     TaskKind.custom => 'task:$number',
   };
 
@@ -100,19 +113,27 @@ class TaskDef {
     TaskKind.prayer => 'صلاة ${prayer!.arabicName}',
     TaskKind.quran => 'ورد القرآن: ${arabicDigits(target)} ${_pages(target)}',
     TaskKind.tasbih => 'السبحة: ${arabicDigits(target)}',
+    TaskKind.nawawi => 'حديث من الأربعين النووية',
     TaskKind.adhkar || TaskKind.custom => title,
   };
 
   static String _pages(int n) => n >= 3 && n <= 10 ? 'صفحات' : 'صفحة';
 
-  TaskDef copyWith({int? target, String? title, Set<int>? weekdays}) => TaskDef(
+  TaskDef copyWith({
+    int? number,
+    int? target,
+    String? title,
+    Set<int>? weekdays,
+    String? since,
+  }) => TaskDef(
     kind,
     prayer: prayer,
     category: category,
-    number: number,
+    number: number ?? this.number,
     target: target ?? this.target,
     title: title ?? this.title,
     weekdays: weekdays ?? this.weekdays,
+    since: since ?? this.since,
   );
 
   Map<String, Object> toJson() => {
@@ -123,6 +144,7 @@ class TaskDef {
     if (target != 0) 'target': target,
     if (title.isNotEmpty) 'title': title,
     if (weekdays.length != 7) 'weekdays': weekdays.toList()..sort(),
+    if (since.isNotEmpty) 'since': since,
   };
 
   /// Null for anything this version cannot show.
@@ -138,11 +160,13 @@ class TaskDef {
       target: j['target'] as int? ?? 0,
       title: j['title'] as String? ?? '',
       weekdays: {...(j['weekdays'] as List?)?.cast<int>() ?? kEveryDay},
+      since: j['since'] as String? ?? '',
     );
     final needsPrayer =
         kind == TaskKind.afterPrayerAdhkar || kind == TaskKind.prayer;
     if (needsPrayer && def.prayer == null) return null;
     if (kind == TaskKind.adhkar && def.category == null) return null;
+    if (kind == TaskKind.nawawi && def.target < 1) return null;
     return def;
   }
 }
@@ -203,6 +227,21 @@ extension TaskStore on UserStore {
     } on TypeError {
       return kDefaultTasks;
     }
+  }
+
+  /// The hadith of the Forty [task] is on at [day], from 1. It moves on after
+  /// [TaskDef.target] days ticked, and starts over after the last.
+  Future<int> nawawiHadith(TaskDef task, DateTime day) async {
+    final ticked = await checkedDays(task.id, from: task.since, before: day);
+    return (task.number + ticked ~/ task.target) % kFortyCount + 1;
+  }
+
+  /// [nawawiHadith] for the list's own task, or null when it has none.
+  Future<int?> dueNawawi(DateTime day) async {
+    for (final task in tasks) {
+      if (task.kind == TaskKind.nawawi) return nawawiHadith(task, day);
+    }
+    return null;
   }
 
   Future<void> setTasks(List<TaskDef> value) =>
