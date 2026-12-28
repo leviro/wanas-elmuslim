@@ -1,6 +1,6 @@
 ---
 title: Wanas AlMuslim: Quran, Prayer Times and Adhkar
-description: Free, offline, open-source Android app with an Arabic interface for the Quran, prayer times, adhan, adhkar, and daily tasks. No ads, account, or tracking.
+description: Free, offline, source-available Android app with an Arabic interface for the Quran, prayer times, adhan, adhkar, and daily tasks. No ads, account, or tracking.
 updated: 2026-12-27
 faq: Frequently asked questions
 skies: dawn sunrise noon afternoon sunset night
@@ -8,7 +8,7 @@ skies: dawn sunrise noon afternoon sunset night
 
 # Wanas AlMuslim: your companion from Fajr to Isha
 
-Wanas AlMuslim is a free, open-source Android app with an Arabic interface for a Muslim's day, bringing together the Quran, prayer times, adhan, adhkar, and daily tasks. It works offline, with no accounts, no ads, and no tracking.
+Wanas AlMuslim is a free, source-available Android app with an Arabic interface for a Muslim's day, bringing together the Quran, prayer times, adhan, adhkar, and daily tasks. It works offline, with no accounts, no ads, and no tracking.
 
 {{PLAY_STATUS}}
 
@@ -85,24 +85,24 @@ On your home screen and over your apps, without opening anything.
 | --- | --- |
 | Platform and language | Android; interface in Arabic |
 | Connectivity | Works offline |
-| Price and ads | Free, no ads; optional tips through Google Play are planned and will unlock nothing |
+| Price and ads | Free, no ads; the one paid option sends greeting cards without the app's signature |
 | Privacy | No account or tracking; data stays on your device, with export and delete in Settings |
-| Licence | Code open source under [Apache-2.0](https://github.com/leviro/wanas-elmuslim) |
+| Licence | Source on [GitHub](https://github.com/leviro/wanas-elmuslim); no selling or paid features by others |
 | Availability | {{PLAY_STATUS}} |
 
 ## Frequently asked questions
 
 ### Does Wanas AlMuslim work offline?
 
-Yes, the app works offline. The mushaf pages, adhkar, prayer time calculations, Hijri calendar, tasks, and local records all run on your device without an internet connection.
+Yes, the app works offline, except the list of nearby mosques. The mushaf pages, adhkar, prayer time calculations, Hijri calendar, tasks, and local records all run on your device without an internet connection.
 
 ### Is the app free and ad-free?
 
-Yes, Wanas AlMuslim is free and contains no ads. Optional tips through Google Play are planned and will not unlock any extra features.
+Yes, Wanas AlMuslim is free and contains no ads. The one paid option, through Google Play, sends greeting cards without the app's signature. Tips are optional and unlock nothing.
 
 ### Does the app collect any personal data?
 
-No, the app has no accounts, no server, and no analytics or tracking, and the developer receives no data from you. Your data stays on your device, though your phone's own backup may include it, and can be exported or deleted in Settings, as detailed in the [Privacy Policy](/en/privacy).
+No, the app has no accounts and no analytics or tracking. The developer receives nothing unless you report a mistake yourself. Your data stays on your device, though your phone's own backup may include it, and can be exported or deleted in Settings, as detailed in the [Privacy Policy](/en/privacy).
 
 ### When will it be on Google Play?
 
@@ -118,7 +118,7 @@ It uses the King Fahd Complex's official 604-page mushaf plates. It also offers 
 
 ### Are recitation audio, tafsir, or translations included?
 
-No, recitation audio, translations, and tafsir are not included yet.
+Tafsir al-Muyassar is included for every ayah. Recitation audio and translations are not included yet.
 
 ### Is the app available for iPhone?
 
@@ -128,10 +128,6 @@ No, Wanas AlMuslim is for Android only right now. An iOS project compiles in the
 
 Yes, the adhan is enabled by default for the five prayers and rings even on a silent phone. In the alert settings you can let the volume keys stop it. If alerts are late or silent, phone or battery settings may be responsible; see the [Support page](/en/support) for steps to check.
 
-### Is the app open source?
+### Is the source code available?
 
-Yes, the source code is under Apache-2.0 on [GitHub](https://github.com/leviro/wanas-elmuslim). The licence does not cover the Quran text, adhkar data, fonts or recordings; see the [Credits page](/en/credits).
-
-### Have the texts been reviewed?
-
-Yes, the project owner reviewed and approved the Quran and adhkar texts; please report any mistake through the [Support page](/en/support).
+Yes, on [GitHub](https://github.com/leviro/wanas-elmuslim). You may use, change and share it, even without opening your own version, but not sell it, run it as a paid service, or charge for any feature or content in it. The licence does not cover the Quran text, adhkar data, fonts or recordings; see the [Credits page](/en/credits).

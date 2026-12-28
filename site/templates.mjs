@@ -7,7 +7,7 @@ import {
 } from './lib/markdown.mjs';
 
 const GITHUB_URL = 'https://github.com/leviro/wanas-elmuslim';
-const LICENSE_URL = 'https://www.apache.org/licenses/LICENSE-2.0';
+const LICENSE_URL = 'https://github.com/leviro/wanas-elmuslim/blob/main/LICENSE';
 
 const UI = {
   ar: {
@@ -29,7 +29,7 @@ const UI = {
       github: 'GitHub',
       markdown: 'Markdown',
     },
-    footerNote: 'ونس المسلم، برمجيات مفتوحة المصدر برخصة Apache-2.0',
+    footerNote: 'ونس المسلم، مجاني وكوده متاح برخصة ونس المسلم',
   },
   en: {
     siteName: 'Wanas AlMuslim',
@@ -50,7 +50,7 @@ const UI = {
       github: 'GitHub',
       markdown: 'Markdown',
     },
-    footerNote: 'Wanas AlMuslim, open source under Apache-2.0',
+    footerNote: 'Wanas AlMuslim, free, with its source code available',
   },
 };
 

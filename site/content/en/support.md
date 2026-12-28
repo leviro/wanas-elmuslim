@@ -12,6 +12,10 @@ updated: 2026-12-26
 - **Email:** {{CONTACT_EMAIL}}
 - **Public issues:** report bugs, suggest improvements, or report mistakes in Quran or adhkar texts at [GitHub Issues](https://github.com/leviro/wanas-elmuslim/issues).
 
+## Donate your voice
+
+See [how to donate your voice](/en/voice) for the adhan or the adhkar.
+
 ## Security reports
 
 Report security vulnerabilities privately through GitHub's private vulnerability reporting on the [wanas-elmuslim repository](https://github.com/leviro/wanas-elmuslim). You can also email the developer at the address above. Never open a public issue for a security vulnerability.
