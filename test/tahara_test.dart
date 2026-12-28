@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wanasmuslim/data/app_settings.dart';
 import 'package:wanasmuslim/data/companion.dart';
+import 'package:wanasmuslim/data/prayer/prayer_calculator.dart';
 import 'package:wanasmuslim/data/prayer/prayer_config.dart';
 import 'package:wanasmuslim/data/prayer/prayer_kind.dart';
 import 'package:wanasmuslim/data/reminders/reminder_plan.dart';
@@ -61,6 +63,11 @@ void main() {
     final services = (await tester.runAsync(
       () => openTestServices(clock: () => now),
     ))!;
+    // Half an hour into Asr, whatever time zone the machine is in.
+    now = prayerDayFor(
+      services.user.prayerConfig,
+      now,
+    ).times[PrayerKind.asr]!.add(const Duration(minutes: 30));
     await tester.runAsync(() async {
       await services.user.setGender(Gender.woman);
       await services.user.setExcused(true, DateTime(2026, 12, 22));
