@@ -413,6 +413,16 @@ class UserStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Distinct mushaf pages opened from [from] through [to].
+  Future<int> pagesReadBetween(DateTime from, DateTime to) async =>
+      Sqflite.firstIntValue(
+        await _db.rawQuery(
+          'SELECT COUNT(DISTINCT page) FROM read_pages '
+          'WHERE day BETWEEN ? AND ?',
+          [formatLocalDay(from), formatLocalDay(to)],
+        ),
+      )!;
+
   // --- daily checklist ------------------------------------------------------
 
   Future<Set<String>> checkedItems(DateTime day) async => {
@@ -651,6 +661,34 @@ class UserStore extends ChangeNotifier {
     ))
       r['dhikr_id'] as String: r['count'] as int,
   };
+
+  /// Repetitions of [id] counted from [from] through [to].
+  Future<int> dhikrSum(String id, DateTime from, DateTime to) async =>
+      Sqflite.firstIntValue(
+        await _db.rawQuery(
+          'SELECT COALESCE(SUM(count), 0) FROM dhikr_counts '
+          'WHERE dhikr_id = ? AND day BETWEEN ? AND ?',
+          [id, formatLocalDay(from), formatLocalDay(to)],
+        ),
+      )!;
+
+  /// Totals of [ids] per month (`yyyy-mm`), the newest month first.
+  Future<List<({String month, String id, int count})>> dhikrByMonth(
+    List<String> ids,
+  ) async => [
+    for (final r in await _db.rawQuery(
+      'SELECT substr(day, 1, 7) AS month, dhikr_id, SUM(count) AS n '
+      'FROM dhikr_counts '
+      'WHERE dhikr_id IN (${List.filled(ids.length, '?').join(', ')}) '
+      'GROUP BY month, dhikr_id ORDER BY month DESC',
+      ids,
+    ))
+      (
+        month: r['month'] as String,
+        id: r['dhikr_id'] as String,
+        count: r['n'] as int,
+      ),
+  ];
 
   /// Adds one repetition, never beyond [target]. Returns the new count.
   Future<int> tickDhikr(String id, DateTime day, int target) async {

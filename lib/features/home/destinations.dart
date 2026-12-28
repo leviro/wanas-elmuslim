@@ -8,6 +8,7 @@ import '../adhkar/adhkar_home_screen.dart';
 import '../calendar/hijri_calendar_screen.dart';
 import '../journey/journey_screen.dart';
 import '../prayer/prayer_screen.dart';
+import '../qibla/qibla_screen.dart';
 import '../quran/quran_home_screen.dart';
 import '../reminders/reminders_screen.dart';
 import '../support/support_screen.dart';
@@ -53,6 +54,12 @@ final List<AppDestination> kAppDestinations = <AppDestination>[
     builder: () => const PrayerScreen(),
   ),
   AppDestination(
+    title: 'القبلة',
+    icon: Icons.explore_rounded,
+    warmAccent: false,
+    builder: () => const QiblaScreen(),
+  ),
+  AppDestination(
     title: 'طريقي',
     icon: Icons.route_rounded,
     warmAccent: false,
@@ -78,7 +85,7 @@ final List<AppDestination> kAppDestinations = <AppDestination>[
   ),
 ];
 
-/// Four to a row, two when the text is very large.
+/// Three to a row, two when the text is very large.
 class DestinationGrid extends StatelessWidget {
   const DestinationGrid({super.key});
 
@@ -133,7 +140,7 @@ class DestinationGrid extends StatelessWidget {
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints box) {
         const double gap = 8;
-        final int columns = large ? 2 : 4;
+        final int columns = large ? 2 : 3;
         final double width = (box.maxWidth - gap * (columns - 1)) / columns;
         return Wrap(
           spacing: gap,

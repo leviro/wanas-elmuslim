@@ -97,6 +97,14 @@ Their licenses are shown in the app under Settings.
   [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
   Five reports are copied without their chains of narration.
 
+## Ahadith on dhikr
+
+- [صحيح البخاري، كتاب الدعوات](https://ar.wikisource.org/w/index.php?oldid=305391) and
+  [صحيح مسلم، كتاب الذكر والدعاء والتوبة والاستغفار](https://ar.wikisource.org/w/index.php?oldid=20567),
+  Arabic Wikisource contributors.
+  [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+  Eleven reports from each are copied without their chains of narration.
+
 ## Adhan and dhikr by Sheikh Hossam Hassanein
 
 Official builds play the adhan and the dhikr phrases in the voice of Sheikh Hossam Hassanein

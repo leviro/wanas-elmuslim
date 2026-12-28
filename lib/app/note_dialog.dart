@@ -2,9 +2,10 @@ import 'package:material_ui/material_ui.dart';
 
 import 'app_scope.dart';
 
-/// Lets the user record a remark about an ayah or a dhikr while reviewing.
+/// Lets the user record a remark about an ayah, a dhikr or a hadith while
+/// reviewing.
 ///
-/// [ref] is `quran <surah>:<ayah>` or `dhikr <id>`.
+/// [ref] is `quran <surah>:<ayah>`, `dhikr <id>` or `hadith <book> <number>`.
 Future<void> showNoteDialog(BuildContext context, String ref) async {
   final user = AppScope.of(context).user;
   final messenger = ScaffoldMessenger.of(context);

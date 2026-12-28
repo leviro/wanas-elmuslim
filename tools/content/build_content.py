@@ -43,17 +43,45 @@ LAYOUT_MANIFEST = "content/manifests/layout-madani-1441.json"
 TAJWEED_MANIFEST = "content/manifests/tajweed-cpfair.json"
 ADHKAR_MANIFEST = "content/manifests/adhkar-rn0x.json"
 FONT_MANIFEST = "content/manifests/font-amiri-quran.json"
-HADITH_MANIFEST = "content/manifests/hadith-bukhari-jamaa.json"
-
-# The ahadith shown to encourage praying in the mosque: their number on the page
-# and the words their report starts at. The chain before those words is left out.
-HADITH_PICKS = {
-    619: "رسول الله {{صل}} قال",
-    620: "قال رسول الله {{صل}}",
-    623: "قال النبي {{صل}}",
-    629: "النبي {{صل}} قال",
-    631: "النبي {{صل}} قال",
-}
+# The ahadith the app shows, per source page: what they encourage, the book, and
+# for each number on the page the words its report starts at. The chain before
+# those words is left out. Where both books carry one hadith, only Bukhari's
+# report is picked.
+HADITH_SOURCES = [
+    ("content/manifests/hadith-bukhari-jamaa.json", "prayer", "صحيح البخاري", {
+        619: "رسول الله {{صل}} قال",
+        620: "قال رسول الله {{صل}}",
+        623: "قال النبي {{صل}}",
+        629: "النبي {{صل}} قال",
+        631: "النبي {{صل}} قال",
+    }),
+    ("content/manifests/hadith-bukhari-daawat.json", "dhikr", "صحيح البخاري", {
+        5947: "عن النبي {{صل}}: (سيد",
+        5948: "سمعت رسول الله {{صل}} يقول",
+        5959: "أن فاطمة عليهما السلام",
+        5962: "أن رسول الله {{صل}} قال",
+        5970: "يا رسول الله ذهب",
+        6040: "أن رسول الله {{صل}} قال",
+        6042: "أن رسول الله {{صل}} قال",
+        6043: "عن النبي {{صل}} قال",
+        6044: "قال النبي {{صل}}",
+        6045: "قال رسول الله {{صل}}",
+        6046: "أخذ النبي {{صل}} في عقبة",
+    }),
+    ("content/manifests/hadith-muslim-dhikr.json", "dhikr", "صحيح مسلم", {
+        2675: "قال رسول الله {{صل}}",
+        2676: "كان رسول الله {{صل}} يسير",
+        2692: "قال رسول الله {{صل}}",
+        2695: "قال رسول الله {{صل}}",
+        2698: "كنا عند رسول الله {{صل}}",
+        2700: "النبي {{صل}} أنه قال",
+        2701: "خرج معاوية",
+        2702: "أن رسول الله {{صل}} قال",
+        2726: "أن النبي {{صل}} خرج من عندها",
+        2731: "أن رسول الله {{صل}} سئل",
+        2734: "قال رسول الله {{صل}}",
+    }),
+]
 
 # Categories surfaced on the Today screen, keyed by their title in the source.
 ADHKAR_SEEDS = {
@@ -326,35 +354,40 @@ CREATE TABLE adhkar_items (
     text TEXT NOT NULL, count INTEGER NOT NULL);
 CREATE INDEX adhkar_category ON adhkar_items (category_id, position);
 CREATE TABLE hadiths (
-    number INTEGER PRIMARY KEY, chapter TEXT NOT NULL, text TEXT NOT NULL);
+    topic TEXT NOT NULL, book TEXT NOT NULL, number INTEGER NOT NULL,
+    chapter TEXT NOT NULL, text TEXT NOT NULL, PRIMARY KEY (book, number));
 """
 
 
-def hadiths(wikitext: str) -> list:
+def hadiths(wikitext: str, picks: dict) -> list:
     """(number, chapter, text) of the picked ahadith, copied from the page.
 
-    The only change is the page's own honorific template, written out as the
-    sign it renders to.
+    A hadith is one `[number] ...` line, or starts at a `number - ...` line and
+    runs on to the next. Its report is the line holding the picked words. The
+    only change is the page's own honorific template, written out as the sign
+    it renders to.
     """
-    found, chapter = {}, None
+    found, seen, chapter, number = {}, set(), None, None
     for line in wikitext.split("\n"):
-        if heading := re.fullmatch(r"===\s*(.+?)\s*===\s*", line):
-            chapter = heading[1]
-        elif entry := re.match(r"\[(\d+)\]\s*", line):
-            number = int(entry[1])
-            start = HADITH_PICKS.get(number)
+        line = line.removesuffix("<br>").strip()
+        if heading := re.fullmatch(r"===\s*(.+?)\s*===|\d+ - (باب:.+?)\.?", line):
+            chapter, number = heading[1] or heading[2], None
+            continue
+        if entry := re.match(r"\[(\d+)\]\s+\S|(\d+) - ", line):
+            number = int(entry[1] or entry[2])
             # A number printed twice keeps its first report.
-            if start is None or number in found:
-                continue
-            at = line.find(start)
-            if at < 0:
-                raise ValueError(f"hadith {number}: start words not found")
-            text = line[at:].strip().replace("{{صل}}", "\uFDFA")
-            if re.search(r"[{}\[\]<>']", text):
-                raise ValueError(f"hadith {number}: markup left in the text")
-            found[number] = (number, chapter, text)
-    if sorted(found) != sorted(HADITH_PICKS):
-        raise ValueError("a picked hadith is missing from the page")
+            if number in seen:
+                number = None
+            seen.add(number)
+        start = picks.get(number)
+        if start is None or number in found or start not in line:
+            continue
+        text = line[line.find(start):].replace("{{صل}}", "\uFDFA")
+        if re.search(r"[{}\[\]<>']", text):
+            raise ValueError(f"hadith {number}: markup left in the text")
+        found[number] = (number, chapter.replace("{{صل}}", "\uFDFA"), text)
+    if missing := sorted(set(picks) - set(found)):
+        raise ValueError(f"picked ahadith not found on the page: {missing}")
     return [found[n] for n in sorted(found)]
 
 
@@ -366,7 +399,8 @@ def build(root: Path, out: Path) -> dict:
     layout_source = pinned(root, LAYOUT_MANIFEST)
     tajweed_source = pinned(root, TAJWEED_MANIFEST)
     adhkar = pinned(root, ADHKAR_MANIFEST)
-    hadith_source = pinned(root, HADITH_MANIFEST)
+    hadith_sources = [(pinned(root, manifest), topic, book, picks)
+                      for manifest, topic, book, picks in HADITH_SOURCES]
 
     metadata_path = root / metadata["file_identity"]
     _, tanzil = parse_text(root / text_source["file_identity"])
@@ -426,8 +460,10 @@ def build(root: Path, out: Path) -> dict:
             db.execute("INSERT INTO adhkar_items VALUES (?,?,?,?,?)",
                        (f"rn0x:{block['id']}:{position}", block["id"], position,
                         item["text"], count))
-    page = (root / hadith_source["file_identity"]).read_text(encoding="utf-8")
-    db.executemany("INSERT INTO hadiths VALUES (?,?,?)", hadiths(page))
+    for source, topic, book, picks in hadith_sources:
+        page = (root / source["file_identity"]).read_text(encoding="utf-8")
+        db.executemany("INSERT INTO hadiths VALUES (?,?,?,?,?)",
+                       [(topic, book, *row) for row in hadiths(page, picks)])
     db.commit()
     db.execute("VACUUM")
     if db.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
@@ -440,7 +476,7 @@ def build(root: Path, out: Path) -> dict:
 def app_manifest(root: Path, db_path: Path) -> str:
     datasets = []
     for rel in (TEXT_MANIFEST, LAYOUT_MANIFEST, TAJWEED_MANIFEST, SEARCH_MANIFEST,
-                ADHKAR_MANIFEST, HADITH_MANIFEST,
+                ADHKAR_MANIFEST, *(source[0] for source in HADITH_SOURCES),
                 FONT_MANIFEST):
         m = json.loads((root / rel).read_text(encoding="utf-8"))
         datasets.append({

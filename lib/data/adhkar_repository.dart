@@ -1,5 +1,8 @@
 import 'package:sqflite/sqflite.dart';
 
+/// A report from one of the two Sahihs, with where it is from.
+typedef Hadith = ({String book, int number, String chapter, String text});
+
 class AdhkarCategory {
   const AdhkarCategory({
     required this.id,
@@ -56,12 +59,20 @@ class AdhkarRepository {
       ),
   ];
 
-  /// Ahadith on praying in the mosque, as the content database holds them.
-  Future<List<({String chapter, String text})>> prayerHadiths() async => [
+  /// The ahadith on [topic], `prayer` or `dhikr`, as the content database
+  /// holds them.
+  Future<List<Hadith>> hadiths(String topic) async => [
     for (final r in await _db.rawQuery(
-      'SELECT chapter, text FROM hadiths ORDER BY number',
+      'SELECT book, number, chapter, text FROM hadiths WHERE topic = ? '
+      'ORDER BY book, number',
+      [topic],
     ))
-      (chapter: r['chapter'] as String, text: r['text'] as String),
+      (
+        book: r['book'] as String,
+        number: r['number'] as int,
+        chapter: r['chapter'] as String,
+        text: r['text'] as String,
+      ),
   ];
 
   Future<List<DhikrItem>> items(int categoryId) async => _items(

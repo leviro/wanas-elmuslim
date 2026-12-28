@@ -5,6 +5,7 @@ Run: python3 -m unittest discover -s tools/content
 import hashlib
 import json
 import shutil
+import re
 import sqlite3
 import sys
 import tempfile
@@ -130,17 +131,32 @@ class Pins(unittest.TestCase):
 
 
 class Hadiths(unittest.TestCase):
-    def test_every_hadith_is_copied_from_the_page(self):
-        manifest = json.loads((ROOT / bc.HADITH_MANIFEST).read_text("utf-8"))
-        page = (ROOT / manifest["file_identity"]).read_text("utf-8")
-        page = page.replace("{{صل}}", "\uFDFA")
+    def test_every_hadith_is_copied_from_its_page(self):
         db = sqlite3.connect(ROOT / bc.DB_ASSET)
-        rows = db.execute("SELECT number, chapter, text FROM hadiths").fetchall()
+        total = 0
+        for manifest, topic, book, picks in bc.HADITH_SOURCES:
+            source = json.loads((ROOT / manifest).read_text("utf-8"))
+            page = (ROOT / source["file_identity"]).read_text("utf-8")
+            page = page.replace("{{صل}}", "\uFDFA")
+            rows = db.execute(
+                "SELECT number, chapter, text FROM hadiths "
+                "WHERE topic = ? AND book = ? AND number BETWEEN ? AND ?",
+                (topic, book, min(picks), max(picks))).fetchall()
+            self.assertEqual(sorted(r[0] for r in rows), sorted(picks))
+            for number, chapter, text in rows:
+                self.assertIn(chapter, page)
+                self.assertIn(text, page)
+                # The report belongs to its own number: nothing else starts
+                # between the number and the text.
+                opening = re.search(
+                    rf"^(\[{number}\] |{number} - )", page, re.MULTILINE)
+                between = page[opening.end():page.index(text, opening.start())]
+                self.assertIsNone(re.search(
+                    r"^(\[\d+\] \S|\d+ - )", between, re.MULTILINE))
+            total += len(rows)
+        self.assertEqual(
+            total, db.execute("SELECT COUNT(*) FROM hadiths").fetchone()[0])
         db.close()
-        self.assertEqual(sorted(r[0] for r in rows), sorted(bc.HADITH_PICKS))
-        for _, chapter, text in rows:
-            self.assertIn(chapter, page)
-            self.assertIn(text, page)
 
 
 if __name__ == "__main__":

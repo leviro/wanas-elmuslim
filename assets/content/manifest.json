@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "db_asset": "assets/content/content.db",
-  "db_sha256": "793eadbc88bd3f225fea65d0ac7822e63c837ba946e4d85e17f5bfd83b1005a6",
+  "db_sha256": "ce3c01af38eec95e622ceffe8337245dbe2187c620bb05d2473a882b03ff060b",
   "datasets": [
     {
       "dataset_id": "quran-tanzil-uthmani-hafs-v1.1",
@@ -56,6 +56,24 @@
       "license": "CC BY-SA 4.0",
       "url": "https://ar.wikisource.org/w/index.php?oldid=484866",
       "sha256": "902d6468e3b87ac0609f883d6df0a371374b00cd395e469f1362d6ae5258b461"
+    },
+    {
+      "dataset_id": "hadith-bukhari-daawat-wikisource",
+      "title": "صحيح البخاري، كتاب الدعوات (ويكي مصدر)",
+      "review_status": "approved_owner",
+      "attribution": "ويكي مصدر العربي (contributors)",
+      "license": "CC BY-SA 4.0",
+      "url": "https://ar.wikisource.org/w/index.php?oldid=305391",
+      "sha256": "5920fca45414a3226beb2666c27951a742be9113f07c8ad851d2e6d6eb110ece"
+    },
+    {
+      "dataset_id": "hadith-muslim-dhikr-wikisource",
+      "title": "صحيح مسلم، كتاب الذكر والدعاء والتوبة والاستغفار (ويكي مصدر)",
+      "review_status": "approved_owner",
+      "attribution": "ويكي مصدر العربي (contributors)",
+      "license": "CC BY-SA 4.0",
+      "url": "https://ar.wikisource.org/w/index.php?oldid=20567",
+      "sha256": "e0b1d3d22db68dcb298ea4c9539e95608b09a4438677f6a76cd41c83b702f431"
     },
     {
       "dataset_id": "font-amiri-quran",

@@ -12,6 +12,7 @@ import com.wanas.wanasmuslim.widgets.Schedule
 import com.wanas.wanasmuslim.widgets.Widgets
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
@@ -20,6 +21,7 @@ class MainActivity : FlutterActivity() {
     private var links: MethodChannel? = null
     private var openedWith: String? = null
     private var adhan: AdhanChannel? = null
+    private var compass: Compass? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -49,6 +51,9 @@ class MainActivity : FlutterActivity() {
         }
         Links.publishShortcuts(this)
         adhan = AdhanChannel(this, messenger)
+        compass = Compass(this).also {
+            EventChannel(messenger, "wanas/compass").setStreamHandler(it)
+        }
         MethodChannel(messenger, "wanas/device").setMethodCallHandler { call, result ->
             when (call.method) {
                 "keepScreenOn" -> {
@@ -115,6 +120,7 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+        compass?.stop()
         pool?.release()
         pool = null
         super.onDestroy()

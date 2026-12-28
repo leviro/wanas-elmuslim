@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/app_scope.dart';
 import '../../core/dates.dart';
 import '../../data/companion.dart';
+import '../../data/tasbih.dart';
 import '../../data/tasks.dart';
 import '../../data/user_store.dart';
 import '../../theme/app_theme.dart';
@@ -82,7 +83,7 @@ class _TaskHistoryScreenState extends State<TaskHistoryScreen> {
             }
           case TaskKind.tasbih when wantsTasbih:
             dhikrCounts ??= await user.dhikrCounts(day);
-            if ((dhikrCounts['tasbih'] ?? 0) >= task.target) {
+            if (tasbihTotal(dhikrCounts) >= task.target) {
               done.add(task.id);
             }
           default:

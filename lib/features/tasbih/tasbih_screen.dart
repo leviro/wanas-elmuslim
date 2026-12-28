@@ -1,4 +1,5 @@
-/// Digital tasbih counter backed by `UserStore.tickDhikr('tasbih', ...)`.
+/// Digital tasbih counter: a count per phrase and day, a clock or countdown,
+/// and the totals of each month.
 library;
 
 import 'dart:async';
@@ -8,14 +9,21 @@ import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/app_scope.dart';
+import '../../app/device.dart';
 import '../../core/dates.dart';
 import '../../core/tick.dart';
+import '../../data/user_store.dart';
 import '../../theme/app_theme.dart';
 import '../adhkar/adhkar_ring.dart';
+import '../wird/wird_format.dart';
+import 'dhikr_hadiths_screen.dart';
 import 'tasbih_logic.dart';
 
 class TasbihScreen extends StatefulWidget {
-  const TasbihScreen({super.key});
+  const TasbihScreen({super.key, this.phrase});
+
+  /// Phrase to open on, in place of the last one used.
+  final TasbihPhrase? phrase;
 
   @override
   State<TasbihScreen> createState() => _TasbihScreenState();
@@ -23,10 +31,19 @@ class TasbihScreen extends StatefulWidget {
 
 class _TasbihScreenState extends State<TasbihScreen> {
   AppScope? _scope;
-  int _todayTotal = 0;
+  Map<String, int> _counts = const {};
+  late TasbihPhrase? _phrase = widget.phrase;
   TasbihTarget _target = TasbihTarget.t33;
   bool _loaded = false;
   int _request = 0;
+
+  Timer? _clock;
+  int _seconds = 0;
+
+  /// Length of the countdown. Zero counts up instead.
+  int _minutes = 0;
+
+  int get _count => _counts[_phrase?.id] ?? 0;
 
   @override
   void didChangeDependencies() {
@@ -42,6 +59,7 @@ class _TasbihScreenState extends State<TasbihScreen> {
 
   @override
   void dispose() {
+    _stopClock();
     _scope?.user.removeListener(_load);
     super.dispose();
   }
@@ -56,7 +74,12 @@ class _TasbihScreenState extends State<TasbihScreen> {
     );
     if (!mounted || request != _request) return;
     setState(() {
-      _todayTotal = counts[kTasbihDhikrId] ?? 0;
+      _counts = counts;
+      _phrase ??=
+          TasbihPhrase.values.asNameMap()[scope.user.setting(
+            kTasbihPhraseSettingKey,
+          )] ??
+          TasbihPhrase.free;
       _target = target;
       _loaded = true;
     });
@@ -66,19 +89,76 @@ class _TasbihScreenState extends State<TasbihScreen> {
     final scope = _scope;
     if (scope == null) return;
     playTick().ignore();
-    final nextTotal = await scope.user.tickDhikr(
-      kTasbihDhikrId,
+    _startClock();
+    final id = _phrase!.id;
+    final next = await scope.user.tickDhikr(
+      id,
       scope.clock(),
       kTasbihMaxTarget,
     );
     if (!mounted) return;
     final limit = _target.count;
-    final completedRound =
-        limit != null && nextTotal > 0 && nextTotal % limit == 0;
-    setState(() => _todayTotal = nextTotal);
-    if (completedRound) {
+    setState(() => _counts = {..._counts, id: next});
+    if (limit != null && next % limit == 0) {
       HapticFeedback.heavyImpact().ignore();
     }
+  }
+
+  void _startClock() {
+    if (_clock != null) return;
+    if (_minutes > 0) keepScreenOn(true);
+    _clock = Timer.periodic(const Duration(seconds: 1), (_) => _second());
+  }
+
+  void _stopClock() {
+    _clock?.cancel();
+    _clock = null;
+    if (_minutes > 0) keepScreenOn(false);
+  }
+
+  void _second() {
+    // Time away from the app is not time spent counting.
+    final state = WidgetsBinding.instance.lifecycleState;
+    if (state != null && state != AppLifecycleState.resumed) return;
+    if (_minutes == 0 || _seconds + 1 < _minutes * 60) {
+      setState(() => _seconds++);
+      return;
+    }
+    final minutes = _minutes;
+    _stopClock();
+    setState(() => _seconds = 0);
+    HapticFeedback.vibrate().ignore();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('انتهى المؤقت: ${arabicDigits(minutes)} دقائق')),
+    );
+  }
+
+  /// A countdown starts when chosen. The clock waits for the first tap.
+  void _setTimer(int minutes) {
+    _stopClock();
+    setState(() {
+      _minutes = minutes;
+      _seconds = 0;
+    });
+    if (minutes > 0) _startClock();
+  }
+
+  Future<void> _selectPhrase(TasbihPhrase phrase) async {
+    final scope = _scope;
+    if (scope == null || phrase == _phrase) return;
+    setState(() => _phrase = phrase);
+    await scope.user.setSetting(kTasbihPhraseSettingKey, phrase.name);
+  }
+
+  void _showHistory() {
+    final user = _scope!.user;
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (_) => _MonthlyTotals(user: user),
+    );
   }
 
   Future<void> _selectTarget(TasbihTarget target) async {
@@ -91,12 +171,15 @@ class _TasbihScreenState extends State<TasbihScreen> {
   Future<void> _confirmReset() async {
     final scope = _scope;
     if (scope == null) return;
+    final phrase = _phrase!;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialog) => AlertDialog(
         scrollable: true,
         title: const Text('تصفير السبحة'),
-        content: const Text('هل تريد تصفير عدّاد اليوم؟'),
+        content: Text(
+          'يُصفَّر عدّاد اليوم لـ«${phrase.label}» ويُحذف من سجل الشهر.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialog).pop(false),
@@ -110,29 +193,44 @@ class _TasbihScreenState extends State<TasbihScreen> {
       ),
     );
     if (confirmed != true || !mounted) return;
-    await scope.user.resetDhikr(kTasbihDhikrId, scope.clock());
+    await scope.user.resetDhikr(phrase.id, scope.clock());
     if (!mounted) return;
-    setState(() => _todayTotal = 0);
+    _stopClock();
+    setState(() {
+      _counts = {..._counts}..remove(phrase.id);
+      _seconds = 0;
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    final snapshot = computeTasbihSnapshot(
-      todayTotal: _todayTotal,
-      target: _target,
-    );
+    final snapshot = computeTasbihSnapshot(todayTotal: _count, target: _target);
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('السبحة'),
         actions: [
+          IconButton(
+            tooltip: 'فضل الذكر',
+            icon: const Icon(Icons.auto_stories_rounded),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const DhikrHadithsScreen(),
+              ),
+            ),
+          ),
+          IconButton(
+            tooltip: 'سجل الشهور',
+            icon: const Icon(Icons.bar_chart_rounded),
+            onPressed: _loaded ? _showHistory : null,
+          ),
           Semantics(
             button: true,
             label: 'تصفير السبحة',
             child: IconButton(
               tooltip: 'تصفير السبحة',
               icon: const Icon(Icons.restart_alt_rounded),
-              onPressed: _todayTotal > 0 ? _confirmReset : null,
+              onPressed: _count > 0 ? _confirmReset : null,
             ),
           ),
         ],
@@ -143,12 +241,17 @@ class _TasbihScreenState extends State<TasbihScreen> {
               top: false,
               child: LayoutBuilder(
                 builder: (context, constraints) {
-                  final compactHeight = constraints.maxHeight < 420;
+                  final compactHeight = constraints.maxHeight < 480;
                   final content = Padding(
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        _PhraseSelector(
+                          selected: _phrase!,
+                          onSelected: _selectPhrase,
+                        ),
+                        const SizedBox(height: 8),
                         _TargetSelector(
                           selected: _target,
                           onSelected: _selectTarget,
@@ -172,7 +275,14 @@ class _TasbihScreenState extends State<TasbihScreen> {
                             ),
                           ),
                         const SizedBox(height: 12),
-                        _TasbihStatsRow(snapshot: snapshot, target: _target),
+                        _TasbihStatsRow(
+                          snapshot: snapshot,
+                          target: _target,
+                          allToday: tasbihTotal(_counts),
+                          seconds: _seconds,
+                          minutes: _minutes,
+                          onTimer: _setTimer,
+                        ),
                       ],
                     ),
                   );
@@ -185,6 +295,49 @@ class _TasbihScreenState extends State<TasbihScreen> {
             ),
     );
   }
+}
+
+class _PhraseSelector extends StatefulWidget {
+  const _PhraseSelector({required this.selected, required this.onSelected});
+
+  final TasbihPhrase selected;
+  final ValueChanged<TasbihPhrase> onSelected;
+
+  @override
+  State<_PhraseSelector> createState() => _PhraseSelectorState();
+}
+
+class _PhraseSelectorState extends State<_PhraseSelector> {
+  final _selectedKey = GlobalKey();
+
+  /// A phrase opened from elsewhere may sit past the edge of the row.
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final chip = _selectedKey.currentContext;
+      if (chip != null) Scrollable.ensureVisible(chip, alignment: 0.5);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+    scrollDirection: Axis.horizontal,
+    child: Row(
+      children: [
+        for (final phrase in TasbihPhrase.values)
+          Padding(
+            key: phrase == widget.selected ? _selectedKey : null,
+            padding: const EdgeInsetsDirectional.only(end: 8),
+            child: ChoiceChip(
+              label: Text(phrase.label),
+              selected: phrase == widget.selected,
+              onSelected: (_) => widget.onSelected(phrase),
+            ),
+          ),
+      ],
+    ),
+  );
 }
 
 class _TargetSelector extends StatelessWidget {
@@ -407,10 +560,28 @@ class _TasbihTapArea extends StatelessWidget {
 }
 
 class _TasbihStatsRow extends StatelessWidget {
-  const _TasbihStatsRow({required this.snapshot, required this.target});
+  const _TasbihStatsRow({
+    required this.snapshot,
+    required this.target,
+    required this.allToday,
+    required this.seconds,
+    required this.minutes,
+    required this.onTimer,
+  });
 
   final TasbihSnapshot snapshot;
   final TasbihTarget target;
+  final int allToday;
+  final int seconds;
+  final int minutes;
+  final ValueChanged<int> onTimer;
+
+  String get _time {
+    final left = minutes == 0 ? seconds : minutes * 60 - seconds;
+    final text =
+        '${'${left ~/ 60}'.padLeft(2, '0')}:${'${left % 60}'.padLeft(2, '0')}';
+    return arabicDigits(text);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -418,7 +589,7 @@ class _TasbihStatsRow extends StatelessWidget {
     final scheme = theme.colorScheme;
     final extra = AppColors.of(context);
 
-    Widget statTile(String label, String value) => Card(
+    Widget statTile(String label, String value, {bool menu = false}) => Card(
       color: scheme.surfaceContainerLow,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppRadii.tile),
@@ -430,9 +601,20 @@ class _TasbihStatsRow extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              label,
-              style: theme.textTheme.labelMedium?.copyWith(color: extra.muted),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: Text(
+                    label,
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: extra.muted,
+                    ),
+                  ),
+                ),
+                if (menu)
+                  Icon(Icons.expand_more_rounded, size: 16, color: extra.muted),
+              ],
             ),
             const SizedBox(height: 2),
             FittedBox(
@@ -461,11 +643,87 @@ class _TasbihStatsRow extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
+          Expanded(child: statTile('إجمالي اليوم', arabicDigits(allToday))),
+          const SizedBox(width: 8),
           Expanded(
-            child: statTile('إجمالي اليوم', arabicDigits(snapshot.todayTotal)),
+            child: PopupMenuButton<int>(
+              tooltip: 'المؤقت',
+              onSelected: onTimer,
+              itemBuilder: (_) => [
+                const PopupMenuItem(value: 0, child: Text('عدّاد وقت')),
+                for (final m in const [5, 10, 15, 30])
+                  PopupMenuItem(
+                    value: m,
+                    child: Text('مؤقت ${arabicDigits(m)} دقيقة'),
+                  ),
+              ],
+              child: statTile(
+                minutes == 0 ? 'الوقت' : 'المتبقي',
+                _time,
+                menu: true,
+              ),
+            ),
           ),
         ],
       ),
+    );
+  }
+}
+
+/// What was counted in each month, by phrase.
+class _MonthlyTotals extends StatelessWidget {
+  const _MonthlyTotals({required this.user});
+
+  final UserStore user;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return FutureBuilder(
+      future: user.dhikrByMonth([for (final p in TasbihPhrase.values) p.id]),
+      builder: (context, snapshot) {
+        final rows = snapshot.data;
+        if (rows == null) {
+          return const SizedBox(
+            height: 160,
+            child: Center(child: CircularProgressIndicator()),
+          );
+        }
+        final months = <String, Map<String, int>>{};
+        for (final row in rows) {
+          (months[row.month] ??= {})[row.id] = row.count;
+        }
+        return ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+          children: [
+            if (months.isEmpty)
+              const Padding(
+                padding: EdgeInsets.all(24),
+                child: Text('لا تسبيح مسجل بعد.', textAlign: TextAlign.center),
+              ),
+            for (final MapEntry(key: month, value: counts)
+                in months.entries) ...[
+              Padding(
+                padding: const EdgeInsets.only(top: 8, bottom: 4),
+                child: Text(
+                  '${formatWirdPeriodLabel(WirdPeriod.month, DateTime.parse('$month-01'))}: '
+                  '${arabicDigits(tasbihTotal(counts))}',
+                  style: theme.textTheme.titleMedium,
+                ),
+              ),
+              for (final phrase in TasbihPhrase.values)
+                if (counts[phrase.id] case final count?)
+                  Row(
+                    children: [
+                      Expanded(child: Text(phrase.label)),
+                      Text(arabicDigits(count)),
+                    ],
+                  ),
+            ],
+          ],
+        );
+      },
     );
   }
 }

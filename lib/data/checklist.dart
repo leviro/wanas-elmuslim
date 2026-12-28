@@ -3,6 +3,7 @@
 library;
 
 import 'reminders/reminder_settings.dart';
+import 'tasbih.dart';
 import 'tasks.dart';
 import 'user_store.dart';
 
@@ -91,7 +92,7 @@ Future<Set<String>> doneTasks(
     final reached = switch (task.kind) {
       TaskKind.quran => await user.pagesReadOn(day) >= task.target,
       TaskKind.tasbih =>
-        ((await user.dhikrCounts(day))['tasbih'] ?? 0) >= task.target,
+        tasbihTotal(await user.dhikrCounts(day)) >= task.target,
       _ => false,
     };
     if (reached) {

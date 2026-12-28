@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/app_scope.dart';
 import '../../core/tick.dart';
+import '../../data/adhkar_repository.dart';
 import '../../data/companion.dart';
 import '../../data/prayer/prayer_kind.dart';
 import '../../theme/app_theme.dart';
@@ -30,7 +31,7 @@ class _FollowUpScreenState extends State<FollowUpScreen> {
   bool _notYet = false;
   PrayedAt? _at;
   Obstacle? _obstacle;
-  ({String chapter, String text})? _hadith;
+  Hadith? _hadith;
 
   String get _item => 'prayer:${widget.prayer.name}';
 
@@ -44,7 +45,7 @@ class _FollowUpScreenState extends State<FollowUpScreen> {
     final scope = AppScope.of(context);
     final done = await scope.user.checkedItems(widget.day);
     final answer = await scope.user.answer(widget.day, widget.prayer.name);
-    final hadiths = await scope.adhkar.prayerHadiths();
+    final hadiths = await scope.adhkar.hadiths('prayer');
     if (!mounted) return;
     setState(() {
       _loaded = true;
@@ -240,7 +241,7 @@ class _FollowUpScreenState extends State<FollowUpScreen> {
               ),
               const SizedBox(height: 8),
               Text(
-                'صحيح البخاري، ${hadith.chapter}',
+                '${hadith.book}، ${hadith.chapter}',
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: AppColors.of(context).muted,
                 ),

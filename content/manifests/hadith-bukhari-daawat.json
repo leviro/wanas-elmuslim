@@ -1,0 +1,28 @@
+{
+  "dataset_id": "hadith-bukhari-daawat-wikisource",
+  "title": "صحيح البخاري، كتاب الدعوات (ويكي مصدر)",
+  "original_url": "https://ar.wikisource.org/w/index.php?oldid=305391",
+  "upstream_version": "revision 305391 of 2021-02-05T10:05:16Z",
+  "retrieved_at": "2026-12-28",
+  "sha256": "5920fca45414a3226beb2666c27951a742be9113f07c8ad851d2e6d6eb110ece",
+  "bytes": 72129,
+  "file_identity": "content/sources/hadith/bukhari-daawat-wikisource.wikitext",
+  "serialization": "Wikitext of one page. Chapters are lines 'n - باب: title', each hadith starts 'number - ' and runs over lines ending in <br>.",
+  "license": {
+    "name": "CC BY-SA 4.0",
+    "url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "attribution_required": "ويكي مصدر العربي (contributors)",
+    "redistribution_uncertain": false
+  },
+  "content_flags": {
+    "unvocalized": "The page carries only scattered harakat.",
+    "numbering": "Hadith numbers are the page's own. They were not matched to a printed edition.",
+    "typo": "Hadith 5947 reads «موقنا بهاً». It is copied as written.",
+    "not_compared": "The selected texts were not compared against a printed edition."
+  },
+  "review_state": {
+    "status": "approved_owner",
+    "approved_at": "2026-12-28",
+    "notes": "The owner approved downloading this source and reviews the texts inside the app."
+  }
+}

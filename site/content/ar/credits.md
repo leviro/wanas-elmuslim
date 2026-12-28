@@ -26,6 +26,7 @@ updated: 2026-12-27
 | خط Amiri Quran | مشروع خط الأميري | SIL OFL 1.1 |
 | بيانات الأذكار | [rn0x/Adhkar-json](https://github.com/rn0x/Adhkar-json) (النصوص من كتاب حصن المسلم لسعيد القحطاني) | استخدام مجاني وفق ما ورد في ملف README |
 | خمسة أحاديث نبوية | [صحيح البخاري على ويكي مصدر العربية](https://ar.wikisource.org/w/index.php?oldid=484866) | CC BY-SA 4.0 |
+| أحاديث في فضل الذكر | [صحيح البخاري](https://ar.wikisource.org/w/index.php?oldid=305391) و[صحيح مسلم](https://ar.wikisource.org/w/index.php?oldid=20567) على ويكي مصدر العربية | CC BY-SA 4.0 |
 | تسجيل أذان (Beautiful adhan.ogg) | [Adam-synagda على ويكيميديا كومنز](https://commons.wikimedia.org/wiki/File:Beautiful_adhan.ogg) | CC0 1.0 |
 | تسجيل الإقامة (Iqama during Ramadan.wav) | [daSupremo على ويكيميديا كومنز](https://commons.wikimedia.org/wiki/File:Iqama_during_Ramadan.wav) (مُحوَّل ومرفوع بمقدار 13 dB مع تحديد الذروة) | CC BY-SA 4.0 |
 | الأذان وأذان الفجر وعبارات الذكر الصوتية | الشيخ حسام حسنين (في الإصدارات الرسمية فقط) | جميع الحقوق محفوظة؛ للتشغيل داخل هذا التطبيق فقط |

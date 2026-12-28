@@ -26,6 +26,7 @@ The application source code is open source under the Apache-2.0 licence at [GitH
 | Amiri Quran font | Amiri Font project | SIL OFL 1.1 |
 | Adhkar data | [rn0x/Adhkar-json](https://github.com/rn0x/Adhkar-json) (texts from Hisnul Muslim by Sa'id al-Qahtani) | Free use stated in its README |
 | Five ahadith | [Sahih al-Bukhari on Arabic Wikisource](https://ar.wikisource.org/w/index.php?oldid=484866) | CC BY-SA 4.0 |
+| Ahadith on dhikr | [Sahih al-Bukhari](https://ar.wikisource.org/w/index.php?oldid=305391) and [Sahih Muslim](https://ar.wikisource.org/w/index.php?oldid=20567) on Arabic Wikisource | CC BY-SA 4.0 |
 | Adhan recording ("Beautiful adhan.ogg") | [Adam-synagda on Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Beautiful_adhan.ogg) | CC0 1.0 |
 | Iqama recording ("Iqama during Ramadan.wav") | [daSupremo on Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Iqama_during_Ramadan.wav) (converted, raised 13 dB, peak limited) | CC BY-SA 4.0 |
 | Adhan, Fajr adhan, and dhikr phrases audio | Sheikh Hossam Hassanein (official builds only) | All rights reserved; playback inside this app only |

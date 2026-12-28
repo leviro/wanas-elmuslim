@@ -3,8 +3,10 @@ library;
 
 import '../../core/dates.dart';
 
-/// Persisted id inside `dhikr_counts` so today's tasbih total survives restarts.
-const String kTasbihDhikrId = 'tasbih';
+export '../../data/tasbih.dart';
+
+/// Setting key storing the phrase the user last counted.
+const String kTasbihPhraseSettingKey = 'tasbih_phrase';
 
 /// Very large target passed to `UserStore.tickDhikr` so counting never caps out.
 const int kTasbihMaxTarget = 1000000000;

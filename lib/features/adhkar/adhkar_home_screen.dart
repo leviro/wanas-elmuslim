@@ -9,9 +9,9 @@ import '../../core/dates.dart';
 import '../../data/adhkar_repository.dart';
 import '../../data/app_settings.dart';
 import '../../data/prayer/prayer_calculator.dart';
+import '../../data/tasbih.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/sky.dart';
-import '../tasbih/tasbih_logic.dart';
 import '../tasbih/tasbih_screen.dart';
 import 'adhkar_category_screen.dart';
 import 'adhkar_logic.dart';
@@ -75,7 +75,7 @@ class _AdhkarHomeScreenState extends State<AdhkarHomeScreen> {
           counts,
         );
         _favourites = favourites;
-        _tasbihToday = counts[kTasbihDhikrId] ?? 0;
+        _tasbihToday = tasbihTotal(counts);
         _loaded = true;
         _error = null;
       });
