@@ -67,6 +67,15 @@ class FakeStore implements StoreGateway {
   }
 
   @override
+  Future<bool> buyKept(ProductDetails item) => buy(item);
+
+  @override
+  Future<void> restore() async => emit(const []);
+
+  @override
+  Future<void> consume(PurchaseDetails purchase) async {}
+
+  @override
   Future<void> complete(PurchaseDetails purchase) async {
     completed.add(purchase);
   }

@@ -150,7 +150,7 @@ class FlnNotificationBackend implements NotificationBackend {
       notificationDetails: NotificationDetails(
         // The prayer channels exist on iOS only: Android plays those itself.
         android: _androidChannels.containsKey(reminder.channel)
-            ? _detailsFor(reminder.channel)
+            ? _detailsFor(reminder.channel, discreet: reminder.discreet)
             : null,
         iOS: DarwinNotificationDetails(
           // Clips in ios/Runner, under the 30 seconds iOS allows.
@@ -168,7 +168,10 @@ class FlnNotificationBackend implements NotificationBackend {
     );
   }
 
-  AndroidNotificationDetails _detailsFor(ReminderChannel channel) {
+  AndroidNotificationDetails _detailsFor(
+    ReminderChannel channel, {
+    bool discreet = false,
+  }) {
     final AndroidNotificationChannel spec = _androidChannels[channel]!;
     return AndroidNotificationDetails(
       spec.id,
@@ -183,6 +186,8 @@ class FlnNotificationBackend implements NotificationBackend {
         ReminderChannel.custom => Priority.defaultPriority,
       },
       category: AndroidNotificationCategory.reminder,
+      // Its words stay off the lock screen.
+      visibility: discreet ? NotificationVisibility.private : null,
     );
   }
 }
@@ -321,7 +326,8 @@ class NotificationService {
       final prayer = _user.prayerConfig;
 
       var plan = const <PlannedReminder>[];
-      if (settings.anyOn) {
+      final excuseStarted = _user.excuseStarted;
+      if (settings.anyOn || excuseStarted != null) {
         final List<Wird> wirds = await _user.wirds(now);
         plan = planReminders(
           settings: settings,
@@ -332,6 +338,10 @@ class NotificationService {
           done: isIos ? await _user.checkedItems(now) : const {},
           followDays: isIos ? 2 : null,
           limit: isIos ? kIosPendingLimit : kMaxPlannedReminders,
+          hijriOffset: _user.hijriOffset,
+          excuse: excuseStarted == null
+              ? null
+              : (start: excuseStarted, days: _user.excuseDays),
         );
       }
       final AndroidScheduleMode mode =
@@ -442,6 +452,9 @@ AdhanAlarm adhanAlarm(
     title: title,
     body: body,
     popup: style.popup,
+    questions: kind == PrayerKind.fajr && event == AlertEvent.adhan
+        ? settings.fajrQuestions
+        : 0,
     ringInSilent: style.ringInSilent,
     sound: style.sound,
     // The short notice before the adhan keeps the phone's own volume.

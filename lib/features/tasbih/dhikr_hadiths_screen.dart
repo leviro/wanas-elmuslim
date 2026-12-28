@@ -4,7 +4,7 @@ library;
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/app_scope.dart';
-import '../../app/note_dialog.dart';
+import '../../app/report_dialog.dart';
 import '../../data/adhkar_repository.dart';
 import '../../theme/app_theme.dart';
 
@@ -79,11 +79,12 @@ class _DhikrHadithsScreenState extends State<DhikrHadithsScreen> {
                             ),
                           ),
                           IconButton(
-                            tooltip: 'ملاحظة مراجعة',
-                            icon: const Icon(Icons.edit_note_rounded),
-                            onPressed: () => showNoteDialog(
+                            tooltip: 'إبلاغ عن خطأ',
+                            icon: const Icon(Icons.flag_outlined),
+                            onPressed: () => showReportDialog(
                               context,
-                              'hadith ${hadith.book} ${hadith.number}',
+                              ref: 'hadith ${hadith.book} ${hadith.number}',
+                              text: hadith.text,
                             ),
                           ),
                         ],

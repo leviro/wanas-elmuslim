@@ -10,7 +10,7 @@ const List<String> _arabicWeekdays = <String>[
   'الأحد',
 ];
 
-const List<String> _arabicMonths = <String>[
+const List<String> kArabicMonths = <String>[
   'يناير',
   'فبراير',
   'مارس',
@@ -52,7 +52,7 @@ String formatCountdown(Duration duration) {
 /// Formats a local calendar date in Arabic, e.g. `الجمعة، ٢٥ ديسمبر ٢٠٢٦`.
 String formatArabicDate(DateTime date) {
   final String weekday = _arabicWeekdays[date.weekday - 1];
-  final String month = _arabicMonths[date.month - 1];
+  final String month = kArabicMonths[date.month - 1];
   return '$weekday، ${arabicDigits(date.day)} $month ${arabicDigits(date.year)}';
 }
 

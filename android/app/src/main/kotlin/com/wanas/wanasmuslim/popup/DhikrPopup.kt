@@ -25,6 +25,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.WindowManager
+import android.view.animation.DecelerateInterpolator
 import android.widget.TextView
 import com.wanas.wanasmuslim.R
 import com.wanas.wanasmuslim.adhan.AdhanService
@@ -213,7 +214,7 @@ object DhikrPopup {
             }
             true
         }
-        view.setOnClickListener { dismiss(app, fade = true) }
+        view.setOnClickListener { dismiss(app, fade = true, tapped = true) }
 
         try {
             manager.addView(view, params)
@@ -242,7 +243,7 @@ object DhikrPopup {
         handler.postDelayed({ dismiss(app, fade = true) }, seconds * 1000L)
     }
 
-    fun dismiss(context: Context, fade: Boolean = false) {
+    fun dismiss(context: Context, fade: Boolean = false, tapped: Boolean = false) {
         val app = context.applicationContext
         handler.removeCallbacksAndMessages(null)
         screenOff?.let { app.unregisterReceiver(it) }
@@ -252,10 +253,31 @@ object DhikrPopup {
         window = null
         val remove = { app.getSystemService(WindowManager::class.java).removeView(view) }
         if (fade) {
-            view.animate().alpha(0f).setDuration(150).withEndAction(remove)
+            leave(view.findViewById(R.id.popup_card), tapped, remove)
         } else {
             remove()
         }
+    }
+
+    /**
+     * A tap presses the card in, then it rises and fades; on its own it only
+     * fades. The card moves, inside the window's room for its shadow.
+     */
+    private fun leave(card: View, tapped: Boolean, remove: () -> Unit) {
+        card.animate().cancel()
+        if (!tapped) {
+            card.animate().alpha(0f).scaleX(0.96f).scaleY(0.96f).setDuration(400)
+                .withEndAction(remove)
+            return
+        }
+        val rise = -8 * card.resources.displayMetrics.density
+        card.animate().scaleX(0.93f).scaleY(0.93f).setDuration(90)
+            .setInterpolator(DecelerateInterpolator())
+            .withEndAction {
+                card.animate().alpha(0f).scaleX(1.02f).scaleY(1.02f).translationY(rise)
+                    .setInterpolator(DecelerateInterpolator()).setDuration(320)
+                    .withEndAction(remove)
+            }
     }
 
     /**

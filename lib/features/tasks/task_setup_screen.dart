@@ -17,6 +17,14 @@ const List<PrayerKind> _prayers = [
 
 const List<int> _tasbihCounts = [33, 100, 500, 1000];
 
+/// Days a hadith of the Forty may stay on the list.
+const List<(int, String)> _nawawiPaces = [
+  (1, 'حديث كل يوم'),
+  (2, 'كل يومين'),
+  (3, 'كل ٣ أيام'),
+  (7, 'كل أسبوع'),
+];
+
 /// Weekdays in Saturday-first order, matching Arabic calendar convention.
 const List<(int weekday, String label)> _weekdays = [
   (DateTime.saturday, 'السبت'),
@@ -57,6 +65,7 @@ int _order(TaskDef task) => switch (task.kind) {
   },
   TaskKind.adhkar => 20,
   TaskKind.quran => 25,
+  TaskKind.nawawi => 26,
   TaskKind.tasbih => 35,
   TaskKind.eveningAdhkar => 50,
   TaskKind.custom => 80,
@@ -96,18 +105,31 @@ class TaskSetupScreen extends StatelessWidget {
     await _save(context, [for (final t in tasks) t.id == def.id ? def : t]);
   }
 
+  /// The hadith being learnt stays; only how long each one lasts changes.
+  Future<void> _changePace(BuildContext context, TaskDef task, int days) async {
+    if (task.target == days) return;
+    final scope = AppScope.of(context);
+    final today = scope.clock();
+    final current = await scope.user.nawawiHadith(task, today);
+    if (!context.mounted) return;
+    await _replaceTask(
+      context,
+      task.copyWith(
+        number: current - 1,
+        target: days,
+        since: formatLocalDay(today),
+      ),
+    );
+  }
+
   Future<void> _openCategoryPicker(BuildContext context) async {
     final scope = AppScope.of(context);
     final categories = await scope.adhkar.categories();
     if (!context.mounted) return;
     final tasks = scope.user.tasks;
     final covered = <String>{
-      if (tasks.any(
-        (t) =>
-            t.kind == TaskKind.morningAdhkar ||
-            t.kind == TaskKind.eveningAdhkar,
-      ))
-        'morning_evening',
+      if (tasks.any((t) => t.kind == TaskKind.morningAdhkar)) 'morning',
+      if (tasks.any((t) => t.kind == TaskKind.eveningAdhkar)) 'evening',
       if (tasks.any((t) => t.kind == TaskKind.sleepAdhkar)) 'before_sleep',
       if (tasks.any((t) => t.kind == TaskKind.afterPrayerAdhkar))
         'after_prayer',
@@ -192,6 +214,7 @@ class TaskSetupScreen extends StatelessWidget {
           final sleep = taskOf((t) => t.kind == TaskKind.sleepAdhkar);
           final quran = taskOf((t) => t.kind == TaskKind.quran);
           final tasbih = taskOf((t) => t.kind == TaskKind.tasbih);
+          final nawawi = taskOf((t) => t.kind == TaskKind.nawawi);
           final afterPrayers = {
             for (final t in tasks)
               if (t.kind == TaskKind.afterPrayerAdhkar) t.prayer!,
@@ -296,6 +319,49 @@ class TaskSetupScreen extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: 4),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
+              section(
+                'الأربعون النووية',
+                Card(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _SwitchRow(
+                        title: 'حديث في قائمة اليوم',
+                        value: nawawi != null,
+                        onChanged: (on) => _setTask(
+                          context,
+                          TaskDef(
+                            TaskKind.nawawi,
+                            target: 1,
+                            since: formatLocalDay(scope.clock()),
+                          ),
+                          on,
+                        ),
+                      ),
+                      if (nawawi != null) ...[
+                        const Divider(height: 1),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+                          child: Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              for (final (days, label) in _nawawiPaces)
+                                _ChoiceChip(
+                                  label: label,
+                                  selected: nawawi.target == days,
+                                  onTap: () =>
+                                      _changePace(context, nawawi, days),
+                                ),
+                            ],
+                          ),
+                        ),
                       ],
                     ],
                   ),

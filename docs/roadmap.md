@@ -1,5 +1,58 @@
 # Roadmap
 
+## Version 0.2.0
+
+Asked for on 2026-12-28. A box is ticked when the work is in the code with a
+test.
+
+Offline, no new content:
+
+- [x] Qibla, sebha phrases with monthly totals, weekly challenge, ahadith on
+      dhikr.
+- [x] Location off or refused: say so and open the settings page.
+- [x] Prayer times for the coming days, with Hijri and Gregorian dates.
+- [x] Nearby mosques in the app, from Google Places, nearest first. A build without a key opens the maps app.
+- [x] Sebha: mute, ready-made counts, a guided session that says the dhikr.
+- [x] Ayah of the day and dhikr of the day.
+- [x] Share an ayah as an image.
+- [x] Greeting cards.
+- [x] Fasting days: list, reminder the evening before, record.
+- [x] Fajr alarm that asks one, three or five questions before it stops.
+- [x] Separate morning and evening adhkar, your own order, counts that match.
+- [x] Qibla dial with degrees; ayah shared with its tafsir over pictures.
+- [x] The Forty on the daily list; purification for men and women; an optional
+      profile.
+- [x] Greeting cards without the signature, paid through Google Play.
+
+Needs content with a clear licence:
+
+- [x] The names of Allah.
+- [x] A short tafsir (الميسر or another whose licence allows bundling).
+- [x] The Forty of al-Nawawi with an explanation, and a memorisation game.
+
+Needs the network or a server (each waits for the owner's yes):
+
+- [ ] Recitations on demand from Cloudflare R2.
+- [ ] More adhan recordings under open licences.
+
+Project:
+
+- [x] Licence: free to use and share, nothing paid inside.
+- [x] Rules for contributions and for donated voices, with the privacy text.
+- [x] How the web links work (`docs/links.md`).
+- [x] Libraries up to date.
+- [ ] Islamic wallpapers: set aside for now.
+
+## Encouragement
+
+The app should draw the person to worship. Game elements stay private and
+forgiving:
+
+- Progress shows what was done, never what was missed.
+- A streak survives a missed day once a week.
+- Tie new habits to the prayers, which already happen every day.
+- No leaderboards and no comparing people, which invites showing off.
+
 ## Needed before Google Play
 
 The code for tips and the rating prompt ships in the app. Both stay inactive

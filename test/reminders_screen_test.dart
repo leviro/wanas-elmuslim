@@ -6,6 +6,7 @@ import 'package:wanasmuslim/data/reminders/notification_service.dart';
 import 'package:wanasmuslim/data/reminders/reminder_plan.dart';
 import 'package:wanasmuslim/data/reminders/reminder_settings.dart';
 import 'package:wanasmuslim/features/reminders/reminders_screen.dart';
+import 'package:wanasmuslim/features/settings/permissions.dart';
 
 import 'support.dart';
 
@@ -197,7 +198,7 @@ void main() {
       ))!;
 
       await pumpScreen(tester, services, const RemindersScreen());
-      expect(find.text('تفعيل التنبيهات'), findsOneWidget);
+      expect(find.byType(PermissionsNotice), findsOneWidget);
 
       // Off and on again: turning something on asks for the permission.
       await tester.tap(find.byType(Switch).first);
@@ -206,7 +207,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(backend.requestCalls, 1);
-      expect(find.text('تفعيل التنبيهات'), findsNothing);
+      expect(find.byType(PermissionsNotice), findsNothing);
       expect(services.user.reminders.alert(PrayerKind.fajr).adhan, isTrue);
       notifications.dispose();
     },

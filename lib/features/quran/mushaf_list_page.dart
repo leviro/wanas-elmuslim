@@ -119,7 +119,7 @@ class _MushafListPageState extends State<MushafListPage> {
           children.add(
             Text.rich(
               TextSpan(
-                children: _joined(widget.basmala, colors, widget.tajweed),
+                children: joinedWords(widget.basmala, colors, widget.tajweed),
               ),
               style: quranStyle(widget.fontSize, colors.mushafInk, height: 1.9),
               locale: kQuranLocale,
@@ -165,17 +165,6 @@ class _MushafListPageState extends State<MushafListPage> {
   }
 }
 
-List<InlineSpan> _joined(
-  List<MushafWord> words,
-  AppColors colors,
-  bool tajweed,
-) => [
-  for (var i = 0; i < words.length; i++) ...[
-    if (i > 0) const TextSpan(text: ' '),
-    wordSpan(words[i], colors: colors, tajweed: tajweed),
-  ],
-];
-
 class _AyahTile extends StatelessWidget {
   const _AyahTile({
     super.key,
@@ -211,7 +200,7 @@ class _AyahTile extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
             child: Text.rich(
-              TextSpan(children: _joined(words, colors, tajweed)),
+              TextSpan(children: joinedWords(words, colors, tajweed)),
               style: quranStyle(fontSize, colors.mushafInk, height: 1.9),
               locale: kQuranLocale,
             ),

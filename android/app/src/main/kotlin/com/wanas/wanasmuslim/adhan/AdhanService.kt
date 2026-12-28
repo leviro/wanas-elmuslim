@@ -48,6 +48,14 @@ class AdhanService : Service() {
             finish()
             return START_NOT_STICKY
         }
+        // An alert without questions, such as the iqama, must not end an
+        // unanswered challenge: it rings again later.
+        if (next.questions == 0) {
+            item?.takeIf { it.questions > 0 && !solved }?.let { AdhanScheduler.retry(this, it) }
+        } else if (next.attempt == 0) {
+            AdhanScheduler.cancelRetry(this)
+        }
+        solved = false
         // A newer alert takes over from the one still playing.
         release()
         item = next
@@ -60,7 +68,7 @@ class AdhanService : Service() {
         }
         // Over other apps this needs the user's permission; without it the
         // full screen intent covers the lock screen and the rest is a banner.
-        if (next.popup && Settings.canDrawOverlays(this)) {
+        if ((next.popup || next.questions > 0) && Settings.canDrawOverlays(this)) {
             startActivity(AdhanActivity.intent(this, next))
         }
         start(next)
@@ -107,7 +115,16 @@ class AdhanService : Service() {
         } catch (_: Exception) {
             null
         }
-        if (next.stopOnVolume && player != null) listenForVolumeKeys()
+        if (next.stopOnVolume && next.questions == 0 && player != null) listenForVolumeKeys()
+        if (next.questions > 0) player?.let { rise(it, 0) }
+    }
+
+    /** Starts soft and grows over half a minute, gentler to wake to. */
+    private fun rise(playing: MediaPlayer, step: Int) {
+        if (player !== playing) return
+        val level = minOf(1f, 0.3f + step * 0.07f)
+        playing.setVolume(level, level)
+        if (level < 1f) handler.postDelayed({ rise(playing, step + 1) }, 3000)
     }
 
     /**
@@ -138,9 +155,13 @@ class AdhanService : Service() {
             player.setDataSource(this, it)
             return
         }
-        if (next.event == "adhan") {
+        if (next.event == "adhan" || next.event == "iqama") {
             // The reciter's, in builds that carry it.
-            val name = if (next.prayer == "fajr") Recordings.FAJR else Recordings.ADHAN
+            val name = when {
+                next.event == "iqama" -> Recordings.IQAMA
+                next.prayer == "fajr" -> Recordings.FAJR
+                else -> Recordings.ADHAN
+            }
             Recordings.open(this, name)?.let {
                 player.setDataSource(it)
                 return
@@ -212,9 +233,11 @@ class AdhanService : Service() {
         val builder = builder(next)
             .setOngoing(true)
             .setContentIntent(window)
-            .setDeleteIntent(stop)
-            .addAction(Notification.Action.Builder(null, getString(R.string.adhan_stop), stop).build())
-        if (next.popup) builder.setFullScreenIntent(window, true)
+        if (next.questions == 0) {
+            builder.setDeleteIntent(stop)
+                .addAction(Notification.Action.Builder(null, getString(R.string.adhan_stop), stop).build())
+        }
+        if (next.popup || next.questions > 0) builder.setFullScreenIntent(window, true)
         return builder.build()
     }
 
@@ -232,6 +255,8 @@ class AdhanService : Service() {
 
     private fun finish() {
         handler.removeCallbacks(giveUp)
+        // Nobody answered: ring again later, further apart each time.
+        item?.takeIf { it.questions > 0 && !solved }?.let { AdhanScheduler.retry(this, it) }
         release()
         stopForeground(STOP_FOREGROUND_REMOVE)
         // A quiet trace stays, so a missed prayer is seen.
@@ -261,6 +286,16 @@ class AdhanService : Service() {
         private const val CHANNEL = "wanas_adhan_player"
         private const val PLAYING_ID = 7001
         private const val PASSED_ID = 7002
+
+        /** Whether the questions of the alert now playing were answered. */
+        private var solved = false
+
+        /** Stops an alert whose questions were answered, and its retries. */
+        fun solved(context: Context) {
+            solved = true
+            AdhanScheduler.cancelRetry(context)
+            stop(context)
+        }
 
         /** What is playing now; the window closes itself when it is nothing. */
         var current: AdhanItem? = null

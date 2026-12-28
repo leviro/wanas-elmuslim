@@ -1,0 +1,26 @@
+{
+  "dataset_id": "tafsir-muyassar-quranenc",
+  "title": "التفسير الميسر (موسوعة القرآن الكريم، الإصدار V1.0.1)",
+  "original_url": "https://quranenc.com/ar/browse/arabic_moyassar",
+  "upstream_version": "V1.0.1, last update shown as 09/11/2026",
+  "retrieved_at": "2026-12-28",
+  "file_identity": "content/sources/tafsir/muyassar-quranenc-v1.0.1.json.gz",
+  "sha256": "e04309a03eca3f7633673db8bd669e662dd43499ca5a85da33e6481651bc7727",
+  "bytes": 567972,
+  "serialization": "gzip JSON: ayat is a list of [surah, ayah, translation] copied from the API, one call per surah.",
+  "license": {
+    "name": "QuranEnc terms of republication",
+    "url": "https://quranenc.com/ar/browse/arabic_moyassar",
+    "attribution_required": "التفسير الميسر، مجمع الملك فهد لطباعة المصحف الشريف، من موسوعة القرآن الكريم (QuranEnc.com)، الإصدار V1.0.1",
+    "redistribution_uncertain": false,
+    "terms": "Republish without change, addition or removal; credit the publisher and QuranEnc.com; state the version; report remarks to QuranEnc.com; follow new versions; no unsuitable advertisements."
+  },
+  "content_flags": {
+    "not_compared": "Not compared against a printed edition."
+  },
+  "review_state": {
+    "status": "approved_owner",
+    "approved_at": "2026-12-28",
+    "notes": "Added at the owner's request; not yet reviewed in the app."
+  }
+}

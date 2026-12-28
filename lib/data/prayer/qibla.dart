@@ -19,6 +19,18 @@ double qiblaBearing(double latitude, double longitude) {
   return (angle / toRadians + 360) % 360;
 }
 
+/// Kilometres to the Kaaba over the earth's surface.
+double kaabaDistanceKm(double latitude, double longitude) {
+  const toRadians = pi / 180;
+  final from = latitude * toRadians;
+  const to = _kaabaLatitude * toRadians;
+  final north = to - from;
+  final east = (_kaabaLongitude - longitude) * toRadians;
+  final half =
+      pow(sin(north / 2), 2) + cos(from) * cos(to) * pow(sin(east / 2), 2);
+  return 2 * 6371 * asin(sqrt(half));
+}
+
 /// How far to turn from [heading] to face [bearing], in (-180, 180].
 /// Positive is clockwise.
 double turnTo(double bearing, double heading) {

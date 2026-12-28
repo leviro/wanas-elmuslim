@@ -11,6 +11,7 @@ import '../../data/reminders/notification_service.dart';
 import '../../data/reminders/reminder_settings.dart';
 import '../../data/user_store.dart';
 import '../../theme/app_theme.dart';
+import '../settings/permissions.dart';
 import '../prayer/prayer_alert_screen.dart';
 import '../prayer/prayer_format.dart';
 
@@ -327,24 +328,12 @@ class _RemindersScreenState extends State<RemindersScreen>
               return ListView(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
                 children: [
-                  if (_permissionMissing) ...[
-                    _PermissionBanner(
-                      icon: Icons.notifications_off_outlined,
-                      message:
-                          'إذن التنبيهات غير مفعّل. فعّله لتصلك مواقيت الصلاة والأذكار في وقتها.',
-                      action: 'تفعيل التنبيهات',
-                      onEnable: _requestPermission,
-                    ),
-                    const SizedBox(height: 16),
-                  ] else if (_exactMissing) ...[
-                    _PermissionBanner(
-                      icon: Icons.schedule_rounded,
-                      message:
-                          'التنبيهات قد تتأخر. اسمح للتطبيق بالمنبهات الدقيقة لتصل في وقتها.',
-                      action: 'السماح بالمنبهات الدقيقة',
-                      onEnable: () => AppScope.of(
-                        context,
-                      ).notifications?.requestExactAlarms(),
+                  if (_permissionMissing || _exactMissing) ...[
+                    PermissionsNotice(
+                      message: _permissionMissing
+                          ? 'إذن التنبيهات غير مفعّل، فلن تصلك المواقيت والأذكار.'
+                          : 'التنبيهات قد تتأخر عن وقتها.',
+                      onReturn: _refreshPermission,
                     ),
                     const SizedBox(height: 16),
                   ],
@@ -499,6 +488,42 @@ class _RemindersScreenState extends State<RemindersScreen>
                         onChanged: (bool on) => _save(
                           settings.copyWith(askAfterPrayer: on),
                           turningOn: on,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text(
+                              'منبه الفجر بالأسئلة',
+                              style: text.titleMedium,
+                            ),
+                            Text(
+                              'لا يقف الأذان إلا بعد حل الأسئلة. يبدأ خافتًا، وإن لم تجب عاد بعد ٥ ثم ١٠ ثم ١٥ دقيقة وتوقف.',
+                              style: text.bodySmall,
+                            ),
+                            const SizedBox(height: 8),
+                            SegmentedButton<int>(
+                              showSelectedIcon: false,
+                              segments: [
+                                for (final n in kFajrQuestionChoices)
+                                  ButtonSegment(
+                                    value: n,
+                                    label: Text(
+                                      n == 0 ? 'بدون' : arabicDigits(n),
+                                    ),
+                                  ),
+                              ],
+                              selected: {settings.fajrQuestions},
+                              onSelectionChanged: (picked) => _save(
+                                settings.copyWith(fajrQuestions: picked.single),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
@@ -663,54 +688,6 @@ class _RemindersScreenState extends State<RemindersScreen>
             },
           );
         },
-      ),
-    );
-  }
-}
-
-class _PermissionBanner extends StatelessWidget {
-  const _PermissionBanner({
-    required this.icon,
-    required this.message,
-    required this.action,
-    required this.onEnable,
-  });
-
-  final IconData icon;
-  final String message;
-  final String action;
-  final VoidCallback onEnable;
-
-  @override
-  Widget build(BuildContext context) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
-    final TextTheme text = Theme.of(context).textTheme;
-    return Card(
-      color: scheme.surfaceContainerHigh,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(icon, color: scheme.primary),
-                const SizedBox(width: 12),
-                Expanded(child: Text(message, style: text.bodyMedium)),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: FilledButton(
-                style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
-                onPressed: onEnable,
-                child: Text(action),
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }

@@ -16,6 +16,7 @@ import '../../data/prayer/prayer_config.dart';
 import '../../data/prayer/qibla.dart';
 import '../../theme/app_theme.dart';
 import '../prayer/prayer_screen.dart';
+import '../prayer/use_my_location.dart';
 
 const EventChannel _compass = EventChannel('wanas/compass');
 
@@ -125,12 +126,11 @@ class _QiblaScreenState extends State<QiblaScreen> {
           children: [
             Center(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 300),
+                constraints: const BoxConstraints(maxWidth: 320),
                 child: AspectRatio(
                   aspectRatio: 1,
                   child: _Dial(
-                    // Without a compass the top of the dial is north.
-                    heading: heading ?? 0,
+                    heading: heading,
                     bearing: bearing,
                     aligned: aligned,
                   ),
@@ -154,6 +154,13 @@ class _QiblaScreenState extends State<QiblaScreen> {
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium?.copyWith(color: extra.muted),
             ),
+            const SizedBox(height: 2),
+            Text(
+              'المسافة إلى الكعبة نحو '
+              '${arabicDigits(kaabaDistanceKm(place.latitude, place.longitude).round())} كم',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodySmall?.copyWith(color: extra.muted),
+            ),
             if (!_noCompass) ...[
               const SizedBox(height: 10),
               Text(
@@ -167,6 +174,15 @@ class _QiblaScreenState extends State<QiblaScreen> {
               ),
             ],
             const SizedBox(height: 16),
+            if (!chosen)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: FilledButton.icon(
+                  onPressed: () => useMyLocation(context),
+                  icon: const Icon(Icons.my_location_outlined),
+                  label: const Text('استخدم موقعي'),
+                ),
+              ),
             Card(
               child: ListTile(
                 leading: const Icon(Icons.location_on_outlined),
@@ -187,8 +203,8 @@ class _QiblaScreenState extends State<QiblaScreen> {
   }
 }
 
-/// North and the Kaaba turn under a fixed mark at the top, which is where the
-/// phone points.
+/// A compass face that turns under a fixed mark at the top, which is where the
+/// phone points. Without a compass the top is north.
 class _Dial extends StatelessWidget {
   const _Dial({
     required this.heading,
@@ -196,7 +212,7 @@ class _Dial extends StatelessWidget {
     required this.aligned,
   });
 
-  final double heading;
+  final double? heading;
   final double bearing;
   final bool aligned;
 
@@ -204,74 +220,193 @@ class _Dial extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final accent = AppColors.of(context).accent;
-
-    // Placed round the dial, drawn upright.
-    Widget at(double degrees, Widget child) {
-      final angle = degrees * math.pi / 180;
-      return Transform.rotate(
-        angle: angle,
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: Transform.rotate(angle: -angle, child: child),
-        ),
-      );
-    }
+    final extra = AppColors.of(context);
+    final facing = heading;
+    final mark = aligned ? scheme.primary : extra.accent;
 
     return ExcludeSemantics(
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(18),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: scheme.surfaceContainerLow,
-                border: Border.all(
-                  color: aligned ? scheme.primary : scheme.outlineVariant,
-                  width: aligned ? 4 : 1,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final size = constraints.biggest.shortestSide;
+          final radius = size / 2 - 14;
+          final angle = (bearing - (facing ?? 0)) * math.pi / 180;
+          return Stack(
+            alignment: Alignment.center,
+            children: [
+              CustomPaint(
+                size: Size.square(size),
+                painter: _FacePainter(
+                  heading: facing ?? 0,
+                  turn: facing == null || aligned ? 0 : turnTo(bearing, facing),
+                  aligned: aligned,
+                  face: scheme.surfaceContainerLow,
+                  ring: aligned ? scheme.primary : scheme.outlineVariant,
+                  tick: scheme.outline,
+                  north: scheme.primary,
+                  arc: extra.accent,
+                  letters: theme.textTheme.titleMedium!,
+                  numbers: theme.textTheme.labelSmall!.copyWith(
+                    color: extra.muted,
+                  ),
                 ),
               ),
-              child: Padding(
-                padding: const EdgeInsets.all(10),
-                child: Stack(
-                  fit: StackFit.expand,
+              Transform.translate(
+                offset:
+                    Offset(math.sin(angle), -math.cos(angle)) * (radius - 60),
+                child: Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: mark,
+                  ),
+                  child: Icon(
+                    Icons.mosque_rounded,
+                    size: 24,
+                    color: scheme.surface,
+                  ),
+                ),
+              ),
+              MediaQuery.withNoTextScaling(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    at(-heading, Text('ش', style: theme.textTheme.titleMedium)),
-                    at(
-                      bearing - heading,
-                      Padding(
-                        padding: const EdgeInsets.only(top: 30),
-                        child: Icon(
-                          Icons.mosque_rounded,
-                          size: 48,
-                          color: aligned ? scheme.primary : accent,
-                        ),
+                    Text(
+                      '${arabicDigits((facing ?? bearing).round() % 360)}°',
+                      style: theme.textTheme.headlineSmall?.copyWith(
+                        fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
-                    Center(
-                      child: Icon(
-                        Icons.circle,
-                        size: 10,
-                        color: scheme.outline,
+                    Text(
+                      facing == null ? 'القبلة' : 'اتجاهك',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: extra.muted,
                       ),
                     ),
                   ],
                 ),
               ),
-            ),
-          ),
-          Align(
-            alignment: Alignment.topCenter,
-            child: Icon(
-              Icons.arrow_drop_down_rounded,
-              size: 40,
-              color: scheme.primary,
-            ),
-          ),
-        ],
+              Align(
+                alignment: Alignment.topCenter,
+                child: Icon(
+                  Icons.arrow_drop_down_rounded,
+                  size: 40,
+                  color: scheme.primary,
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
+}
+
+class _FacePainter extends CustomPainter {
+  _FacePainter({
+    required this.heading,
+    required this.turn,
+    required this.aligned,
+    required this.face,
+    required this.ring,
+    required this.tick,
+    required this.north,
+    required this.arc,
+    required this.letters,
+    required this.numbers,
+  });
+
+  final double heading;
+
+  /// Degrees still to turn, drawn as an arc from the top mark.
+  final double turn;
+  final bool aligned;
+  final Color face;
+  final Color ring;
+  final Color tick;
+  final Color north;
+  final Color arc;
+  final TextStyle letters;
+  final TextStyle numbers;
+
+  static const Map<int, String> _cardinals = {
+    0: 'ش',
+    90: 'ق',
+    180: 'ج',
+    270: 'غ',
+  };
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = size.center(Offset.zero);
+    final radius = size.shortestSide / 2 - 14;
+    canvas.drawCircle(center, radius, Paint()..color = face);
+    canvas.drawCircle(
+      center,
+      radius,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = aligned ? 4 : 1.2
+        ..color = ring,
+    );
+
+    Offset at(num degrees, double distance) {
+      final angle = (degrees - heading) * math.pi / 180;
+      return center + Offset(math.sin(angle), -math.cos(angle)) * distance;
+    }
+
+    for (var degrees = 0; degrees < 360; degrees += 5) {
+      final major = degrees % 30 == 0;
+      canvas.drawLine(
+        at(degrees, radius - 4),
+        at(degrees, radius - (major ? 13 : 9)),
+        Paint()
+          ..color = tick.withValues(alpha: major ? 1 : 0.45)
+          ..strokeWidth = major ? 2 : 1,
+      );
+    }
+
+    for (var degrees = 0; degrees < 360; degrees += 30) {
+      final letter = _cardinals[degrees];
+      final text = TextPainter(
+        text: TextSpan(
+          text: letter ?? arabicDigits(degrees),
+          style: letter == null
+              ? numbers
+              : letters.copyWith(
+                  color: degrees == 0 ? north : null,
+                  fontWeight: FontWeight.w700,
+                ),
+        ),
+        textDirection: TextDirection.rtl,
+      )..layout();
+      text.paint(
+        canvas,
+        at(degrees, radius - 27) - Offset(text.width / 2, text.height / 2),
+      );
+      text.dispose();
+    }
+
+    if (turn != 0) {
+      canvas.drawArc(
+        Rect.fromCircle(center: center, radius: radius - 42),
+        -math.pi / 2,
+        turn * math.pi / 180,
+        false,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 4
+          ..strokeCap = StrokeCap.round
+          ..color = arc.withValues(alpha: 0.55),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_FacePainter old) =>
+      old.heading != heading ||
+      old.turn != turn ||
+      old.aligned != aligned ||
+      old.face != face ||
+      old.ring != ring;
 }

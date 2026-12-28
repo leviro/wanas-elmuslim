@@ -43,6 +43,10 @@ LAYOUT_MANIFEST = "content/manifests/layout-madani-1441.json"
 TAJWEED_MANIFEST = "content/manifests/tajweed-cpfair.json"
 ADHKAR_MANIFEST = "content/manifests/adhkar-rn0x.json"
 FONT_MANIFEST = "content/manifests/font-amiri-quran.json"
+TAFSIR_MANIFEST = "content/manifests/tafsir-muyassar-quranenc.json"
+NAWAWI_MANIFEST = "content/manifests/nawawi-hadeethenc.json"
+NAMES_MANIFEST = "content/manifests/names-wikipedia.json"
+TAHARA_MANIFEST = "content/manifests/tahara-hadeethenc.json"
 # The ahadith the app shows, per source page: what they encourage, the book, and
 # for each number on the page the words its report starts at. The chain before
 # those words is left out. Where both books carry one hadith, only Bukhari's
@@ -85,10 +89,11 @@ HADITH_SOURCES = [
 
 # Categories surfaced on the Today screen, keyed by their title in the source.
 ADHKAR_SEEDS = {
-    "أذكار الصباح والمساء": "morning_evening",
     "أذكار النوم": "before_sleep",
     "أذكار الاستيقاظ من النوم": "on_waking",
     "الأذكار بعد السلام من الصلاة": "after_prayer",
+    "فضل التسبيح و التحميد، و التهليل، و التكبير": "virtues",
+    "فضل الصلاة على النبي صلى الله عليه و سلم": "salawat",
 }
 
 END_OF_AYAH = "\u06DD"
@@ -227,6 +232,100 @@ def pinned(root: Path, manifest_rel: str) -> dict:
     return manifest
 
 
+# ---------------------------------------------------------------------------
+# Adhkar: the changes the owner asked for, made by cutting the source text
+
+ADHKAR_EDITS = "content/edits/adhkar.json"
+# The source writes the evening wording in brackets after the morning one.
+EVENING = re.compile(r"\s*\[([^\[\]]*)\]")
+
+
+def word_offsets(text: str) -> list:
+    return [m.span() for m in re.finditer(r"\S+", text)]
+
+
+def evening_text(core: str, variants: list, ops: list) -> str:
+    """[core] with the source's evening wording put over the morning words."""
+    words = word_offsets(core)
+    for start, end, variant in sorted(ops, reverse=True):
+        head = re.match(r"\(*", core[slice(*words[start])]).group()
+        tail = re.search(r"[().،,؛:]*$", core[slice(*words[end - 1])]).group()
+        wording = re.sub(r"(\.\.\.|…|\.)$", "", variants[variant]).strip()
+        core = (core[:words[start][0]] + head + wording + tail
+                + core[words[end - 1][1]:])
+    return core
+
+
+def clean_part(text: str) -> str:
+    """A piece of a dhikr without the half of the quoting marks it was cut from."""
+    text = text.strip().rstrip(".،").strip()
+    if text.startswith("((") and not text.endswith("))"):
+        return text[2:]
+    if text.endswith("))") and not text.startswith("(("):
+        return text[:-2]
+    return text
+
+
+def surahs_apart(text: str) -> list:
+    """One piece per surah, each with the note written after the last one."""
+    note = text[text.rindex("﴾") + 1:].strip().lstrip(".،").strip()
+    parts = [p.strip() for p in re.split(r"(?=بسم)", text) if p.strip()]
+    return [f"{p.rstrip(' .،')} {note}" for p in parts[:-1]] + parts[-1:]
+
+
+def dhikr_items(block: int, entries: list, edits: dict, suffix: str = "") -> list:
+    """(id, text, count) rows, with the grouped dhikr said one by one."""
+    rows = []
+    for position, text, count in entries:
+        key = f"{block}:{position}"
+        if key in edits["surahs_apart"]:
+            parts = [(p, edits["surahs_apart"][key]) for p in surahs_apart(text)]
+        elif key in edits["parts"]:
+            words = word_offsets(text)
+            parts = [(clean_part(text[words[s][0]:words[e - 1][1]]), n)
+                     for s, e, n in edits["parts"][key]]
+        else:
+            parts = [(text, count)]
+        for index, (part, n) in enumerate(parts, 1):
+            piece = f".{index}" if index > 1 else ""
+            rows.append((f"rn0x:{key}{piece}{suffix}", part, n))
+    return rows
+
+
+def adhkar_sets(blocks: list, edits: dict):
+    """(category id, title, seed, rows) for every set the app shows."""
+    split = edits["morning_evening"]
+    for block in blocks:
+        entries = []
+        for position, item in enumerate(block["array"], 1):
+            count = item.get("count")
+            if not item.get("text") or not isinstance(count, int) or count < 1:
+                raise ValueError(f"adhkar block {block['id']} item {position}: bad record")
+            count = edits["counts"].get(f"{block['id']}:{position}", count)
+            entries.append((position, item["text"], count))
+        if block["id"] != split["block"]:
+            yield (block["id"], block["category"].strip(),
+                   ADHKAR_SEEDS.get(block["category"]),
+                   dhikr_items(block["id"], entries, edits))
+            continue
+        for period in ("morning", "evening"):
+            chosen = split[period]
+            texts = []
+            for position, text, count in entries:
+                if position in chosen["skip"]:
+                    continue
+                variants = [v.split(":", 1)[1].strip() for v in EVENING.findall(text)]
+                core = EVENING.sub("", text).strip()
+                if period == "evening" and variants:
+                    core = evening_text(core, variants, chosen["rewrite"][str(position)])
+                texts.append((position, core, count))
+            rows = dhikr_items(block["id"], texts, edits,
+                               ":e" if period == "evening" else "")
+            # The long ones go last; not everyone says them.
+            rows.sort(key=lambda row: row[2] >= split["last_from_count"])
+            yield chosen["id"], chosen["title"], chosen["seed"], rows
+
+
 def keyed(lines: str) -> dict:
     """(surah, ayah) -> text for a Tanzil pipe-format file."""
     out = {}
@@ -353,6 +452,20 @@ CREATE TABLE adhkar_items (
     id TEXT PRIMARY KEY, category_id INTEGER NOT NULL, position INTEGER NOT NULL,
     text TEXT NOT NULL, count INTEGER NOT NULL);
 CREATE INDEX adhkar_category ON adhkar_items (category_id, position);
+CREATE TABLE names (
+    number INTEGER PRIMARY KEY, name TEXT NOT NULL, meaning TEXT NOT NULL,
+    disputed INTEGER NOT NULL);
+CREATE TABLE nawawi (
+    number INTEGER PRIMARY KEY, title TEXT NOT NULL, text TEXT NOT NULL,
+    explanation TEXT NOT NULL, hints TEXT NOT NULL, grade TEXT NOT NULL,
+    attribution TEXT NOT NULL);
+CREATE TABLE tafsir (
+    surah INTEGER NOT NULL, ayah INTEGER NOT NULL, text TEXT NOT NULL,
+    PRIMARY KEY (surah, ayah)) WITHOUT ROWID;
+CREATE TABLE tahara (
+    position INTEGER PRIMARY KEY, topic TEXT NOT NULL, title TEXT NOT NULL,
+    text TEXT NOT NULL, explanation TEXT NOT NULL, grade TEXT NOT NULL,
+    attribution TEXT NOT NULL);
 CREATE TABLE hadiths (
     topic TEXT NOT NULL, book TEXT NOT NULL, number INTEGER NOT NULL,
     chapter TEXT NOT NULL, text TEXT NOT NULL, PRIMARY KEY (book, number));
@@ -391,6 +504,34 @@ def hadiths(wikitext: str, picks: dict) -> list:
     return [found[n] for n in sorted(found)]
 
 
+def names_of_allah(section: str) -> list:
+    """(name, meaning, disputed) for each of the ninety-nine, as the article
+    lists them after al-Walid ibn Muslim.
+
+    Al-Muʿti is the article's addition to the narration and is left out. A `*`
+    marks a name the article says some scholars do not accept.
+    """
+    link = r"\[\[(?:[^\]|]*\|)?([^\]]*)\]\]"
+    rows = []
+    for line in section.split("\n"):
+        if not line.startswith("* "):
+            continue
+        head, colon, meaning = line[2:].partition(":")
+        if not colon:
+            raise ValueError(f"name line without a meaning: {line[:60]}")
+        meaning = re.sub(r"<ref[^>]*>.*?</ref>|<ref[^>]*/>", "", meaning)
+        meaning = re.sub(link, r"\1", meaning).replace("'''", "").strip()
+        if re.search(r"[{}\[\]<>]", meaning):
+            raise ValueError(f"markup left in a meaning: {meaning[:60]}")
+        for shown in re.findall(link, head) or [head]:
+            name = shown.replace("'''", "").replace("*", "").strip()
+            if name != "الْمُعْطِي":
+                rows.append((name, meaning, "*" in shown))
+    if len(rows) != 99:
+        raise ValueError(f"expected 99 names, found {len(rows)}")
+    return rows
+
+
 def build(root: Path, out: Path) -> dict:
     """Write the database to [out] and return build facts."""
     text_source = pinned(root, TEXT_MANIFEST)
@@ -399,6 +540,10 @@ def build(root: Path, out: Path) -> dict:
     layout_source = pinned(root, LAYOUT_MANIFEST)
     tajweed_source = pinned(root, TAJWEED_MANIFEST)
     adhkar = pinned(root, ADHKAR_MANIFEST)
+    tafsir_source = pinned(root, TAFSIR_MANIFEST)
+    nawawi_source = pinned(root, NAWAWI_MANIFEST)
+    names_source = pinned(root, NAMES_MANIFEST)
+    tahara_source = pinned(root, TAHARA_MANIFEST)
     hadith_sources = [(pinned(root, manifest), topic, book, picks)
                       for manifest, topic, book, picks in HADITH_SOURCES]
 
@@ -450,16 +595,36 @@ def build(root: Path, out: Path) -> dict:
          for (p, l), (kind, surah, entry) in sorted(lines.items())])
 
     blocks = json.loads((root / adhkar["file_identity"]).read_text(encoding="utf-8"))
-    for block in blocks:
+    edits = json.loads((root / ADHKAR_EDITS).read_text(encoding="utf-8"))
+    for category, title, seed, rows in adhkar_sets(blocks, edits):
         db.execute("INSERT INTO adhkar_categories VALUES (?,?,?)",
-                   (block["id"], block["category"].strip(), ADHKAR_SEEDS.get(block["category"])))
-        for position, item in enumerate(block["array"], 1):
-            count = item.get("count")
-            if not item.get("text") or not isinstance(count, int) or count < 1:
-                raise ValueError(f"adhkar block {block['id']} item {position}: bad record")
-            db.execute("INSERT INTO adhkar_items VALUES (?,?,?,?,?)",
-                       (f"rn0x:{block['id']}:{position}", block["id"], position,
-                        item["text"], count))
+                   (category, title, seed))
+        db.executemany("INSERT INTO adhkar_items VALUES (?,?,?,?,?)",
+                       [(ident, category, position, text, count)
+                        for position, (ident, text, count) in enumerate(rows, 1)])
+    explained = json.loads(unzip(tafsir_source["file_identity"]))["ayat"]
+    if sorted((s, a) for s, a, _ in explained) != sorted(text):
+        raise ValueError("tafsir does not cover every ayah exactly once")
+    db.executemany("INSERT INTO tafsir VALUES (?,?,?)", explained)
+    forty = json.loads((root / nawawi_source["file_identity"]).read_text("utf-8"))["hadeeths"]
+    if [h["number"] for h in forty] != list(range(1, 43)):
+        raise ValueError("the Forty must be 42 hadiths in order")
+    db.executemany(
+        "INSERT INTO nawawi VALUES (?,?,?,?,?,?,?)",
+        [(h["number"], h["title"], h["hadeeth"], h["explanation"],
+          json.dumps(h["hints"], ensure_ascii=False), h["grade"], h["attribution"])
+         for h in forty])
+    cleanliness = json.loads(
+        (root / tahara_source["file_identity"]).read_text("utf-8"))["hadeeths"]
+    db.executemany(
+        "INSERT INTO tahara VALUES (?,?,?,?,?,?,?)",
+        [(position, h["topic"], h["title"], h["hadeeth"], h["explanation"],
+          h["grade"], h["attribution"])
+         for position, h in enumerate(cleanliness, 1)])
+    section = (root / names_source["file_identity"]).read_text("utf-8")
+    db.executemany(
+        "INSERT INTO names VALUES (?,?,?,?)",
+        [(n, *row) for n, row in enumerate(names_of_allah(section), 1)])
     for source, topic, book, picks in hadith_sources:
         page = (root / source["file_identity"]).read_text(encoding="utf-8")
         db.executemany("INSERT INTO hadiths VALUES (?,?,?,?,?)",
@@ -477,6 +642,7 @@ def app_manifest(root: Path, db_path: Path) -> str:
     datasets = []
     for rel in (TEXT_MANIFEST, LAYOUT_MANIFEST, TAJWEED_MANIFEST, SEARCH_MANIFEST,
                 ADHKAR_MANIFEST, *(source[0] for source in HADITH_SOURCES),
+                TAFSIR_MANIFEST, NAWAWI_MANIFEST, NAMES_MANIFEST, TAHARA_MANIFEST,
                 FONT_MANIFEST):
         m = json.loads((root / rel).read_text(encoding="utf-8"))
         datasets.append({

@@ -2,6 +2,7 @@
 /// Everything is off until the user turns it on.
 library;
 
+import '../fasting.dart';
 import 'dart:convert';
 
 import '../prayer/prayer_kind.dart';
@@ -298,6 +299,12 @@ class AdhkarNudge {
   }
 }
 
+/// The iqama's minutes after the adhan when the user has set none.
+const int kDefaultIqamaMinutes = 15;
+
+/// How many sums the Fajr alarm can ask. Zero turns them off.
+const List<int> kFajrQuestionChoices = [0, 1, 3, 5];
+
 class ReminderSettings {
   const ReminderSettings({
     this.prayers = const {},
@@ -311,6 +318,8 @@ class ReminderSettings {
     this.alarmClock = false,
     this.adhanVolume = 100,
     this.stopOnVolume = false,
+    this.fasting = const {},
+    this.fajrQuestions = 0,
   });
 
   final Map<PrayerKind, PrayerAlert> prayers;
@@ -338,6 +347,12 @@ class ReminderSettings {
   /// Whether a press of either volume key silences the adhan.
   final bool stopOnVolume;
 
+  /// The fasts to be reminded of the evening before.
+  final Set<FastKind> fasting;
+
+  /// Sums the Fajr alarm asks before it stops: one of [kFajrQuestionChoices].
+  final int fajrQuestions;
+
   PrayerAlert alert(PrayerKind kind) => prayers[kind] ?? const PrayerAlert();
 
   /// Whether anything at all would be scheduled.
@@ -348,6 +363,7 @@ class ReminderSettings {
       sleep.on ||
       askAfterPrayer ||
       afterPrayerOn ||
+      fasting.isNotEmpty ||
       custom.any((c) => c.on);
 
   ReminderSettings copyWith({
@@ -362,6 +378,8 @@ class ReminderSettings {
     bool? alarmClock,
     int? Function()? adhanVolume,
     bool? stopOnVolume,
+    Set<FastKind>? fasting,
+    int? fajrQuestions,
   }) => ReminderSettings(
     prayers: prayers ?? this.prayers,
     morning: morning ?? this.morning,
@@ -374,6 +392,8 @@ class ReminderSettings {
     alarmClock: alarmClock ?? this.alarmClock,
     adhanVolume: adhanVolume == null ? this.adhanVolume : adhanVolume(),
     stopOnVolume: stopOnVolume ?? this.stopOnVolume,
+    fasting: fasting ?? this.fasting,
+    fajrQuestions: fajrQuestions ?? this.fajrQuestions,
   );
 
   String encode() => jsonEncode({
@@ -391,6 +411,8 @@ class ReminderSettings {
     'alarmClock': alarmClock,
     'adhanVolume': adhanVolume,
     'stopOnVolume': stopOnVolume,
+    'fasting': [for (final kind in fasting) kind.name],
+    'fajrQuestions': fajrQuestions,
   });
 
   /// Damaged or missing data gives the all-off defaults.
@@ -422,6 +444,13 @@ class ReminderSettings {
             ? j['adhanVolume'] as int?
             : d.adhanVolume,
         stopOnVolume: j['stopOnVolume'] == true,
+        fasting: {
+          for (final name in j['fasting'] as List? ?? const [])
+            ?FastKind.values.asNameMap()[name],
+        },
+        fajrQuestions: kFajrQuestionChoices.contains(j['fajrQuestions'])
+            ? j['fajrQuestions'] as int
+            : 0,
       );
     } on FormatException {
       return const ReminderSettings();

@@ -1,0 +1,41 @@
+{
+  "dataset_id": "audio-adhan-khalaf",
+  "title": "Adhan recordings by Ahmed Khalaf (athan 1, athan 2, Fajr)",
+  "original_url": "https://github.com/nandxorandor/Athan/tree/ad2bf1799add51cca4aaf1f123b1c212378c7786/app/src/main/assets/athan",
+  "retrieved_at": "2026-12-28",
+  "files": [
+    {
+      "file_identity": "android/app/src/main/res/raw/adhan_khalaf_1.mp3",
+      "source_name": "Developer_Athan-1.mp3",
+      "sha256": "ad062dce5e57e8d5dca8a7f2dd6f2996bffe2e360f8d7869fe9b50a93b2694ff",
+      "bytes": 1736350,
+      "source_git_blob": "382bfdd14010d7fe22091b6c910f46427d1ff0d5"
+    },
+    {
+      "file_identity": "android/app/src/main/res/raw/adhan_khalaf_2.mp3",
+      "source_name": "Developer_Athan-2.mp3",
+      "sha256": "4ae8ed27854984a79384f73b4eb7fd5bca88663cc43eb8f439b17688ba30f37b",
+      "bytes": 1586563,
+      "source_git_blob": "a9f3ee8a5c2363a288dfb57e2771a7959f0f90be"
+    },
+    {
+      "file_identity": "android/app/src/main/res/raw/adhan_khalaf_fajr.mp3",
+      "source_name": "Developer_Athan-3_Fajr.mp3",
+      "sha256": "5dc06c1a9ce25a7303adc947ad49caf3ebb7bb8bbea298a97c9bfb234e212411",
+      "bytes": 1194413,
+      "source_git_blob": "0282b37bbb4eb07a598798cff126a4422f25b179"
+    }
+  ],
+  "modifications": "Renamed, and the level brought to about -14 LUFS.",
+  "license": {
+    "name": "CC BY 4.0",
+    "url": "https://creativecommons.org/licenses/by/4.0/",
+    "attribution_required": "Recorded by Ahmed Khalaf (nandxorandor).",
+    "redistribution_uncertain": false
+  },
+  "review_state": {
+    "status": "approved_owner",
+    "approved_at": "2026-12-28",
+    "notes": "The author's README says these three are theirs under CC BY 4.0. The owner asked for them and has not listened yet."
+  }
+}

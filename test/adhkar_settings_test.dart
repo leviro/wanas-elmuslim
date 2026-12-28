@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wanasmuslim/data/app_settings.dart';
 import 'package:wanasmuslim/features/adhkar/adhkar_category_screen.dart';
 import 'package:wanasmuslim/features/adhkar/adhkar_home_screen.dart';
+import 'package:wanasmuslim/features/adhkar/dhikr_text.dart';
 import 'package:wanasmuslim/features/journey/journey_screen.dart';
 import 'package:wanasmuslim/features/settings/settings_screen.dart';
 
@@ -49,7 +50,7 @@ void main() {
       () => services.user.dhikrCounts(DateTime(2026, 12, 25)),
     );
     expect(counts?[firstItem.id], 3);
-    expect(find.text('٢ من ١٣'), findsOneWidget);
+    expect(find.text('٢ من ١٥'), findsOneWidget);
   });
 
   testWidgets('a favourite appears in the favourites section', (tester) async {
@@ -75,7 +76,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('المفضلة'), findsOneWidget);
-    expect(find.text(itemText), findsOneWidget);
+    // It quotes the Quran, which is drawn from the mushaf's words.
+    expect(
+      find.byWidgetPredicate((w) => w is DhikrText && w.text == itemText),
+      findsOneWidget,
+    );
   });
 
   testWidgets('theme switch persists', (tester) async {

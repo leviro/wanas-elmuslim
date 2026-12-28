@@ -28,9 +28,9 @@
   "review_state": {
     "status": "approved_owner",
     "approved_at": "2026-12-25",
-    "notes": "Reviewed and approved by the owner. No independent scholarly review exists.",
+    "notes": "Reviewed and approved by the owner. No independent scholarly review exists. On 2026-12-28 the owner asked for separate morning and evening sets, separate surahs and counts that match the text (content/edits/adhkar.json); the result is not yet reviewed in the app.",
     "seed_category_mapping": {
-      "morning_evening": "أذكار الصباح والمساء (block id 1 — combined morning+evening in source; NOT split, no inference)",
+      "morning_evening": "block id 1, split by content/edits/adhkar.json into morning (id 1) and evening (id 1001)",
       "before_sleep": "أذكار النوم (block id 2)",
       "on_waking": "أذكار الاستيقاظ من النوم (block id 3)",
       "after_prayer": "الأذكار بعد السلام من الصلاة"

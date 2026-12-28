@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_sky_afternoon"
+    android:baselineAligned="false"
+    android:gravity="center_vertical"
+    android:layoutDirection="rtl"
+    android:orientation="horizontal"
+    android:paddingStart="14dp"
+    android:paddingEnd="14dp">
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView android:id="@+id/next_name" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="العصر" android:textColor="#0E1D3A" android:textSize="18sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" />
+
+        <TextView android:id="@+id/next_time" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="٢:٣٩ م" android:textColor="#6E2C0B" android:textSize="13sp" android:maxLines="1" android:includeFontPadding="false" android:paddingTop="3dp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1.2"
+        android:gravity="center_horizontal"
+        android:orientation="vertical">
+
+        <TextView android:id="@+id/countdown_label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/widget_to_adhan" android:textColor="#0E1D3A" android:textSize="11sp" android:maxLines="1" android:includeFontPadding="false" />
+
+        <Chronometer android:id="@+id/countdown" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#0E1D3A" android:textSize="20sp" android:textStyle="bold" android:includeFontPadding="false" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:gravity="end"
+        android:orientation="vertical">
+
+        <TextView android:id="@+id/iqama_label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/widget_iqama_label" android:textColor="#0E1D3A" android:textSize="11sp" android:maxLines="1" android:includeFontPadding="false" />
+
+        <TextView android:id="@+id/iqama_time" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="٢:٥٤ م" android:textColor="#0E1D3A" android:textSize="15sp" android:textStyle="bold" android:maxLines="1" android:includeFontPadding="false" android:paddingTop="3dp" />
+    </LinearLayout>
+</LinearLayout>

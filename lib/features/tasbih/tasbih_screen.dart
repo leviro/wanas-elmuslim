@@ -17,7 +17,10 @@ import '../../theme/app_theme.dart';
 import '../adhkar/adhkar_ring.dart';
 import '../wird/wird_format.dart';
 import 'dhikr_hadiths_screen.dart';
+import 'guided_session_screen.dart';
+import 'pace.dart';
 import 'tasbih_logic.dart';
+import 'tasbih_templates.dart';
 
 class TasbihScreen extends StatefulWidget {
   const TasbihScreen({super.key, this.phrase});
@@ -40,8 +43,16 @@ class _TasbihScreenState extends State<TasbihScreen> {
   Timer? _clock;
   int _seconds = 0;
 
+  /// Counts by itself while running.
+  Timer? _auto;
+
   /// Length of the countdown. Zero counts up instead.
   int _minutes = 0;
+
+  /// The set being counted, the step it is on and how far that step is.
+  TasbihTemplate? _template;
+  int _step = 0;
+  int _done = 0;
 
   int get _count => _counts[_phrase?.id] ?? 0;
 
@@ -57,8 +68,15 @@ class _TasbihScreenState extends State<TasbihScreen> {
     _load();
   }
 
+  bool get _buzzes => _scope?.user.setting(kTasbihVibrationSettingKey) != 'off';
+
+  void _buzz(Future<void> Function() feel) {
+    if (_buzzes) feel().ignore();
+  }
+
   @override
   void dispose() {
+    _stopAuto();
     _stopClock();
     _scope?.user.removeListener(_load);
     super.dispose();
@@ -85,10 +103,15 @@ class _TasbihScreenState extends State<TasbihScreen> {
     });
   }
 
-  Future<void> _tap() async {
+  /// Counts one. True when that completed a round or the set.
+  Future<bool> _tap() async {
     final scope = _scope;
-    if (scope == null) return;
-    playTick().ignore();
+    if (scope == null) return false;
+    if (scope.user.setting(kTasbihSoundSettingKey) == 'off') {
+      _buzz(HapticFeedback.lightImpact);
+    } else {
+      playTick(vibrate: _buzzes).ignore();
+    }
     _startClock();
     final id = _phrase!.id;
     final next = await scope.user.tickDhikr(
@@ -96,12 +119,139 @@ class _TasbihScreenState extends State<TasbihScreen> {
       scope.clock(),
       kTasbihMaxTarget,
     );
-    if (!mounted) return;
-    final limit = _target.count;
+    if (!mounted) return false;
     setState(() => _counts = {..._counts, id: next});
-    if (limit != null && next % limit == 0) {
-      HapticFeedback.heavyImpact().ignore();
+    if (_template != null) {
+      _advance();
+      return _template == null;
     }
+    final limit = _target.count;
+    if (limit != null && next % limit == 0) {
+      _buzz(HapticFeedback.heavyImpact);
+      return true;
+    }
+    return false;
+  }
+
+  Future<void> _startAuto() async {
+    final pace = await choosePace(
+      context,
+      user: _scope!.user,
+      phrase: _phrase!,
+    );
+    if (pace == null || !mounted) return;
+    keepScreenOn(true);
+    setState(() {
+      _auto = Timer.periodic(
+        Duration(milliseconds: (pace * 1000).round()),
+        (_) => _autoTick(),
+      );
+    });
+  }
+
+  Future<void> _autoTick() async {
+    // Left behind another screen or app, it stops counting.
+    final state = WidgetsBinding.instance.lifecycleState;
+    if ((state != null && state != AppLifecycleState.resumed) ||
+        !(ModalRoute.of(context)?.isCurrent ?? true)) {
+      setState(_stopAuto);
+      return;
+    }
+    if (await _tap() && mounted) setState(_stopAuto);
+  }
+
+  void _stopAuto() {
+    if (_auto == null) return;
+    _auto!.cancel();
+    _auto = null;
+    keepScreenOn(false);
+  }
+
+  Future<void> _toggleVibration() async {
+    await _scope!.user.setSetting(
+      kTasbihVibrationSettingKey,
+      _buzzes ? 'off' : 'on',
+    );
+    if (mounted) setState(() {});
+  }
+
+  /// Counts one towards the running step, moving on when it is complete.
+  void _advance() {
+    final template = _template!;
+    final (_, count) = template.steps[_step];
+    if (_done + 1 < count) {
+      setState(() => _done++);
+      return;
+    }
+    _buzz(HapticFeedback.heavyImpact);
+    if (_step + 1 < template.steps.length) {
+      setState(() {
+        _step++;
+        _done = 0;
+        _phrase = template.steps[_step].$1;
+      });
+      return;
+    }
+    setState(_endTemplate);
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text('تمّ ورد ${template.name}')));
+  }
+
+  void _endTemplate() {
+    _template = null;
+    _step = 0;
+    _done = 0;
+  }
+
+  Future<void> _chooseTemplate() async {
+    final chosen = await showModalBottomSheet<TasbihTemplate>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (sheet) => ListView(
+        shrinkWrap: true,
+        padding: const EdgeInsets.only(bottom: 16),
+        children: [
+          for (final template in kTasbihTemplates)
+            ListTile(
+              title: Text(template.name),
+              subtitle: Text(
+                [
+                  for (final (phrase, count) in template.steps)
+                    '${phrase.label} ${arabicDigits(count)}',
+                ].join('، '),
+              ),
+              onTap: () => Navigator.of(sheet).pop(template),
+            ),
+        ],
+      ),
+    );
+    if (chosen == null || !mounted) return;
+    setState(() {
+      _stopAuto();
+      _template = chosen;
+      _step = 0;
+      _done = 0;
+      _phrase = chosen.steps.first.$1;
+    });
+  }
+
+  void _openGuided() {
+    setState(_stopAuto);
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => GuidedSessionScreen(phrase: _phrase!),
+      ),
+    );
+  }
+
+  Future<void> _toggleSound() async {
+    final user = _scope!.user;
+    final muted = user.setting(kTasbihSoundSettingKey) == 'off';
+    await user.setSetting(kTasbihSoundSettingKey, muted ? 'on' : 'off');
+    if (mounted) setState(() {});
   }
 
   void _startClock() {
@@ -127,7 +277,7 @@ class _TasbihScreenState extends State<TasbihScreen> {
     final minutes = _minutes;
     _stopClock();
     setState(() => _seconds = 0);
-    HapticFeedback.vibrate().ignore();
+    _buzz(HapticFeedback.vibrate);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('انتهى المؤقت: ${arabicDigits(minutes)} دقائق')),
     );
@@ -145,8 +295,12 @@ class _TasbihScreenState extends State<TasbihScreen> {
 
   Future<void> _selectPhrase(TasbihPhrase phrase) async {
     final scope = _scope;
-    if (scope == null || phrase == _phrase) return;
-    setState(() => _phrase = phrase);
+    if (scope == null || (phrase == _phrase && _template == null)) return;
+    setState(() {
+      _stopAuto();
+      _endTemplate();
+      _phrase = phrase;
+    });
     await scope.user.setSetting(kTasbihPhraseSettingKey, phrase.name);
   }
 
@@ -197,6 +351,7 @@ class _TasbihScreenState extends State<TasbihScreen> {
     if (!mounted) return;
     _stopClock();
     setState(() {
+      _stopAuto();
       _counts = {..._counts}..remove(phrase.id);
       _seconds = 0;
     });
@@ -204,21 +359,71 @@ class _TasbihScreenState extends State<TasbihScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final snapshot = computeTasbihSnapshot(todayTotal: _count, target: _target);
+    final step = _template?.steps[_step];
+    final limit = step == null ? _target.count : step.$2;
+    final snapshot = step == null
+        ? computeTasbihSnapshot(todayTotal: _count, target: _target)
+        : TasbihSnapshot(
+            todayTotal: _count,
+            displayCount: _done,
+            rounds: 0,
+            ringProgress: _done / step.$2,
+            justCompletedRound: false,
+          );
+    final muted = _scope?.user.setting(kTasbihSoundSettingKey) == 'off';
+    Widget tapArea() => Stack(
+      fit: StackFit.expand,
+      children: [
+        _TasbihTapArea(snapshot: snapshot, limit: limit, onTap: _tap),
+        PositionedDirectional(
+          top: 8,
+          end: 8,
+          child: Column(
+            children: [
+              IconButton(
+                tooltip: muted ? 'تشغيل صوت العدّ' : 'كتم صوت العدّ',
+                icon: Icon(
+                  muted ? Icons.volume_off_rounded : Icons.volume_up_rounded,
+                  color: AppColors.of(context).muted,
+                ),
+                onPressed: _toggleSound,
+              ),
+              IconButton(
+                tooltip: _buzzes ? 'إيقاف الهزاز' : 'تشغيل الهزاز',
+                icon: Icon(
+                  _buzzes ? Icons.vibration_rounded : Icons.mobile_off_rounded,
+                  color: AppColors.of(context).muted,
+                ),
+                onPressed: _toggleVibration,
+              ),
+            ],
+          ),
+        ),
+        PositionedDirectional(
+          top: 8,
+          start: 8,
+          child: _auto == null
+              ? IconButton(
+                  tooltip: 'العدّ بالوقت',
+                  icon: Icon(
+                    Icons.av_timer_rounded,
+                    color: AppColors.of(context).muted,
+                  ),
+                  onPressed: _startAuto,
+                )
+              : IconButton.filled(
+                  tooltip: 'إيقاف العدّ بالوقت',
+                  icon: const Icon(Icons.stop_rounded),
+                  onPressed: () => setState(_stopAuto),
+                ),
+        ),
+      ],
+    );
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('السبحة'),
         actions: [
-          IconButton(
-            tooltip: 'فضل الذكر',
-            icon: const Icon(Icons.auto_stories_rounded),
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => const DhikrHadithsScreen(),
-              ),
-            ),
-          ),
           IconButton(
             tooltip: 'سجل الشهور',
             icon: const Icon(Icons.bar_chart_rounded),
@@ -241,7 +446,10 @@ class _TasbihScreenState extends State<TasbihScreen> {
               top: false,
               child: LayoutBuilder(
                 builder: (context, constraints) {
-                  final compactHeight = constraints.maxHeight < 480;
+                  // Short screens, and large text, scroll instead of squeezing.
+                  final compactHeight =
+                      constraints.maxHeight < 560 ||
+                      MediaQuery.textScalerOf(context).scale(10) > 12;
                   final content = Padding(
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
                     child: Column(
@@ -250,38 +458,62 @@ class _TasbihScreenState extends State<TasbihScreen> {
                         _PhraseSelector(
                           selected: _phrase!,
                           onSelected: _selectPhrase,
+                          onTemplates: _chooseTemplate,
+                          onGuided: _openGuided,
                         ),
                         const SizedBox(height: 8),
-                        _TargetSelector(
-                          selected: _target,
-                          onSelected: _selectTarget,
-                        ),
-                        const SizedBox(height: 12),
-                        if (compactHeight)
-                          SizedBox(
-                            height: 220,
-                            child: _TasbihTapArea(
-                              snapshot: snapshot,
-                              target: _target,
-                              onTap: _tap,
+                        if (_template case final template?)
+                          Card(
+                            child: ListTile(
+                              dense: true,
+                              title: Text(template.name),
+                              subtitle: Text(
+                                'الخطوة ${arabicDigits(_step + 1)} من '
+                                '${arabicDigits(template.steps.length)}',
+                              ),
+                              trailing: TextButton(
+                                onPressed: () => setState(_endTemplate),
+                                child: const Text('إنهاء'),
+                              ),
                             ),
                           )
                         else
-                          Expanded(
-                            child: _TasbihTapArea(
-                              snapshot: snapshot,
-                              target: _target,
-                              onTap: _tap,
-                            ),
+                          _TargetSelector(
+                            selected: _target,
+                            onSelected: _selectTarget,
                           ),
                         const SizedBox(height: 12),
+                        if (compactHeight)
+                          SizedBox(height: 220, child: tapArea())
+                        else
+                          Expanded(child: tapArea()),
+                        const SizedBox(height: 12),
                         _TasbihStatsRow(
-                          snapshot: snapshot,
-                          target: _target,
+                          rounds: limit == null || step != null
+                              ? '—'
+                              : arabicDigits(snapshot.rounds),
                           allToday: tasbihTotal(_counts),
                           seconds: _seconds,
                           minutes: _minutes,
                           onTimer: _setTimer,
+                        ),
+                        const SizedBox(height: 8),
+                        Card(
+                          child: ListTile(
+                            dense: true,
+                            leading: Icon(
+                              Icons.auto_stories_rounded,
+                              color: AppColors.of(context).accent,
+                            ),
+                            title: const Text('فضل الذكر'),
+                            subtitle: const Text('من صحيحَي البخاري ومسلم'),
+                            trailing: const Icon(Icons.chevron_right_rounded),
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => const DhikrHadithsScreen(),
+                              ),
+                            ),
+                          ),
                         ),
                       ],
                     ),
@@ -298,10 +530,17 @@ class _TasbihScreenState extends State<TasbihScreen> {
 }
 
 class _PhraseSelector extends StatefulWidget {
-  const _PhraseSelector({required this.selected, required this.onSelected});
+  const _PhraseSelector({
+    required this.selected,
+    required this.onSelected,
+    required this.onTemplates,
+    required this.onGuided,
+  });
 
   final TasbihPhrase selected;
   final ValueChanged<TasbihPhrase> onSelected;
+  final VoidCallback onTemplates;
+  final VoidCallback onGuided;
 
   @override
   State<_PhraseSelector> createState() => _PhraseSelectorState();
@@ -325,6 +564,22 @@ class _PhraseSelectorState extends State<_PhraseSelector> {
     scrollDirection: Axis.horizontal,
     child: Row(
       children: [
+        Padding(
+          padding: const EdgeInsetsDirectional.only(end: 8),
+          child: ActionChip(
+            avatar: const Icon(Icons.playlist_play_rounded, size: 18),
+            label: const Text('أوراد'),
+            onPressed: widget.onTemplates,
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsetsDirectional.only(end: 8),
+          child: ActionChip(
+            avatar: const Icon(Icons.record_voice_over_outlined, size: 18),
+            label: const Text('اذكر معي'),
+            onPressed: widget.onGuided,
+          ),
+        ),
         for (final phrase in TasbihPhrase.values)
           Padding(
             key: phrase == widget.selected ? _selectedKey : null,
@@ -420,12 +675,14 @@ class _TargetSelector extends StatelessWidget {
 class _TasbihTapArea extends StatelessWidget {
   const _TasbihTapArea({
     required this.snapshot,
-    required this.target,
+    required this.limit,
     required this.onTap,
   });
 
   final TasbihSnapshot snapshot;
-  final TasbihTarget target;
+
+  /// What is being counted up to, or null for open counting.
+  final int? limit;
   final VoidCallback onTap;
 
   @override
@@ -433,7 +690,7 @@ class _TasbihTapArea extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final extra = AppColors.of(context);
-    final limit = target.count;
+    final limit = this.limit;
     final subLabel = limit == null ? 'عدّ مفتوح' : 'من ${arabicDigits(limit)}';
 
     return TactilePress(
@@ -561,16 +818,14 @@ class _TasbihTapArea extends StatelessWidget {
 
 class _TasbihStatsRow extends StatelessWidget {
   const _TasbihStatsRow({
-    required this.snapshot,
-    required this.target,
+    required this.rounds,
     required this.allToday,
     required this.seconds,
     required this.minutes,
     required this.onTimer,
   });
 
-  final TasbihSnapshot snapshot;
-  final TasbihTarget target;
+  final String rounds;
   final int allToday;
   final int seconds;
   final int minutes;
@@ -636,12 +891,7 @@ class _TasbihStatsRow extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(
-            child: statTile(
-              'الدورات',
-              target.count == null ? '—' : arabicDigits(snapshot.rounds),
-            ),
-          ),
+          Expanded(child: statTile('الدورات', rounds)),
           const SizedBox(width: 8),
           Expanded(child: statTile('إجمالي اليوم', arabicDigits(allToday))),
           const SizedBox(width: 8),

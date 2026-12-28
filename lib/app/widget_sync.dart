@@ -30,6 +30,15 @@ String widgetSchedule(
   Map<String, Object> tasks = const {},
 }) {
   final config = user.prayerConfig;
+  final reminders = user.reminders;
+  // The user's iqama for this prayer, else the app's usual one.
+  DateTime iqama(PrayerKind kind, DateTime adhan) {
+    final minutes = reminders.alert(kind).iqamaMinutes;
+    return adhan.add(
+      Duration(minutes: minutes > 0 ? minutes : kDefaultIqamaMinutes),
+    );
+  }
+
   final days = <Map<String, Object>>[];
   final skies = <Map<String, Object>>[];
   // Yesterday too: its evening sky is still up after midnight.
@@ -49,6 +58,8 @@ String widgetSchedule(
               'name': kind.arabicName,
               'time': formatPrayerTime(day.times[kind]!),
               'at': day.times[kind]!.millisecondsSinceEpoch,
+              'iqamaTime': formatPrayerTime(iqama(kind, day.times[kind]!)),
+              'iqama': iqama(kind, day.times[kind]!).millisecondsSinceEpoch,
             },
       ],
     });
@@ -80,6 +91,8 @@ String widgetSchedule(
 /// the app already knows about today; the widget adds later ticks itself.
 Future<Map<String, Object>> widgetTasks(UserStore user, DateTime now) async {
   final days = <String, Object>{};
+  // The hadith moves on only as days are ticked, so the week shows today's.
+  final nawawi = await user.dueNawawi(now);
   for (var offset = 0; offset < 7; offset++) {
     final day = DateTime(now.year, now.month, now.day + offset);
     final wirds = await user.wirds(day);
@@ -89,6 +102,7 @@ Future<Map<String, Object>> widgetTasks(UserStore user, DateTime now) async {
       wirds: wirds,
       reminders: user.reminders,
       day: day,
+      nawawi: nawawi,
     );
     final done = offset == 0
         ? await doneTasks(user, items, wirds, day)

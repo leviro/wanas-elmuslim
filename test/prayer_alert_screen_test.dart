@@ -8,8 +8,10 @@ import 'package:wanasmuslim/data/reminders/notification_service.dart';
 import 'package:wanasmuslim/data/reminders/reminder_plan.dart';
 import 'package:wanasmuslim/data/reminders/reminder_settings.dart';
 import 'package:wanasmuslim/features/prayer/prayer_alert_screen.dart';
+import 'package:wanasmuslim/features/settings/permissions.dart';
 import 'package:wanasmuslim/features/prayer/prayer_screen.dart';
 import 'package:wanasmuslim/features/reminders/reminders_screen.dart';
+import 'package:wanasmuslim/features/settings/settings_screen.dart';
 
 import 'support.dart';
 
@@ -61,6 +63,10 @@ class _FakeAdhanBackend implements AdhanBackend {
   int pickCalls = 0;
 
   bool reciter = false;
+  bool silent = false;
+
+  @override
+  Future<bool> phoneSilent() async => silent;
 
   @override
   Future<bool> hasDhikrVoice() async => false;
@@ -278,7 +284,7 @@ void main() {
     );
 
     expect(
-      find.text('يمكنك إضافة تسجيل لأذان الفجر من هاتفك.'),
+      find.text('اختر أذان الفجر لأحمد خلف، أو أضف تسجيلاً من هاتفك.'),
       findsOneWidget,
     );
     expect(find.text('الأذان المرفق'), findsOneWidget);
@@ -309,7 +315,7 @@ void main() {
       const PrayerAlertScreen(kind: PrayerKind.fajr),
     );
     await _scrollTo(tester, find.text('أذان الشيخ حسام حسنين'));
-    expect(find.text('يمكنك إضافة تسجيل لأذان الفجر من هاتفك.'), findsNothing);
+    expect(find.text('اختر أذان الفجر لأحمد خلف، أو أضف تسجيلاً من هاتفك.'), findsNothing);
 
     // The other bundled adhan and a file from the phone are choices too.
     await tester.tap(find.text('أذان الشيخ حسام حسنين'));
@@ -326,6 +332,31 @@ void main() {
     );
   });
 
+  testWidgets('the muezzins are offered, the Fajr one for Fajr only', (
+    tester,
+  ) async {
+    final services = await _openWithFakes(tester, _FakeAdhanBackend());
+    await pumpScreen(
+      tester,
+      services,
+      const PrayerAlertScreen(kind: PrayerKind.dhuhr),
+    );
+    await _scrollTo(tester, find.text('الأذان المرفق'));
+    await tester.tap(find.text('الأذان المرفق'));
+    await tester.pumpAndSettle();
+    expect(find.text('أذان الفجر لأحمد خلف'), findsNothing);
+    expect(find.text('أذان المسجد النبوي'), findsOneWidget);
+    await tester.tap(find.text('أذان أحمد خلف ٢'));
+    await tester.pumpAndSettle();
+    expect(
+      services.user.reminders
+          .alert(PrayerKind.dhuhr)
+          .style(AlertEvent.adhan)
+          .sound,
+      'raw:adhan_khalaf_2',
+    );
+  });
+
   testWidgets('test and stop use the fake adhan backend', (tester) async {
     final adhan = _FakeAdhanBackend();
     final services = await _openWithFakes(tester, adhan);
@@ -335,7 +366,7 @@ void main() {
       const PrayerAlertScreen(kind: PrayerKind.maghrib),
     );
 
-    expect(find.text('يمكنك إضافة تسجيل لأذان الفجر من هاتفك.'), findsNothing);
+    expect(find.text('اختر أذان الفجر لأحمد خلف، أو أضف تسجيلاً من هاتفك.'), findsNothing);
     await _scrollTo(tester, find.text('تجربة').first);
 
     await tester.tap(find.text('تجربة').first);
@@ -366,7 +397,50 @@ void main() {
     expect(find.text('اختر ملفاً من الهاتف'), findsNothing);
   });
 
-  testWidgets('permission rows show and request with a fake backend', (
+  testWidgets('a silent phone is named where the alert stays quiet', (
+    tester,
+  ) async {
+    final adhan = _FakeAdhanBackend()..silent = true;
+    final services = await _openWithFakes(tester, adhan);
+    await pumpScreen(
+      tester,
+      services,
+      const PrayerAlertScreen(kind: PrayerKind.fajr),
+    );
+
+    const hint = 'هاتفك على الصامت الآن، فلن تسمع هذا التنبيه.';
+    // The adhan rings on a silent phone by default, so nothing is said.
+    expect(find.text(hint), findsNothing);
+    await _scrollTo(tester, find.text('قبل الأذان'));
+    await tester.tap(
+      find.descendant(
+        of: find.ancestor(
+          of: find.text('قبل الأذان'),
+          matching: find.byType(Row),
+        ),
+        matching: find.byType(Switch),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _scrollTo(tester, find.text(hint));
+    expect(find.text(hint), findsOneWidget);
+  });
+
+  testWidgets('settings says what is missing and opens the list', (
+    tester,
+  ) async {
+    final adhan = _FakeAdhanBackend()
+      ..missingPermissions = <AdhanPermission>{AdhanPermission.overlay};
+    final services = await _openWithFakes(tester, adhan);
+    await pumpScreen(tester, services, const SettingsScreen());
+
+    await tester.tap(find.textContaining('غير مفعّل'));
+    await tester.pumpAndSettle();
+    expect(find.byType(PermissionsScreen), findsOneWidget);
+    expect(find.text('الظهور فوق التطبيقات'), findsOneWidget);
+  });
+
+  testWidgets('a missing permission leads to the list that grants it', (
     tester,
   ) async {
     final adhan = _FakeAdhanBackend()
@@ -382,30 +456,33 @@ void main() {
       const PrayerAlertScreen(kind: PrayerKind.fajr),
     );
 
-    await _scrollTo(tester, find.text('السماح بالعمل في الخلفية'));
-    expect(find.text('السماح بالظهور فوق التطبيقات'), findsOneWidget);
-    expect(find.text('السماح بالظهور على شاشة القفل'), findsOneWidget);
-    expect(find.text('السماح بالعمل في الخلفية'), findsOneWidget);
+    const notice = 'ينقص إذن حتى يعمل الأذان كما ينبغي.';
+    await _scrollTo(tester, find.text(notice));
+    await tester.tap(find.text(notice));
+    await tester.pumpAndSettle();
+    expect(find.byType(PermissionsScreen), findsOneWidget);
+    expect(find.text('الظهور فوق التطبيقات'), findsOneWidget);
+    expect(find.text('الظهور على شاشة القفل'), findsOneWidget);
+    expect(find.text('العمل في الخلفية'), findsOneWidget);
 
     final Finder overlayRow = find.ancestor(
-      of: find.text('السماح بالظهور فوق التطبيقات'),
-      matching: find.byType(Row),
+      of: find.text('الظهور فوق التطبيقات'),
+      matching: find.byType(ListTile),
     );
     await tester.tap(
-      find.descendant(of: overlayRow, matching: find.text('السماح')),
+      find.descendant(of: overlayRow, matching: find.text('سماح')),
     );
     await tester.pumpAndSettle();
     expect(adhan.requested, contains(AdhanPermission.overlay));
   });
 
-  testWidgets('overlay rows hide when no active style uses a popup', (
+  testWidgets('no notice when only an unused window is not allowed', (
     tester,
   ) async {
     final adhan = _FakeAdhanBackend()
       ..missingPermissions = <AdhanPermission>{
         AdhanPermission.overlay,
         AdhanPermission.fullScreen,
-        AdhanPermission.battery,
       };
     final services = await _openWithFakes(tester, adhan);
     await tester.runAsync(
@@ -425,10 +502,10 @@ void main() {
       const PrayerAlertScreen(kind: PrayerKind.fajr),
     );
 
-    await _scrollTo(tester, find.text('السماح بالعمل في الخلفية'));
-    expect(find.text('السماح بالظهور فوق التطبيقات'), findsNothing);
-    expect(find.text('السماح بالظهور على شاشة القفل'), findsNothing);
-    expect(find.text('السماح بالعمل في الخلفية'), findsOneWidget);
+    await _scrollTo(tester, find.text('الإقامة'));
+    await tester.drag(find.byType(ListView), const Offset(0, -600));
+    await tester.pumpAndSettle();
+    expect(find.byType(PermissionsNotice), findsNothing);
   });
 
   testWidgets('turning a section on requests notification permission', (

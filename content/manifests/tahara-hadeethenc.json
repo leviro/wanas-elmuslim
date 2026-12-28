@@ -1,0 +1,27 @@
+{
+  "dataset_id": "tahara-hadeethenc",
+  "title": "أحاديث الطهارة بشرحها (موسوعة الأحاديث النبوية، الإصدار 2)",
+  "original_url": "https://hadeethenc.com/ar/home",
+  "upstream_file": "https://hadeethenc.com/ar/browse/download/ar/sqlite",
+  "upstream_sha256": "1d5a2b5e89c07903550883af37a29f720e291eb8ca1ab28121bb0e7437fb6c70",
+  "retrieved_at": "2026-12-28",
+  "file_identity": "content/sources/tahara/hadeethenc-tahara.json",
+  "sha256": "31c0250f731696195b19ce521c5a0036978bb3121ff362cf36e43ac81074707a",
+  "bytes": 38672,
+  "serialization": "14 rows copied from the same Arabic SQLite file as the Forty, fields unchanged, grouped by what they teach and for whom.",
+  "license": {
+    "name": "HadeethEnc terms of republication",
+    "url": "https://hadeethenc.com/ar/home",
+    "attribution_required": "موسوعة الأحاديث النبوية HadeethEnc.com، الإصدار 2",
+    "redistribution_uncertain": false,
+    "terms": "Republish without change, addition or removal; credit the publisher and HadeethEnc.com; state the version; report remarks to HadeethEnc.com; follow new versions; no unsuitable advertisements."
+  },
+  "content_flags": {
+    "selection": "Chosen by the developer from the chapters of washing, menstruation and the fitrah."
+  },
+  "review_state": {
+    "status": "approved_owner",
+    "approved_at": "2026-12-28",
+    "notes": "Added at the owner's request; not yet reviewed in the app."
+  }
+}

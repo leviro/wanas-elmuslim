@@ -452,6 +452,19 @@ class UserStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// On how many days [item] was ticked from [from] (`yyyy-mm-dd`, empty for
+  /// ever) up to, not including, [before].
+  Future<int> checkedDays(
+    String item, {
+    required String from,
+    required DateTime before,
+  }) async => Sqflite.firstIntValue(
+    await _db.rawQuery(
+      'SELECT COUNT(*) FROM checks WHERE item = ? AND day >= ? AND day < ?',
+      [item, from, formatLocalDay(before)],
+    ),
+  )!;
+
   /// Tells the screens to read again, after the home screen widget wrote to
   /// the database itself.
   void refresh() => notifyListeners();
@@ -663,6 +676,14 @@ class UserStore extends ChangeNotifier {
   };
 
   /// Repetitions of [id] counted from [from] through [to].
+  /// Everything ever counted on the sebha, whatever the phrase.
+  Future<int> sebhaTotal() async => Sqflite.firstIntValue(
+    await _db.rawQuery(
+      "SELECT COALESCE(SUM(count), 0) FROM dhikr_counts "
+      "WHERE dhikr_id = 'tasbih' OR dhikr_id LIKE 'tasbih:%'",
+    ),
+  )!;
+
   Future<int> dhikrSum(String id, DateTime from, DateTime to) async =>
       Sqflite.firstIntValue(
         await _db.rawQuery(
@@ -711,6 +732,26 @@ class UserStore extends ChangeNotifier {
     });
     notifyListeners();
     return result;
+  }
+
+  /// Adds [amount] repetitions counted elsewhere, such as in a guided
+  /// session.
+  Future<void> addDhikr(String id, DateTime day, int amount) async {
+    if (amount <= 0) return;
+    final key = formatLocalDay(day);
+    await _db.transaction((txn) async {
+      await txn.rawInsert(
+        'INSERT INTO dhikr_counts (dhikr_id, day, count) VALUES (?, ?, ?) '
+        'ON CONFLICT(dhikr_id, day) DO UPDATE SET count = count + ?',
+        [id, key, amount, amount],
+      );
+      await txn.rawInsert(
+        'INSERT INTO journey_days (day, adhkar_done) VALUES (?, ?) '
+        'ON CONFLICT(day) DO UPDATE SET adhkar_done = adhkar_done + ?',
+        [key, amount, amount],
+      );
+    });
+    notifyListeners();
   }
 
   Future<void> resetDhikr(String id, DateTime day) async {

@@ -370,8 +370,10 @@ void main() {
       await tester.tap(find.text('موقعي الحالي'));
       await tester.pumpAndSettle();
 
-      expect(find.byType(SnackBar), findsOneWidget);
+      // Location is off: the dialog says so and offers the settings page.
+      expect(find.byType(AlertDialog), findsOneWidget);
       expect(find.textContaining('خدمة الموقع معطّلة'), findsOneWidget);
+      expect(find.text('فتح الإعدادات'), findsOneWidget);
     },
   );
 

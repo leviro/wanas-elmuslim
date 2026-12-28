@@ -9,7 +9,7 @@ import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/app_scope.dart';
-import '../../app/note_dialog.dart';
+import '../../app/report_dialog.dart';
 import '../../core/dates.dart';
 import '../../core/tick.dart';
 import '../../data/adhkar_repository.dart';
@@ -17,7 +17,9 @@ import '../../data/app_settings.dart';
 import '../../data/prayer/prayer_calculator.dart';
 import '../../theme/app_theme.dart';
 import 'adhkar_logic.dart';
+import 'adhkar_order_screen.dart';
 import 'adhkar_ring.dart';
+import 'dhikr_text.dart';
 
 class AdhkarCategoryScreen extends StatefulWidget {
   const AdhkarCategoryScreen({
@@ -41,6 +43,9 @@ class _AdhkarCategoryScreenState extends State<AdhkarCategoryScreen> {
   Timer? _advanceTimer;
 
   List<DhikrItem> _items = const [];
+
+  /// The items as they come, before the user's own order.
+  List<DhikrItem> _defaults = const [];
   Map<String, int> _counts = const {};
   Set<String> _favourites = const {};
   int _index = 0;
@@ -91,7 +96,8 @@ class _AdhkarCategoryScreenState extends State<AdhkarCategoryScreen> {
     if (scope == null) return;
     final request = ++_request;
     try {
-      final items = await scope.adhkar.items(widget.category.id);
+      final defaults = await scope.adhkar.items(widget.category.id);
+      final items = savedOrder(scope.user, widget.category.id, defaults);
       final counts = await scope.user.dhikrCounts(scope.clock());
       final favourites = await scope.user.favoriteDhikr();
       if (!mounted || request != _request) return;
@@ -104,6 +110,7 @@ class _AdhkarCategoryScreenState extends State<AdhkarCategoryScreen> {
       _controller?.dispose();
       _controller = PageController(initialPage: startIndex);
       setState(() {
+        _defaults = defaults;
         _items = items;
         _counts = Map<String, int>.of(counts);
         _favourites = Set<String>.of(favourites);
@@ -128,9 +135,25 @@ class _AdhkarCategoryScreenState extends State<AdhkarCategoryScreen> {
     final counts = await scope.user.dhikrCounts(scope.clock());
     final favourites = await scope.user.favoriteDhikr();
     if (!mounted || request != _request) return;
+    final current = _items.isEmpty
+        ? null
+        : _items[_index.clamp(0, _items.length - 1)].id;
+    final items = savedOrder(scope.user, widget.category.id, _defaults);
+    final moved = current == null
+        ? _index
+        : items.indexWhere((item) => item.id == current);
     setState(() {
       _counts = Map<String, int>.of(counts);
       _favourites = Set<String>.of(favourites);
+      _items = items;
+      if (moved != _index && moved >= 0) {
+        // The same dhikr stays on screen after the order changes.
+        _index = moved;
+        if (!_listMode) {
+          _controller?.dispose();
+          _controller = PageController(initialPage: moved);
+        }
+      }
     });
   }
 
@@ -270,6 +293,22 @@ class _AdhkarCategoryScreenState extends State<AdhkarCategoryScreen> {
           overflow: TextOverflow.ellipsis,
         ),
         actions: [
+          if (_loaded && _items.length > 1)
+            IconButton(
+              tooltip: 'ترتيب الأذكار',
+              icon: const Icon(Icons.swap_vert_rounded),
+              onPressed: () {
+                _advanceTimer?.cancel();
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => AdhkarOrderScreen(
+                      category: widget.category,
+                      defaults: _defaults,
+                    ),
+                  ),
+                );
+              },
+            ),
           if (_loaded && _items.isNotEmpty)
             Semantics(
               button: true,
@@ -386,7 +425,7 @@ class _AdhkarCategoryScreenState extends State<AdhkarCategoryScreen> {
                     ),
                     child: SingleChildScrollView(
                       padding: const EdgeInsets.all(18),
-                      child: Text(
+                      child: DhikrText(
                         item.text,
                         style: theme.textTheme.bodyLarge?.copyWith(
                           fontSize: scope.user.readingFontSize,
@@ -468,14 +507,13 @@ class _AdhkarCategoryScreenState extends State<AdhkarCategoryScreen> {
                         : null,
                   ),
                 ),
-                Semantics(
-                  button: true,
-                  label: 'ملاحظة',
-                  child: IconButton(
-                    tooltip: 'ملاحظة',
-                    icon: const Icon(Icons.sticky_note_2_outlined),
-                    onPressed: () =>
-                        showNoteDialog(context, 'dhikr ${current.id}'),
+                IconButton(
+                  tooltip: 'إبلاغ عن خطأ',
+                  icon: const Icon(Icons.flag_outlined),
+                  onPressed: () => showReportDialog(
+                    context,
+                    ref: 'dhikr ${current.id}',
+                    text: current.text,
                   ),
                 ),
                 Semantics(
@@ -570,81 +608,76 @@ class _AdhkarCategoryScreenState extends State<AdhkarCategoryScreen> {
                     ),
                   ),
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                    padding: const EdgeInsets.fromLTRB(14, 12, 12, 8),
+                    child: Row(
                       children: [
-                        Text(
-                          item.text,
-                          style: theme.textTheme.bodyLarge?.copyWith(
-                            fontSize: scope.user.readingFontSize,
-                            height: 1.85,
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        Wrap(
-                          spacing: 6,
-                          runSpacing: 6,
-                          alignment: WrapAlignment.spaceBetween,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            _MiniCounterButton(
-                              done: done,
-                              target: target,
-                              onTap: () => _tickItem(item),
-                            ),
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Semantics(
-                                  button: true,
-                                  label: isFav
-                                      ? 'إزالة من المفضلة'
-                                      : 'إضافة للمفضلة',
-                                  child: IconButton(
-                                    tooltip: 'المفضلة',
-                                    icon: Icon(
-                                      isFav
-                                          ? Icons.favorite
-                                          : Icons.favorite_border,
-                                      size: 20,
-                                      color: isFav ? extra.accent : null,
-                                    ),
-                                    onPressed: () =>
-                                        scope.user.toggleFavoriteDhikr(item.id),
-                                  ),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              DhikrText(
+                                item.text,
+                                style: theme.textTheme.bodyLarge?.copyWith(
+                                  fontSize: scope.user.readingFontSize,
+                                  height: 1.85,
                                 ),
-                                if (done > 0)
+                              ),
+                              const SizedBox(height: 4),
+                              Row(
+                                children: [
                                   Semantics(
                                     button: true,
-                                    label: 'تصفير العدّ',
+                                    label: isFav
+                                        ? 'إزالة من المفضلة'
+                                        : 'إضافة للمفضلة',
                                     child: IconButton(
-                                      tooltip: 'تصفير العدّ',
-                                      icon: const Icon(
-                                        Icons.restart_alt_rounded,
+                                      tooltip: 'المفضلة',
+                                      icon: Icon(
+                                        isFav
+                                            ? Icons.favorite
+                                            : Icons.favorite_border,
                                         size: 20,
+                                        color: isFav ? extra.accent : null,
                                       ),
-                                      onPressed: () => _resetSingle(item),
+                                      onPressed: () => scope.user
+                                          .toggleFavoriteDhikr(item.id),
                                     ),
                                   ),
-                                Semantics(
-                                  button: true,
-                                  label: 'ملاحظة',
-                                  child: IconButton(
-                                    tooltip: 'ملاحظة',
+                                  if (done > 0)
+                                    Semantics(
+                                      button: true,
+                                      label: 'تصفير العدّ',
+                                      child: IconButton(
+                                        tooltip: 'تصفير العدّ',
+                                        icon: const Icon(
+                                          Icons.restart_alt_rounded,
+                                          size: 20,
+                                        ),
+                                        onPressed: () => _resetSingle(item),
+                                      ),
+                                    ),
+                                  IconButton(
+                                    tooltip: 'إبلاغ عن خطأ',
                                     icon: const Icon(
-                                      Icons.sticky_note_2_outlined,
+                                      Icons.flag_outlined,
                                       size: 20,
                                     ),
-                                    onPressed: () => showNoteDialog(
+                                    onPressed: () => showReportDialog(
                                       context,
-                                      'dhikr ${item.id}',
+                                      ref: 'dhikr ${item.id}',
+                                      text: item.text,
                                     ),
                                   ),
-                                ),
-                              ],
-                            ),
-                          ],
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        _CounterBox(
+                          done: done,
+                          target: target,
+                          onTap: () => _tickItem(item),
                         ),
                       ],
                     ),
@@ -931,8 +964,9 @@ class _NavIconButton extends StatelessWidget {
   }
 }
 
-class _MiniCounterButton extends StatelessWidget {
-  const _MiniCounterButton({
+/// A square beside the dhikr: one tap each time it is said.
+class _CounterBox extends StatelessWidget {
+  const _CounterBox({
     required this.done,
     required this.target,
     required this.onTap,
@@ -951,7 +985,7 @@ class _MiniCounterButton extends StatelessWidget {
     final value = target <= 0 ? 1.0 : (done / target).clamp(0.0, 1.0);
 
     return TactilePress(
-      pressedScale: 0.96,
+      pressedScale: 0.94,
       child: Semantics(
         button: true,
         label: 'العدّاد ${arabicDigits(done)} من ${arabicDigits(target)}',
@@ -959,42 +993,43 @@ class _MiniCounterButton extends StatelessWidget {
           color: complete
               ? scheme.secondaryContainer
               : scheme.surfaceContainerHigh,
-          borderRadius: BorderRadius.circular(AppRadii.pill),
+          borderRadius: BorderRadius.circular(AppRadii.tile),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: onTap,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 48, minWidth: 88),
+            child: SizedBox.square(
+              dimension: 72,
               child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 6,
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
+                padding: const EdgeInsets.all(6),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     AdhkarProgressRing(
                       value: value,
-                      size: 28,
+                      size: 34,
                       strokeWidth: 3,
                       progressColor: complete ? extra.accent : scheme.primary,
                       trackColor: scheme.surfaceContainerHighest,
                       child: complete
                           ? Icon(
                               Icons.check_rounded,
-                              size: 16,
+                              size: 18,
                               color: extra.accent,
                             )
                           : null,
                     ),
-                    const SizedBox(width: 8),
-                    Text(
-                      '${arabicDigits(done)} / ${arabicDigits(target)}',
-                      style: theme.textTheme.labelLarge?.copyWith(
-                        color: complete
-                            ? scheme.onSecondaryContainer
-                            : scheme.onSurface,
-                        fontFeatures: const [FontFeature.tabularFigures()],
+                    const SizedBox(height: 4),
+                    Flexible(
+                      child: FittedBox(
+                        child: Text(
+                          '${arabicDigits(done)} / ${arabicDigits(target)}',
+                          style: theme.textTheme.labelLarge?.copyWith(
+                            color: complete
+                                ? scheme.onSecondaryContainer
+                                : scheme.onSurface,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
                       ),
                     ),
                   ],

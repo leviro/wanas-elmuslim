@@ -17,6 +17,10 @@ data class AdhanItem(
     val unless: String? = null,
     val link: String? = null,
     val stopOnVolume: Boolean = false,
+    /** Sums to answer before the sound can be stopped; 0 asks none. */
+    val questions: Int = 0,
+    /** Which ring this is when an unanswered challenge rings again. */
+    val attempt: Int = 0,
 ) {
     fun toJson(): String = JSONObject()
         .put("at", at)
@@ -32,6 +36,8 @@ data class AdhanItem(
         .putOpt("unless", unless)
         .putOpt("link", link)
         .put("stopOnVolume", stopOnVolume)
+        .put("questions", questions)
+        .put("attempt", attempt)
         .toString()
 
     companion object {
@@ -49,6 +55,8 @@ data class AdhanItem(
             unless = map["unless"] as String?,
             link = map["link"] as String?,
             stopOnVolume = map["stopOnVolume"] == true,
+            questions = (map["questions"] as Number?)?.toInt() ?: 0,
+            attempt = (map["attempt"] as Number?)?.toInt() ?: 0,
         )
 
         fun parse(json: String): AdhanItem {

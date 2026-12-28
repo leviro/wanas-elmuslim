@@ -17,6 +17,7 @@ import '../../theme/app_theme.dart';
 import '../adhkar/adhkar_category_screen.dart';
 import '../companion/follow_up_screen.dart';
 import '../tasks/task_history_screen.dart';
+import '../tahara/tahara_screen.dart';
 import '../tasks/task_setup_screen.dart';
 import '../wird/wird_detail_screen.dart';
 
@@ -74,13 +75,17 @@ class _ChecklistCardState extends State<ChecklistCard> {
       reminders: scope.user.reminders,
       day: today,
       excused: scope.user.excused(today),
+      nawawi: await scope.user.dueNawawi(today),
+      ayahRead: (await scope.user.checkedItems(
+        today,
+      )).contains(kDailyAyahCheck),
     );
     final done = await doneTasks(scope.user, items, wirds, today);
     final streak = obligationStreak(
       history: await scope.user.checkHistory(
         DateTime(today.year - 1, today.month, today.day),
       ),
-      excused: scope.user.excused,
+      excused: scope.user.restsOn,
       today: today,
     );
     final mosque = await scope.user.mosquePrayers(
@@ -312,11 +317,16 @@ class _ChecklistCardState extends State<ChecklistCard> {
                       ),
                     ),
                     TextButton(
-                      onPressed: () => user.setExcused(
-                        !excused,
-                        AppScope.of(context).clock(),
-                      ),
-                      child: Text(excused ? 'انتهى العذر' : 'عندي عذر'),
+                      onPressed: () async {
+                        if (excused) {
+                          await openTahara(context);
+                        } else {
+                          final scope = AppScope.of(context);
+                          await user.setExcused(true, scope.clock());
+                          await scope.notifications?.reschedule();
+                        }
+                      },
+                      child: Text(excused ? 'طهرتُ' : 'عندي عذر'),
                     ),
                   ],
                 ),

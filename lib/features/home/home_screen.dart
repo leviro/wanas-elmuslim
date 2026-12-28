@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/app_scope.dart';
 import '../../core/dates.dart';
 import '../../core/hijri.dart';
+import '../../data/companion.dart';
 import '../../data/adhkar_repository.dart';
 import '../../data/app_settings.dart';
 import '../../data/prayer/prayer_calculator.dart';
@@ -28,6 +29,7 @@ import '../tasbih/tasbih_screen.dart';
 import '../wird/wird_detail_screen.dart';
 import '../wird/wird_form.dart';
 import '../wird/wird_format.dart';
+import 'daily_card.dart';
 import 'destinations.dart';
 import 'prayer_hero_card.dart';
 
@@ -50,7 +52,8 @@ class HomeScreen extends StatelessWidget {
             ],
             const SizedBox(height: 10),
             const RevealIn(order: 1, child: PrayerHeroCard()),
-            const SizedBox(height: 10),
+            // Clear of the sky's glow and clouds.
+            const SizedBox(height: 18),
             const RevealIn(order: 2, child: DestinationGrid()),
             const SizedBox(height: 10),
             _HomeDynamicSections(scope: scope),
@@ -196,7 +199,11 @@ class _HomeHeader extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          _greetingForHour(now.hour),
+                          scope.user.name.isEmpty
+                              ? _greetingForHour(now.hour)
+                              : '${_greetingForHour(now.hour)} يا ${shortName(scope.user.name)}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.titleMedium,
                         ),
                         Text(
@@ -297,12 +304,12 @@ class _HomeData {
 ({String seed, String title, IconData icon}) _adhkarFor(PrayerKind period) =>
     switch (period) {
       PrayerKind.fajr || PrayerKind.sunrise => (
-        seed: 'morning_evening',
+        seed: 'morning',
         title: 'أذكار الصباح',
         icon: Icons.wb_twilight_rounded,
       ),
       PrayerKind.asr || PrayerKind.maghrib => (
-        seed: 'morning_evening',
+        seed: 'evening',
         title: 'أذكار المساء',
         icon: Icons.nights_stay_outlined,
       ),
@@ -390,6 +397,8 @@ class _HomeDynamicSections extends StatelessWidget {
               children: [
                 RevealIn(order: 3, child: _NowRow(data: data)),
                 const SizedBox(height: 10),
+                const DailyCard(),
+                const SizedBox(height: 10),
                 _ChallengeCard(
                   challenge: challengeFor(scope.clock()),
                   done: data.challengeDone,
@@ -437,14 +446,16 @@ class _ChallengeCard extends StatelessWidget {
           color: AppColors.of(context).accent,
         ),
         title: Text('تحدي الأسبوع: ${challenge.title}'),
-        subtitle: Padding(
-          padding: const EdgeInsets.only(top: 6),
-          child: LinearProgressIndicator(
-            value: (done / challenge.target).clamp(0, 1),
-          ),
-        ),
+        subtitle: reached
+            ? const Text('أنجزته، جزاك الله خيرًا')
+            : Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: LinearProgressIndicator(
+                  value: (done / challenge.target).clamp(0, 1),
+                ),
+              ),
         trailing: Text(
-          '${arabicDigits(done)} / ${arabicDigits(challenge.target)}',
+          '${arabicDigits(done)} من ${arabicDigits(challenge.target)}',
         ),
         onTap: () {
           if (phrase == null) {
@@ -754,7 +765,7 @@ class _LastSevenDaysSection extends StatelessWidget {
                 MaterialPageRoute<void>(builder: (_) => const JourneyScreen()),
               );
             },
-            child: const Text('طريقي'),
+            child: const Text('إنجازاتي'),
           ),
         ),
         TactilePress(

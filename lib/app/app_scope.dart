@@ -4,6 +4,7 @@ import '../data/adhkar_repository.dart';
 import '../data/content_database.dart';
 import '../data/official_pages.dart';
 import '../data/quran_repository.dart';
+import '../data/reports.dart';
 import '../data/reminders/notification_service.dart';
 import '../data/user_store.dart';
 
@@ -18,6 +19,7 @@ class AppScope extends InheritedWidget {
     required this.pages,
     this.notifications,
     this.clock = DateTime.now,
+    this.report = sendReport,
     required super.child,
   });
 
@@ -30,6 +32,9 @@ class AppScope extends InheritedWidget {
 
   /// Current local time; replaced in tests.
   final DateTime Function() clock;
+
+  /// Sends a reported mistake; replaced in tests.
+  final Future<bool> Function(ContentReport report) report;
 
   static AppScope of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<AppScope>()!;

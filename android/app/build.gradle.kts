@@ -49,6 +49,11 @@ android {
         versionCode = flutter.versionCode
         versionName = flutter.versionName
         buildConfigField("String", "AUDIO_KEY", "\"${private.getProperty("audioKey", "")}\"")
+        manifestPlaceholders["appName"] = "ونس المسلم"
+        // Google Places for the nearby mosques; never committed. Without one
+        // the button opens the maps app as before.
+        manifestPlaceholders["mapsKey"] =
+            private.getProperty("mapsKey") ?: System.getenv("MAPS_API_KEY") ?: ""
     }
 
     lint {
@@ -72,6 +77,12 @@ android {
         release {
             signingConfig =
                 signingConfigs.getByName(if (uploadKeystore != null) "upload" else "debug")
+            // `-Pdev=true` builds a test copy that installs beside the one from
+            // Google Play, whose signature a local build cannot match.
+            if (project.hasProperty("dev")) {
+                applicationIdSuffix = ".dev"
+                manifestPlaceholders["appName"] = "ونس (تجربة)"
+            }
         }
     }
 }

@@ -338,14 +338,10 @@ void main() {
     await tester.longPress(find.text(medallion.text, findRichText: true));
     await tester.pumpAndSettle();
     expect(find.byType(AyahToolbar), findsOneWidget);
-    await tester.tap(
-      find.descendant(
-        of: find.byType(AyahToolbar),
-        matching: find.byTooltip('حفظ موضع القراءة'),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(await tester.runAsync(s.user.lastRead), const AyahRef(20, 78));
+    // The reading place is kept by itself; a bookmark is the way to keep one.
+    for (final gone in ['حفظ موضع القراءة', 'ملاحظة مراجعة']) {
+      expect(find.byTooltip(gone), findsNothing);
+    }
   });
 
   testWidgets('a tap on the page hides and shows the bar', (tester) async {

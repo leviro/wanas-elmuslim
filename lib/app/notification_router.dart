@@ -12,6 +12,10 @@ import '../features/notifications/notifications_screen.dart';
 import '../features/prayer/prayer_screen.dart';
 import '../features/quran/open_mushaf.dart';
 import '../features/quran/quran_home_screen.dart';
+import '../features/fasting/fasting_screen.dart';
+import '../features/nawawi/hadith_screen.dart';
+import '../features/nawawi/nawawi_screen.dart';
+import '../features/tahara/tahara_screen.dart';
 import '../features/tasbih/tasbih_screen.dart';
 import '../features/tasks/task_history_screen.dart';
 import '../features/wird/wird_detail_screen.dart';
@@ -21,7 +25,8 @@ import 'app_scope.dart';
 
 /// [link] is `prayer`, `quran`, `quran:resume`, `quran:<surah>`,
 /// `quran:<surah>:<ayah>`, `quran:page:<page>`, `adhkar`, `adhkar:<seed or id>`,
-/// `tasbih`, `tasks`, `calendar`, `notifications`, `wird:<id>` or
+/// `tasbih`, `tasks`, `calendar`, `fasting`, `notifications`, `wird:<id>`,
+/// `nawawi`, `nawawi:<number>`, `tahara` or
 /// `followup:<prayer>:<yyyy-MM-dd>`. Anything else only opens the app.
 Future<void> openLink(NavigatorState navigator, String link) async {
   final [kind, ...rest] = link.split(':');
@@ -51,15 +56,25 @@ Future<void> openLink(NavigatorState navigator, String link) async {
     case 'adhkar' when value.isEmpty:
       screen = const AdhkarHomeScreen();
     case 'adhkar':
+      // Links made before morning and evening were two sets.
+      final wanted = value != 'morning_evening'
+          ? value
+          : scope.clock().hour < 12
+          ? 'morning'
+          : 'evening';
       final categories = await scope.adhkar.categories();
       final category = categories
-          .where((c) => c.seed == value || '${c.id}' == value)
+          .where((c) => c.seed == wanted || '${c.id}' == wanted)
           .firstOrNull;
       if (category != null) {
         screen = AdhkarCategoryScreen(category: category);
       }
     case 'tasbih':
       screen = const TasbihScreen();
+    case 'fasting':
+      screen = const FastingScreen();
+    case 'tahara':
+      screen = const TaharaScreen();
     case 'tasks':
       screen = const TaskHistoryScreen();
     case 'followup':
@@ -71,6 +86,12 @@ Future<void> openLink(NavigatorState navigator, String link) async {
     case 'wird':
       final id = int.tryParse(value);
       if (id != null) screen = WirdDetailScreen(id: id);
+    case 'nawawi':
+      final number = int.tryParse(value);
+      final forty = await scope.adhkar.forty();
+      screen = number == null || number < 1 || number > forty.length
+          ? const NawawiScreen()
+          : HadithScreen(hadith: forty[number - 1]);
   }
   if (screen == null || !navigator.mounted) return;
   await navigator.push(MaterialPageRoute<void>(builder: (_) => screen!));

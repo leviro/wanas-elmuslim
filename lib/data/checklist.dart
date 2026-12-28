@@ -2,6 +2,7 @@
 /// own reminders. Ids are stored in the `checks` table per day.
 library;
 
+import '../core/dates.dart';
 import 'reminders/reminder_settings.dart';
 import 'tasbih.dart';
 import 'tasks.dart';
@@ -35,6 +36,9 @@ class ChecklistItem {
   final TaskDef? task;
 }
 
+/// Ticked from the home card once the ayah of the day has been read.
+const String kDailyAyahCheck = 'daily_ayah';
+
 /// In the order the user keeps them.
 List<ChecklistItem> dailyChecklist({
   required List<Wird> wirds,
@@ -42,15 +46,20 @@ List<ChecklistItem> dailyChecklist({
   required DateTime day,
   List<TaskDef> tasks = kDefaultTasks,
   bool excused = false,
+  int? nawawi,
+  bool ayahRead = false,
 }) => [
   for (final task in tasks)
     if (task.weekdays.contains(day.weekday) && !(excused && task.kind.ofPrayer))
       ChecklistItem(
         id: task.id,
-        title: task.label,
+        title: task.kind == TaskKind.nawawi && nawawi != null
+            ? 'الأربعون النووية: الحديث ${arabicDigits(nawawi)}'
+            : task.label,
         task: task,
         seed: switch (task.kind) {
-          TaskKind.morningAdhkar || TaskKind.eveningAdhkar => 'morning_evening',
+          TaskKind.morningAdhkar => 'morning',
+          TaskKind.eveningAdhkar => 'evening',
           TaskKind.sleepAdhkar => 'before_sleep',
           TaskKind.afterPrayerAdhkar => 'after_prayer',
           _ => null,
@@ -60,6 +69,7 @@ List<ChecklistItem> dailyChecklist({
           TaskKind.quran => 'quran:resume',
           TaskKind.tasbih => 'tasbih',
           TaskKind.prayer => 'prayer',
+          TaskKind.nawawi => nawawi == null ? null : 'nawawi:$nawawi',
           _ => null,
         },
       ),
@@ -69,6 +79,8 @@ List<ChecklistItem> dailyChecklist({
     // A reminder for a wird is already on the list as that wird.
     if (r.on && r.wirdId == null && r.weekdays.contains(day.weekday))
       ChecklistItem(id: 'custom:${r.id}', title: r.title),
+  // Listed once done, so that an unread ayah is never a task left open.
+  if (ayahRead) const ChecklistItem(id: kDailyAyahCheck, title: 'آية اليوم'),
 ];
 
 /// The ids of [items] that are done on [day]: ticked, a wird that reached its

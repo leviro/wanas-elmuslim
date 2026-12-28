@@ -404,6 +404,9 @@ void main() {
 }
 
 class FakeAdhanBackend implements AdhanBackend {
+  @override
+  Future<bool> phoneSilent() async => false;
+
   List<AdhanAlarm> alarms = const [];
 
   bool reciter = false;

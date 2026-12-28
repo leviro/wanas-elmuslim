@@ -1,6 +1,6 @@
 # Third-party notices
 
-The Apache-2.0 license of this repository covers only the original code. The
+The license of this repository covers only the original code. The
 material below keeps its own terms.
 
 ## Madani page images: King Fahd Complex
@@ -97,6 +97,27 @@ Their licenses are shown in the app under Settings.
   [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
   Five reports are copied without their chains of narration.
 
+## Tafsir
+
+- [التفسير الميسر](https://quranenc.com/ar/browse/arabic_moyassar), King Fahd Complex for the
+  Printing of the Holy Quran, from the Noble Quran Encyclopedia (QuranEnc.com), version V1.0.1.
+  Republished unchanged under QuranEnc's terms: credit the publisher and QuranEnc.com, state the
+  version, change nothing, and show no unsuitable advertisements.
+
+## The Forty of al-Nawawi and the ahadith on purification
+
+- [موسوعة الأحاديث النبوية](https://hadeethenc.com/ar/home) (HadeethEnc.com), version 2 of each
+  entry: the 42 hadiths and fourteen on purification, with their explanations and lessons,
+  unchanged, under HadeethEnc's terms:
+  credit the publisher and HadeethEnc.com, state the version, change nothing, and show no
+  unsuitable advertisements.
+
+## Names of Allah
+
+- [أسماء الله الحسنى](https://ar.wikipedia.org/w/index.php?oldid=76008909), Arabic Wikipedia
+  contributors. [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The names of
+  al-Tirmidhi 3507 with the article's meanings; the article's added name is left out.
+
 ## Ahadith on dhikr
 
 - [صحيح البخاري، كتاب الدعوات](https://ar.wikisource.org/w/index.php?oldid=305391) and
@@ -107,10 +128,24 @@ Their licenses are shown in the app under Settings.
 
 ## Adhan and dhikr by Sheikh Hossam Hassanein
 
-Official builds play the adhan and the dhikr phrases in the voice of Sheikh Hossam Hassanein
+Official builds play the adhan, the iqama and the dhikr phrases in the voice of Sheikh Hossam Hassanein
 (الشيخ حسام حسنين). © 2026 Sheikh Hossam Hassanein, all rights reserved. The
 recordings may only be played inside Wanas AlMuslim: copying, sharing or using
 them elsewhere is not allowed without his written permission.
+
+## Adhan recordings by Ahmed Khalaf
+
+- [Developer_Athan-1, Developer_Athan-2 and Developer_Athan-3_Fajr](https://github.com/nandxorandor/Athan/tree/ad2bf1799add51cca4aaf1f123b1c212378c7786/app/src/main/assets/athan)
+  by Ahmed Khalaf (nandxorandor), who recorded them.
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: brought to
+  about -14 LUFS and carried as adhan_khalaf_1, adhan_khalaf_2 and adhan_khalaf_fajr.
+
+## Adhan at the Prophet's Mosque
+
+- [Call to prayer from the Prophet's Mosque](https://commons.wikimedia.org/wiki/File:33937_ejaz215_call-to-prayer-from-the-prophet-s-mo.ogg)
+  recorded by ejaz215, first published on Freesound.
+  [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Changed: mono, the
+  leading silence cut, brought to about -14 LUFS.
 
 ## Iqama recording
 

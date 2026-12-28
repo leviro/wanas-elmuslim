@@ -22,6 +22,9 @@ class MainActivity : FlutterActivity() {
     private var openedWith: String? = null
     private var adhan: AdhanChannel? = null
     private var compass: Compass? = null
+    private var speaker: Speaker? = null
+
+    private fun speaker() = speaker ?: Speaker(this).also { speaker = it }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -72,6 +75,24 @@ class MainActivity : FlutterActivity() {
                     DhikrPopup.show(this, test = true)
                     result.success(null)
                 }
+                "placesAccess" -> result.success(Places.access(this))
+                "appVersion" -> result.success(
+                    packageManager.getPackageInfo(packageName, 0).versionName,
+                )
+                "voice" -> speaker().voice(result)
+                "voices" -> result.success(speaker().voices())
+                "speak" -> {
+                    speaker().speak(
+                        call.argument<String>("text")!!,
+                        call.argument<String>("voice"),
+                        call.argument<Double>("rate")!!.toFloat(),
+                    )
+                    result.success(null)
+                }
+                "stopSpeaking" -> {
+                    speaker?.stop()
+                    result.success(null)
+                }
                 "share" -> {
                     val send = Intent(Intent.ACTION_SEND)
                         .setType("text/plain")
@@ -119,8 +140,15 @@ class MainActivity : FlutterActivity() {
         Links.take(intent)?.let { links?.invokeMethod("open", it) }
     }
 
+    override fun onStop() {
+        // Nothing is read aloud once the app is out of sight.
+        speaker?.stop()
+        super.onStop()
+    }
+
     override fun onDestroy() {
         compass?.stop()
+        speaker?.shutdown()
         pool?.release()
         pool = null
         super.onDestroy()

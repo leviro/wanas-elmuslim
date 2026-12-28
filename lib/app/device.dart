@@ -24,3 +24,57 @@ Future<void> testDhikrPopup() => _call('popupTest', '');
 
 /// Opens the system share sheet.
 Future<void> shareText(String text) => _call('share', text);
+
+/// Whether the phone has an Arabic voice that can read aloud.
+Future<bool> hasArabicVoice() async {
+  try {
+    return await _channel.invokeMethod<bool>('voice') ?? false;
+  } on MissingPluginException {
+    return false;
+  }
+}
+
+/// An installed Arabic voice; [online] ones need the internet and often sound
+/// more natural.
+typedef ArabicVoice = ({String name, bool online});
+
+/// The Arabic voices, best first. Call after [hasArabicVoice].
+Future<List<ArabicVoice>> arabicVoices() async {
+  try {
+    final voices =
+        await _channel.invokeListMethod<Map<Object?, Object?>>('voices') ??
+        const [];
+    return [
+      for (final voice in voices)
+        (name: voice['name']! as String, online: voice['online']! as bool),
+    ];
+  } on MissingPluginException {
+    return const [];
+  }
+}
+
+/// Reads [text] aloud in [voice], or the phone's Arabic voice.
+Future<void> speak(String text, {String? voice, double rate = 1}) =>
+    _call('speak', {'text': text, 'voice': voice, 'rate': rate});
+
+/// Silences whatever is being read.
+Future<void> stopSpeaking() => _call('stopSpeaking', '');
+
+/// The Google Places key with what shows a request is this app's, or null when
+/// the build carries none.
+Future<Map<String, String>?> placesAccess() async {
+  try {
+    return await _channel.invokeMapMethod<String, String>('placesAccess');
+  } on MissingPluginException {
+    return null;
+  }
+}
+
+/// The installed version, such as `0.2.0`, or empty where Android is absent.
+Future<String> appVersion() async {
+  try {
+    return await _channel.invokeMethod<String>('appVersion') ?? '';
+  } on MissingPluginException {
+    return '';
+  }
+}

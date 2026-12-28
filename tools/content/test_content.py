@@ -2,6 +2,7 @@
 
 Run: python3 -m unittest discover -s tools/content
 """
+import gzip
 import hashlib
 import json
 import shutil
@@ -81,7 +82,7 @@ class Database(unittest.TestCase):
             self.query("SELECT COUNT(*) FROM lines WHERE kind = 'surah'"), [(114,)])
         self.assertEqual(
             self.query("SELECT COUNT(*) FROM lines WHERE kind = 'basmala'"), [(112,)])
-        self.assertEqual(self.query("SELECT COUNT(*) FROM adhkar_items"), [(267,)])
+        self.assertEqual(self.query("SELECT COUNT(*) FROM adhkar_items"), [(299,)])
 
     def test_every_ayah_is_shown_exactly_as_the_source_text(self):
         _, source = tanzil.parse_text(
@@ -97,13 +98,51 @@ class Database(unittest.TestCase):
                 " ".join(shown[(surah, ayah)]),
                 tanzil.without_basmala(surah, ayah, text), f"{surah}:{ayah}")
 
-    def test_adhkar_text_is_copied_exactly(self):
+    def test_adhkar_words_all_come_from_the_source(self):
         source = json.loads(
             (ROOT / "content/sources/adhkar/adhkar-rn0x.json").read_text("utf-8"))
-        expected = [item["text"] for block in source for item in block["array"]]
-        actual = [r[0] for r in self.query(
-            "SELECT text FROM adhkar_items ORDER BY category_id, position")]
-        self.assertEqual(sorted(actual), sorted(expected))
+        texts = {f"{b['id']}:{n}": item["text"]
+                 for b in source for n, item in enumerate(b["array"], 1)}
+        edits = json.loads((ROOT / bc.ADHKAR_EDITS).read_text("utf-8"))
+        cut = {*edits["surahs_apart"], *edits["parts"]}
+        cut |= {f"1:{n}" for n in range(1, 25)}
+
+        def words(text):
+            return set(re.sub(r"[()\[\].،,؛:]", " ", text).split())
+
+        seen = set()
+        for ident, text in self.query("SELECT id, text FROM adhkar_items"):
+            key = ":".join(ident.split(":")[1:3]).split(".")[0]
+            seen.add(key)
+            if key in cut:
+                self.assertLessEqual(words(text), words(texts[key]), ident)
+            else:
+                self.assertEqual(text, texts[key], ident)
+        self.assertEqual(seen, set(texts))
+
+    def test_morning_and_evening_are_apart(self):
+        def rows(category):
+            return dict(self.query(
+                "SELECT id, text FROM adhkar_items WHERE category_id = ?", category))
+
+        morning, evening = rows(1), rows(1001)
+        for text in [*morning.values(), *evening.values()]:
+            self.assertNotIn("[", text)
+        self.assertIn("أمسينا", evening["rn0x:1:3:e"])
+        self.assertNotIn("أَصْبَحْنَا", evening["rn0x:1:3:e"])
+        self.assertIn("هذه الليلة", evening["rn0x:1:3:e"])
+        # Only the morning one says these, and only the evening one that.
+        self.assertNotIn("rn0x:1:19:e", evening)
+        self.assertNotIn("rn0x:1:23", morning)
+
+    def test_the_count_matches_what_the_text_asks(self):
+        counts = dict(self.query("SELECT id, count FROM adhkar_items"))
+        for ident, count in [
+                ("rn0x:1:9", 7), ("rn0x:33:1", 3), ("rn0x:37:2", 3),
+                ("rn0x:42:1", 3), ("rn0x:49:2", 7), ("rn0x:27:1", 3),
+                ("rn0x:27:2", 3), ("rn0x:27:4", 33), ("rn0x:2:8.3", 34),
+                ("rn0x:124:1", 3), ("rn0x:124:1.2", 7)]:
+            self.assertEqual(counts[ident], count, ident)
 
     def test_committed_database_matches_sources(self):
         self.assertEqual(bc.dump(self.out), bc.dump(ROOT / bc.DB_ASSET))
@@ -128,6 +167,46 @@ class Pins(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "sha256 mismatch"):
                 bc.pinned(root, bc.ADHKAR_MANIFEST)
 
+
+
+class Tafsir(unittest.TestCase):
+    def test_every_ayah_carries_the_published_text(self):
+        source = json.loads((ROOT / bc.TAFSIR_MANIFEST).read_text("utf-8"))
+        data = gzip.decompress((ROOT / source["file_identity"]).read_bytes())
+        published = {(s, a): t for s, a, t in json.loads(data)["ayat"]}
+        db = sqlite3.connect(ROOT / bc.DB_ASSET)
+        rows = db.execute("SELECT surah, ayah, text FROM tafsir").fetchall()
+        db.close()
+        self.assertEqual(len(rows), 6236)
+        self.assertTrue(all(published[s, a] == t for s, a, t in rows))
+
+
+class Names(unittest.TestCase):
+    def test_ninety_nine_in_the_narration_order(self):
+        db = sqlite3.connect(ROOT / bc.DB_ASSET)
+        names = [r[0] for r in db.execute("SELECT name FROM names ORDER BY number")]
+        db.close()
+        self.assertEqual(len(names), 99)
+        self.assertEqual(names[0], "الله")
+        plain = [re.sub("[\u064B-\u065F\u0670\u0640]", "", n) for n in names]
+        self.assertNotIn("المعطي", plain)
+        self.assertEqual(plain[-1], "الصبور")
+
+
+class Forty(unittest.TestCase):
+    def test_the_forty_are_copied_unchanged(self):
+        source = json.loads((ROOT / bc.NAWAWI_MANIFEST).read_text("utf-8"))
+        forty = json.loads(
+            (ROOT / source["file_identity"]).read_text("utf-8"))["hadeeths"]
+        db = sqlite3.connect(ROOT / bc.DB_ASSET)
+        rows = db.execute(
+            "SELECT number, text, explanation FROM nawawi ORDER BY number"
+        ).fetchall()
+        db.close()
+        self.assertEqual(
+            rows,
+            [(h["number"], h["hadeeth"], h["explanation"]) for h in forty])
+        self.assertEqual(len(rows), 42)
 
 
 class Hadiths(unittest.TestCase):

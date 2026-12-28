@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Prepare and encrypt the recordings that may only be played inside the app.
 
-Reads adhan.opus, adhan-fajr.opus and tasbih.opus from a folder outside the
-repository, cleans and levels them, and writes android/app/src/main/assets/sealed/*.bin,
+Reads adhan.opus, adhan-fajr.opus, iqama.opus and tasbih.opus from a folder
+outside the repository (enhance.py's output when it exists, else the originals),
+cleans and levels them, and writes android/app/src/main/assets/sealed/*.bin,
 with the key in android/private.properties. Git ignores both outputs. The plain
 sound is never written inside the repository. See
 docs/adhan-recording-license.md.
@@ -10,7 +11,7 @@ docs/adhan-recording-license.md.
 This keeps the sound from being picked out of the APK by unzipping it. It does
 not stop someone who takes the app apart to find the key.
 
-Usage: python3 tools/audio/seal.py [folder of the original recordings]
+Usage: python3 tools/audio/seal.py [folder of recordings]
 """
 import pathlib
 import re
@@ -22,7 +23,9 @@ import tempfile
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 PROPERTIES = ROOT / "android/private.properties"
 SEALED = ROOT / "android/app/src/main/assets/sealed"
-RECORDINGS = {"adhan.opus": "adhan.bin", "adhan-fajr.opus": "adhan_fajr.bin"}
+RECORDINGS = {"adhan.opus": "adhan.bin", "adhan-fajr.opus": "adhan_fajr.bin",
+              "iqama.opus": "iqama.bin"}
+PRIVATE = pathlib.Path("~/Documents/wanas-private-audio").expanduser()
 # tasbih.opus says the phrases of the floating reminder with a pause between
 # them. For each spoken part, in order, this is its place (from 1) in
 # kPopupPhrases (lib/data/dhikr_popup.dart), or 0 to leave the part out. It is
@@ -59,12 +62,22 @@ def clean(recording: pathlib.Path, out: pathlib.Path) -> None:
                       for a, b in zip(starts, ends) if b - a > 0.6)
     trim = "silenceremove=start_periods=1:start_threshold=-40dB:start_silence=0.2"
     chain = [f"volume='if({pauses},0,1)':eval=frame"] if pauses else []
-    chain += [trim, "areverse", trim, "areverse", "volume=8dB",
+    chain += [trim, "areverse", trim, "areverse", f"volume={gain(recording):.1f}dB",
               "alimiter=limit=0.80:attack=5:release=80:level=false"]
     subprocess.run(
         ["ffmpeg", "-v", "error", "-y", "-i", str(recording), "-af", ",".join(chain),
          "-ac", "1", "-ar", "44100", "-c:a", "libvorbis", "-q:a", "4", str(out)],
         check=True)
+
+
+def gain(recording: pathlib.Path) -> float:
+    """How far below -14 LUFS the recording is; enhance.py's are already there."""
+    heard = subprocess.run(
+        ["ffmpeg", "-hide_banner", "-nostats", "-i", str(recording), "-af",
+         "ebur128=framelog=quiet", "-f", "null", "-"],
+        capture_output=True, text=True, check=True).stderr
+    loudness = float(re.findall(r"I:\s+(-?[\d.]+) LUFS", heard)[-1])
+    return max(0.0, -14.0 - loudness)
 
 
 def spoken(recording: pathlib.Path) -> list[tuple[float, float]]:
@@ -103,8 +116,8 @@ def seal(sound: pathlib.Path, name: str, value: str) -> None:
 
 
 def main() -> None:
-    source = pathlib.Path(sys.argv[1] if len(sys.argv) > 1
-                          else "~/Documents/wanas-private-audio/originals").expanduser()
+    default = PRIVATE / "enhanced" if (PRIVATE / "enhanced").is_dir() else PRIVATE / "originals"
+    source = pathlib.Path(sys.argv[1]).expanduser() if len(sys.argv) > 1 else default
     SEALED.mkdir(parents=True, exist_ok=True)
     value = key()
     with tempfile.TemporaryDirectory() as scratch:

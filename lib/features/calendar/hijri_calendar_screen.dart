@@ -4,7 +4,11 @@ import '../../app/app_scope.dart';
 import '../../core/dates.dart';
 import '../../core/hijri.dart';
 import '../../data/app_settings.dart';
+import '../../data/prayer/prayer_calculator.dart';
+import '../../data/prayer/prayer_kind.dart';
 import '../../theme/app_theme.dart';
+import '../prayer/prayer_format.dart';
+import '../prayer/timetable_screen.dart';
 
 const _kGregorianMonthNames = [
   'يناير',
@@ -83,6 +87,10 @@ class _CalendarBody extends StatefulWidget {
 class _CalendarBodyState extends State<_CalendarBody> {
   int _monthDelta = 0;
 
+  /// The day whose prayer times show under the month, today until one is
+  /// tapped.
+  DateTime? _picked;
+
   @override
   Widget build(BuildContext context) {
     final scope = AppScope.of(context);
@@ -139,17 +147,35 @@ class _CalendarBodyState extends State<_CalendarBody> {
               (firstGregorian.weekday - DateTime.saturday) % 7;
           final rowCount = (leadingBlanks + length + 6) ~/ 7;
 
+          final now = scope.clock();
+          final picked = _picked;
+          // The tapped day while its month is shown, else today or the first.
+          final shown =
+              picked != null &&
+                  !picked.isBefore(firstGregorian) &&
+                  !picked.isAfter(lastGregorian)
+              ? picked
+              : isCurrentMonth
+              ? DateTime(now.year, now.month, now.day)
+              : firstGregorian;
+
           Widget dayCell(int? day) {
             if (day == null) return const SizedBox.shrink();
             final date = HijriDate(year, month, day);
+            final gregorian = date.toGregorian(offset: offset);
             return Padding(
               padding: const EdgeInsets.all(2),
-              child: _DayCell(
-                date: date,
-                gregorian: date.toGregorian(offset: offset),
-                occasions: date.occasions,
-                isToday: date == today,
-                duration: duration,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: () => setState(() => _picked = gregorian),
+                child: _DayCell(
+                  date: date,
+                  gregorian: gregorian,
+                  occasions: date.occasions,
+                  isToday: date == today,
+                  picked: gregorian == shown,
+                  duration: duration,
+                ),
               ),
             );
           }
@@ -327,6 +353,8 @@ class _CalendarBodyState extends State<_CalendarBody> {
                   ),
                 ),
               const SizedBox(height: 24),
+              _DayTimes(date: shown),
+              const SizedBox(height: 16),
               const SectionHeader(
                 title: 'تعديل التاريخ الهجري',
                 icon: Icons.tune_rounded,
@@ -389,12 +417,78 @@ class _CalendarBodyState extends State<_CalendarBody> {
   }
 }
 
+/// The prayer times of the picked day, and the way to every day's.
+class _DayTimes extends StatelessWidget {
+  const _DayTimes({required this.date});
+
+  final DateTime date;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = theme.textTheme.labelSmall?.copyWith(
+      color: AppColors.of(context).muted,
+    );
+    final times = prayerDayFor(
+      AppScope.of(context).user.prayerConfig,
+      date,
+    ).times;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 8,
+          children: [
+            Text(
+              'مواقيت ${formatArabicDate(date)}',
+              style: theme.textTheme.titleSmall,
+            ),
+            Row(
+              children: [
+                for (final kind in PrayerKind.values)
+                  Expanded(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Column(
+                        children: [
+                          Text(kind.arabicName, style: muted),
+                          Text(
+                            formatCompactPrayerTime(times[kind]!),
+                            style: theme.textTheme.titleSmall,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const TimetableScreen(),
+                  ),
+                ),
+                icon: const Icon(Icons.table_rows_outlined),
+                label: const Text('مواقيت كل الأيام'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _DayCell extends StatelessWidget {
   const _DayCell({
     required this.date,
     required this.gregorian,
     required this.occasions,
     required this.isToday,
+    required this.picked,
     required this.duration,
   });
 
@@ -402,6 +496,7 @@ class _DayCell extends StatelessWidget {
   final DateTime gregorian;
   final List<String> occasions;
   final bool isToday;
+  final bool picked;
   final Duration duration;
 
   @override
@@ -426,7 +521,8 @@ class _DayCell extends StatelessWidget {
         decoration: BoxDecoration(
           color: isToday ? scheme.primary : null,
           border: Border.all(
-            color: isToday ? scheme.primary : scheme.outlineVariant,
+            color: isToday || picked ? scheme.primary : scheme.outlineVariant,
+            width: picked && !isToday ? 2 : 1,
           ),
           borderRadius: BorderRadius.circular(12),
         ),

@@ -1,0 +1,28 @@
+{
+  "dataset_id": "names-of-allah-wikipedia",
+  "title": "أسماء الله الحسنى برواية الترمذي مع معانيها (ويكيبيديا العربية)",
+  "original_url": "https://ar.wikipedia.org/w/index.php?oldid=76008909",
+  "upstream_version": "revision 76008909 of 2026-07-26",
+  "upstream_sha256": "231a8ef807cdd1550b8386aa040c51e173877bbb9118f3ff35dbd2a8f6b650b0",
+  "retrieved_at": "2026-12-28",
+  "file_identity": "content/sources/names/wikipedia-asma-76008909.wikitext",
+  "sha256": "a6f992addf07aa37ed6bfb8bd4597a30a075df168dd0243c07c017412061f338",
+  "bytes": 23920,
+  "serialization": "The section listing the names after al-Walid ibn Muslim, one '* ' line per entry.",
+  "license": {
+    "name": "CC BY-SA 4.0",
+    "url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "attribution_required": "ويكيبيديا العربية (contributors)",
+    "redistribution_uncertain": false
+  },
+  "content_flags": {
+    "narration": "The names are those listed in al-Tirmidhi 3507, checked against sunnah.com. Its listing of names is graded weak; only the count of ninety-nine is authentic.",
+    "removed": "The article adds المعطي, which is not in the narration. It is left out.",
+    "disputed": "The article marks with * the names that some scholars do not find in the Quran or the Sunnah. The mark is kept."
+  },
+  "review_state": {
+    "status": "approved_owner",
+    "approved_at": "2026-12-28",
+    "notes": "Added at the owner's request; not yet reviewed in the app."
+  }
+}

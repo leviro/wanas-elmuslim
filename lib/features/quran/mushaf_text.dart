@@ -69,6 +69,18 @@ TextStyle quranStyle(double size, Color color, {double? height}) => TextStyle(
   decoration: TextDecoration.none,
 );
 
+/// [words] in order, a space between each.
+List<InlineSpan> joinedWords(
+  List<MushafWord> words,
+  AppColors colors,
+  bool tajweed,
+) => [
+  for (var i = 0; i < words.length; i++) ...[
+    if (i > 0) const TextSpan(text: ' '),
+    wordSpan(words[i], colors: colors, tajweed: tajweed),
+  ],
+];
+
 /// One word, coloured by tajweed group when [tajweed] is on. Ayah medallions
 /// always take the marker colour.
 TextSpan wordSpan(

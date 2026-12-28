@@ -8,9 +8,12 @@ const String kUnnamedPlace = 'موقعي الحالي';
 
 /// A location problem the user can act on. [message] is Arabic and user-facing.
 class PrayerLocationException implements Exception {
-  const PrayerLocationException(this.message);
+  const PrayerLocationException(this.message, {this.openSettings});
 
   final String message;
+
+  /// Opens the settings page that fixes it, when there is one.
+  final Future<bool> Function()? openSettings;
 
   @override
   String toString() => message;
@@ -24,11 +27,25 @@ class PrayerLocationException implements Exception {
 /// off, permission denied, timeout or platform error — is rethrown as a
 /// [PrayerLocationException].
 Future<PrayerPlace> currentGpsPlace() async {
+  final position = await currentPosition(LocationAccuracy.low);
+  return PrayerPlace(
+    name:
+        await nearestPlaceName(position.latitude, position.longitude) ??
+        kUnnamedPlace,
+    latitude: position.latitude,
+    longitude: position.longitude,
+  );
+}
+
+/// A fix at [accuracy], asking for what it needs. Every failure is a
+/// [PrayerLocationException].
+Future<Position> currentPosition(LocationAccuracy accuracy) async {
   try {
     final bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
     if (!serviceEnabled) {
       throw const PrayerLocationException(
-        'خدمة الموقع معطّلة. فعّلها من إعدادات الجهاز أولاً.',
+        'خدمة الموقع معطّلة. افتح إعدادات الموقع وشغّلها ثم حاول مرة أخرى.',
+        openSettings: Geolocator.openLocationSettings,
       );
     }
 
@@ -40,22 +57,16 @@ Future<PrayerPlace> currentGpsPlace() async {
     if (permission != LocationPermission.whileInUse &&
         permission != LocationPermission.always) {
       throw const PrayerLocationException(
-        'لم يُسمح للتطبيق بالوصول إلى موقعك. امنح الإذن من الإعدادات.',
+        'لم يُسمح للتطبيق بموقعك. افتح إعدادات التطبيق واسمح بالموقع.',
+        openSettings: Geolocator.openAppSettings,
       );
     }
 
-    final Position position = await Geolocator.getCurrentPosition(
-      locationSettings: const LocationSettings(
-        accuracy: LocationAccuracy.low,
-        timeLimit: Duration(seconds: 20),
+    return await Geolocator.getCurrentPosition(
+      locationSettings: LocationSettings(
+        accuracy: accuracy,
+        timeLimit: const Duration(seconds: 20),
       ),
-    );
-    return PrayerPlace(
-      name:
-          await nearestPlaceName(position.latitude, position.longitude) ??
-          kUnnamedPlace,
-      latitude: position.latitude,
-      longitude: position.longitude,
     );
   } on PrayerLocationException {
     rethrow;

@@ -11,6 +11,11 @@
 | cpfair tajweed | `content/sources/tajweed/` | Colours |
 | King Fahd Complex page plates | `content/sources/*.zip` (not committed) | Images for local app builds |
 | rn0x adhkar | `content/sources/adhkar/adhkar-rn0x.json` | Adhkar |
+| Wikisource ahadith (Bukhari, Muslim) | `content/sources/hadith/` | Prayer and dhikr encouragement |
+| التفسير الميسر, QuranEnc V1.0.1 | `content/sources/tafsir/` | Tafsir of an ayah |
+| Forty of al-Nawawi, HadeethEnc | `content/sources/nawawi/` | The Forty and its explanations |
+| Purification hadiths, HadeethEnc | `content/sources/tahara/` | Washing and what follows menstruation |
+| Names of Allah, Arabic Wikipedia | `content/sources/names/` | The ninety-nine names |
 
 Each has a manifest in `content/manifests/`.
 
@@ -46,20 +51,21 @@ The images are copied into `assets/pages/official/`, which is not committed. An
 app built from a checkout without them shows the tajweed page instead.
 How the pages will be delivered in production is not decided yet.
 
-## Review status
+## Reporting mistakes
 
-Reviewed and approved by the owner (recorded 2026-12-27).
-
-To report a mistake, long-press an ayah and choose the note action, or use the note
-button on a dhikr. Notes are listed in Settings and can be copied out.
+To report a mistake, use the flag on a dhikr or a hadith. The report reaches the
+developer's Telegram and is kept by the server (the `levix-ui` site, route
+`/api/wanas/report`).
 
 ## Open questions
 
 - **Adhkar references.** The source gives no book, grading or reference per
   item.
-- **Adhkar counts.** Counts are shown as the source states them. Some disagree
-  with the wording of their own text; see [adhkar-flags.md](adhkar-flags.md).
-- **Morning and evening** adhkar are one combined category in the source.
+- **Adhkar counts.** Some counts in the source disagree with their own text; see
+  [adhkar-flags.md](adhkar-flags.md) for those fixed and those left.
+- **Morning and evening** adhkar are one block in the source. The app cuts it in
+  two, and builds the evening wording from the source's bracketed notes
+  (`content/edits/adhkar.json`). The owner has not reviewed the two sets yet.
 - **Tajweed colouring.** The annotations follow an older Tanzil text and are
   carried across letter by letter. Colouring keeps each shaped glyph intact. Heavy letters follow a fixed
   rule. The rules for ر and the name of Allah are pending.
