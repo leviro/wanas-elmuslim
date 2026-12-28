@@ -11,7 +11,7 @@ enum TasbihPhrase {
   allahuAkbar('الله أكبر'),
   tahlil('لا إله إلا الله'),
   istighfar('أستغفر الله'),
-  salat('اللهم صلِّ على محمد');
+  salat('اللهم صلِّ على نبينا محمد');
 
   const TasbihPhrase(this.label);
 

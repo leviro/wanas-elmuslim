@@ -72,7 +72,7 @@ class MainActivity : FlutterActivity() {
                     result.success(null)
                 }
                 "popupTest" -> {
-                    DhikrPopup.show(this, test = true)
+                    DhikrPopup.fire(this, test = true)
                     result.success(null)
                 }
                 "placesAccess" -> result.success(Places.access(this))
@@ -87,6 +87,11 @@ class MainActivity : FlutterActivity() {
                         call.argument<String>("voice"),
                         call.argument<Double>("rate")!!.toFloat(),
                     )
+                    result.success(null)
+                }
+                "recorded" -> result.success(speaker().recorded(call.arguments as Int))
+                "recite" -> {
+                    speaker().recite(call.arguments as Int)
                     result.success(null)
                 }
                 "stopSpeaking" -> {

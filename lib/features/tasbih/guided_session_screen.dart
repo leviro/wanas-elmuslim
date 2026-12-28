@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/app_scope.dart';
 import '../../app/device.dart';
 import '../../core/dates.dart';
+import '../../data/dhikr_popup.dart';
 import '../../data/user_store.dart';
 import 'tasbih_logic.dart';
 
@@ -28,6 +29,9 @@ const List<(double, String)> _rates = [
 ];
 
 const String _voiceKey = 'guided_voice';
+
+/// Stored for the reciter; an unset voice means them too.
+const String _reciterVoice = 'reciter';
 const String _rateKey = 'guided_rate';
 
 class GuidedSessionScreen extends StatefulWidget {
@@ -48,6 +52,9 @@ class _GuidedSessionScreenState extends State<GuidedSessionScreen>
   int _pace = 5;
   bool? _voice;
   List<ArabicVoice> _voices = const [];
+
+  /// The reciter's phrases by their place in [kPopupPhrases], with seconds.
+  Map<int, double> _recorded = const {};
 
   Timer? _timer;
   int _elapsed = 0;
@@ -72,14 +79,42 @@ class _GuidedSessionScreenState extends State<GuidedSessionScreen>
   }
 
   Future<void> _findVoices() async {
+    final recorded = await reciterPhrases(kPopupPhrases.length);
     final found = await hasArabicVoice();
     final voices = found ? await arabicVoices() : const <ArabicVoice>[];
     if (!mounted) return;
     setState(() {
+      _recorded = recorded;
       _voice = found;
       _voices = voices;
     });
   }
+
+  /// The reciter's recording of exactly these words, or null.
+  int? get _recording {
+    final index = kPopupPhrases.indexOf(_phrase.label);
+    return _recorded.containsKey(index) ? index : null;
+  }
+
+  bool get _byReciter =>
+      _recording != null && (_chosenVoice ?? _reciterVoice) == _reciterVoice;
+
+  /// The paces the voice can keep: a phrase is not cut off by the next.
+  List<int> get _keptPaces {
+    final seconds = _byReciter ? _recorded[_recording]!.ceil() : 0;
+    final kept = [
+      for (final pace in _paces)
+        if (pace >= seconds) pace,
+    ];
+    return kept.isEmpty ? [_paces.last] : kept;
+  }
+
+  /// Seconds between two, as chosen where the voice allows.
+  int get _gap => _keptPaces.contains(_pace) ? _pace : _keptPaces.first;
+
+  Future<void> _preview() => _byReciter
+      ? recite(_recording!)
+      : speak(_phrase.label, voice: _chosenVoice, rate: _rate);
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
@@ -99,9 +134,7 @@ class _GuidedSessionScreenState extends State<GuidedSessionScreen>
   void _say() {
     _count++;
     if (_buzzes) HapticFeedback.lightImpact().ignore();
-    if (_voice ?? false) {
-      speak(_phrase.label, voice: _chosenVoice, rate: _rate);
-    }
+    if (_byReciter || (_voice ?? false)) unawaited(_preview());
   }
 
   void _start() {
@@ -130,7 +163,7 @@ class _GuidedSessionScreenState extends State<GuidedSessionScreen>
     setState(() => _elapsed++);
     if (_elapsed >= _minutes * 60) {
       _finish();
-    } else if (_elapsed % _pace == 0) {
+    } else if (_elapsed % _gap == 0) {
       setState(_say);
     }
   }
@@ -289,12 +322,12 @@ class _GuidedSessionScreenState extends State<GuidedSessionScreen>
                   ),
                   choices(
                     'مرة كل',
-                    _paces,
-                    _pace,
+                    _keptPaces,
+                    _gap,
                     (v) => '${arabicDigits(v)} ثوانٍ',
                     (v) => setState(() => _pace = v),
                   ),
-                  if (_voice == true) ...[
+                  if (_voice == true && !_byReciter)
                     choices(
                       'سرعة القراءة',
                       [for (final (rate, _) in _rates) rate],
@@ -302,38 +335,41 @@ class _GuidedSessionScreenState extends State<GuidedSessionScreen>
                       (v) => _rates.firstWhere((r) => r.$1 == v).$2,
                       (v) => _choose(_rateKey, '$v'),
                     ),
-                    if (_voices.length > 1)
-                      DropdownButtonFormField<String>(
-                        initialValue: chosen ?? '',
-                        isExpanded: true,
-                        decoration: const InputDecoration(labelText: 'الصوت'),
-                        items: [
+                  if (_voices.length > 1 || _recording != null)
+                    DropdownButtonFormField<String>(
+                      // Rebuilt when the phrase changes what is on offer.
+                      key: ValueKey((_recording, _byReciter)),
+                      initialValue: _byReciter ? _reciterVoice : chosen ?? '',
+                      isExpanded: true,
+                      decoration: const InputDecoration(labelText: 'الصوت'),
+                      items: [
+                        if (_recording != null)
                           const DropdownMenuItem(
-                            value: '',
-                            child: Text('صوت الهاتف'),
+                            value: _reciterVoice,
+                            child: Text('صوت الشيخ حسام حسنين'),
                           ),
-                          for (var i = 0; i < _voices.length; i++)
-                            DropdownMenuItem(
-                              value: _voices[i].name,
-                              child: Text(voiceName(i)),
-                            ),
-                        ],
-                        onChanged: (v) => _choose(_voiceKey, v ?? ''),
-                      ),
+                        const DropdownMenuItem(
+                          value: '',
+                          child: Text('صوت الهاتف'),
+                        ),
+                        for (var i = 0; i < _voices.length; i++)
+                          DropdownMenuItem(
+                            value: _voices[i].name,
+                            child: Text(voiceName(i)),
+                          ),
+                      ],
+                      onChanged: (v) => _choose(_voiceKey, v ?? ''),
+                    ),
+                  if (_voice == true || _byReciter)
                     Align(
                       alignment: AlignmentDirectional.centerStart,
                       child: TextButton.icon(
-                        onPressed: () => speak(
-                          _phrase.label,
-                          voice: _chosenVoice,
-                          rate: _rate,
-                        ),
+                        onPressed: () => unawaited(_preview()),
                         icon: const Icon(Icons.volume_up_outlined),
                         label: const Text('جرّب الصوت'),
                       ),
                     ),
-                  ],
-                  if (_voice == false)
+                  if (_voice == false && !_byReciter)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 12),
                       child: Text(

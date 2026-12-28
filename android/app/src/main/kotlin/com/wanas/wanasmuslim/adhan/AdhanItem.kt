@@ -21,6 +21,8 @@ data class AdhanItem(
     val questions: Int = 0,
     /** Which ring this is when an unanswered challenge rings again. */
     val attempt: Int = 0,
+    /** A try from the settings, not a prayer's time. */
+    val preview: Boolean = false,
 ) {
     fun toJson(): String = JSONObject()
         .put("at", at)
@@ -38,6 +40,7 @@ data class AdhanItem(
         .put("stopOnVolume", stopOnVolume)
         .put("questions", questions)
         .put("attempt", attempt)
+        .put("preview", preview)
         .toString()
 
     companion object {
@@ -57,6 +60,7 @@ data class AdhanItem(
             stopOnVolume = map["stopOnVolume"] == true,
             questions = (map["questions"] as Number?)?.toInt() ?: 0,
             attempt = (map["attempt"] as Number?)?.toInt() ?: 0,
+            preview = map["preview"] == true,
         )
 
         fun parse(json: String): AdhanItem {

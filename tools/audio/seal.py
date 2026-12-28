@@ -28,10 +28,12 @@ RECORDINGS = {"adhan.opus": "adhan.bin", "adhan-fajr.opus": "adhan_fajr.bin",
 PRIVATE = pathlib.Path("~/Documents/wanas-private-audio").expanduser()
 # tasbih.opus says the phrases of the floating reminder with a pause between
 # them. For each spoken part, in order, this is its place (from 1) in
-# kPopupPhrases (lib/data/dhikr_popup.dart), or 0 to leave the part out. It is
-# set by ear; while empty, every part is sealed as tasbih_any_N, and the
-# reminder plays one at random without naming it.
-TASBIH_ORDER: tuple[int, ...] = ()
+# kPopupPhrases (lib/data/dhikr_popup.dart), or 0 to leave the part out; set by
+# the owner listening to the parts.
+TASBIH_ORDER: tuple[int, ...] = (1, 2, 4, 3, 6, 5)
+# Each phrase is raised towards this loudness (LUFS): they are short, and heard
+# on the notification volume. The limiter takes about 1 dB of it back.
+TASBIH_LOUDNESS = -10.0
 
 
 def key() -> str:
@@ -71,14 +73,18 @@ def clean(recording: pathlib.Path, out: pathlib.Path) -> None:
         check=True)
 
 
-def gain(recording: pathlib.Path) -> float:
-    """How far below -14 LUFS the recording is; enhance.py's are already there."""
+def loudness(recording: pathlib.Path, chain: str = "") -> float:
+    """In LUFS, after the filters of [chain] (which ends with a comma)."""
     heard = subprocess.run(
         ["ffmpeg", "-hide_banner", "-nostats", "-i", str(recording), "-af",
-         "ebur128=framelog=quiet", "-f", "null", "-"],
+         chain + "ebur128=framelog=quiet", "-f", "null", "-"],
         capture_output=True, text=True, check=True).stderr
-    loudness = float(re.findall(r"I:\s+(-?[\d.]+) LUFS", heard)[-1])
-    return max(0.0, -14.0 - loudness)
+    return float(re.findall(r"I:\s+(-?[\d.]+) LUFS", heard)[-1])
+
+
+def gain(recording: pathlib.Path) -> float:
+    """How far below -14 LUFS the recording is; enhance.py's are already there."""
+    return max(0.0, -14.0 - loudness(recording))
 
 
 def spoken(recording: pathlib.Path) -> list[tuple[float, float]]:
@@ -96,11 +102,13 @@ def spoken(recording: pathlib.Path) -> list[tuple[float, float]]:
 
 
 def cut(recording: pathlib.Path, part: tuple[float, float], out: pathlib.Path) -> None:
-    """One phrase on its own. It is loud enough already; only peaks are held."""
+    """One phrase on its own, evened and raised to [TASBIH_LOUDNESS]."""
     start, end = max(part[0] - 0.1, 0), part[1] + 0.2
     chain = (f"atrim={start:.2f}:{end:.2f},asetpts=PTS-STARTPTS,"
              "afade=t=in:d=0.03,areverse,afade=t=in:d=0.08,areverse,"
-             "alimiter=limit=0.80:attack=5:release=80:level=false")
+             "acompressor=threshold=0.125:ratio=3:attack=5:release=120,")
+    raise_by = TASBIH_LOUDNESS - loudness(recording, chain)
+    chain += f"volume={raise_by:.1f}dB,alimiter=limit=0.84:attack=5:release=50:level=false"
     subprocess.run(
         ["ffmpeg", "-v", "error", "-y", "-i", str(recording), "-af", chain,
          "-ac", "1", "-ar", "44100", "-c:a", "libvorbis", "-q:a", "4", str(out)],
@@ -128,18 +136,17 @@ def main() -> None:
             seal(ready, out, value)
         for old in SEALED.glob("tasbih_*.bin"):
             old.unlink()
+        if not TASBIH_ORDER:
+            print("tasbih: TASBIH_ORDER is not set, left out")
+            return
         tasbih = source / "tasbih.opus"
         parts = spoken(tasbih)
-        if not TASBIH_ORDER:
-            names = [f"tasbih_any_{i}" for i in range(1, len(parts) + 1)]
-        elif len(parts) == len(TASBIH_ORDER):
-            names = [f"tasbih_{place}" if place else None for place in TASBIH_ORDER]
-        else:
+        if len(parts) != len(TASBIH_ORDER):
             sys.exit(f"tasbih: {len(parts)} spoken parts, {len(TASBIH_ORDER)} in TASBIH_ORDER")
-        for part, name in zip(parts, names):
-            if name:
+        for part, place in zip(parts, TASBIH_ORDER):
+            if place:
                 cut(tasbih, part, ready)
-                seal(ready, f"{name}.bin", value)
+                seal(ready, f"tasbih_{place}.bin", value)
 
 
 if __name__ == "__main__":

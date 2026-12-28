@@ -170,7 +170,12 @@ class QuranRepository {
       }
     }
     starts.add(text.length);
-    return (text: text.toString(), starts: starts, words: words, counts: counts);
+    return (
+      text: text.toString(),
+      starts: starts,
+      words: words,
+      counts: counts,
+    );
   }
 
   Future<List<MushafWord>?> _find(String quote) async {
@@ -223,7 +228,10 @@ class QuranRepository {
             for (final word in line.words)
               if (word.surah == surah && word.ayah == ayah) word,
       ];
-      final words = [for (final w in all) if (!w.isAyahEnd) w];
+      final words = [
+        for (final w in all)
+          if (!w.isAyahEnd) w,
+      ];
       // A few words are split differently by the two scripts, so a part of an
       // ayah is counted from whichever end it touches.
       final count = quran.counts[(surah, ayah)]!;

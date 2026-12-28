@@ -48,6 +48,8 @@ rings on a silent phone, the notification stream otherwise. The window is a
 native activity, so it opens without starting Flutter. It comes up over the lock
 screen through a full screen intent, and over other apps only with the overlay
 permission. Alarms are set again after a restart, an update or a clock change.
+The adhan and the iqama fade in over 3 seconds, and the Fajr challenge over 30.
+A try from the settings plays at 60% of its stream, whatever is set.
 
 The defaults: the adhan is on for the five prayers, opens the window and rings
 on a silent phone. The other two are quiet notifications until the user changes
@@ -74,13 +76,16 @@ if the task is ticked, whether the tick came from the app or the widget.
 ## Floating dhikr reminder
 
 `android/.../popup/DhikrPopup.kt` shows a phrase over other apps for 5 to 30
-seconds, then sets the next time: the user's interval, or a random 1 to 15
-minutes. It is off until turned on and needs the "display over other apps"
-permission. The alarm does not wake the phone, and nothing shows while the
-screen is locked, during a call or during the adhan. With the voice turned on, a
-phrase is also heard: the file the user picked for it, or else the reciter saying
-it in builds that carry that recording (`tools/audio/seal.py`). It plays on the
-notification volume and never over music.
+seconds, says it, or both, then sets the next time: the user's interval, or a
+random 1 to 15 minutes. Both switches are off until turned on. The window needs
+the "display over other apps" permission and never shows on a locked screen,
+during a call or during the adhan. The voice is the file the user picked for a
+phrase, or else the reciter saying it in builds that carry that recording
+(`tools/audio/seal.py`). With the window up it says the same words; alone, any
+phrase. The user chooses whether it sounds with the phone open, locked or both,
+and whether it follows the notification or the media volume. It is silent on
+silent, vibrate and Do Not Disturb, and never plays over music. The alarm wakes
+the phone only when the voice is wanted on a locked one.
 
 ## Widgets and links
 

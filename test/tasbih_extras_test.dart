@@ -13,7 +13,11 @@ void main() {
   final day = DateTime(2026, 12, 28, 9);
 
   /// Records what the app asks the phone to do.
-  List<MethodCall> phone(WidgetTester tester, {bool voice = true}) {
+  List<MethodCall> phone(
+    WidgetTester tester, {
+    bool voice = true,
+    Map<int, double>? recorded,
+  }) {
     final calls = <MethodCall>[];
     for (final name in ['wanas/device', 'wanas/tick']) {
       final channel = MethodChannel(name);
@@ -21,7 +25,11 @@ void main() {
         call,
       ) async {
         calls.add(call);
-        return call.method == 'voice' ? voice : null;
+        return switch (call.method) {
+          'voice' => voice,
+          'recorded' => recorded,
+          _ => null,
+        };
       });
       addTearDown(
         () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
@@ -105,6 +113,31 @@ void main() {
     await tester.pumpAndSettle();
     final counts = await tester.runAsync(() => services.user.dhikrCounts(day));
     expect(counts, {TasbihPhrase.istighfar.id: 12});
+  });
+
+  testWidgets('the sheikh says what he recorded, without cutting himself off', (
+    tester,
+  ) async {
+    final calls = phone(tester, recorded: {0: 2.2, 4: 5.8});
+    final services = (await tester.runAsync(openTestServices))!;
+    await pumpScreen(
+      tester,
+      services,
+      const GuidedSessionScreen(phrase: TasbihPhrase.salat),
+    );
+    expect(find.text('صوت الشيخ حسام حسنين'), findsOneWidget);
+    // He takes nearly six seconds, so the shorter paces are not offered.
+    expect(find.text('٥ ثوانٍ'), findsNothing);
+    await tester.ensureVisible(find.text('ابدأ'));
+    await tester.tap(find.text('ابدأ'));
+    await tester.pump(const Duration(seconds: 17));
+    expect(calls.where((c) => c.method == 'recite').map((c) => c.arguments), [
+      4,
+      4,
+      4,
+    ]);
+    expect(calls.where((c) => c.method == 'speak'), isEmpty);
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('leaving the session silences it and pauses the count', (

@@ -287,9 +287,9 @@ void main() {
       find.text('اختر أذان الفجر لأحمد خلف، أو أضف تسجيلاً من هاتفك.'),
       findsOneWidget,
     );
-    expect(find.text('الأذان المرفق'), findsOneWidget);
+    expect(find.text('أذان آدم سيناجدا'), findsOneWidget);
 
-    await tester.tap(find.text('الأذان المرفق'));
+    await tester.tap(find.text('أذان آدم سيناجدا'));
     await tester.pumpAndSettle();
     expect(find.text('اختر ملفاً من الهاتف'), findsOneWidget);
     await tester.tap(find.text('اختر ملفاً من الهاتف'));
@@ -315,13 +315,16 @@ void main() {
       const PrayerAlertScreen(kind: PrayerKind.fajr),
     );
     await _scrollTo(tester, find.text('أذان الشيخ حسام حسنين'));
-    expect(find.text('اختر أذان الفجر لأحمد خلف، أو أضف تسجيلاً من هاتفك.'), findsNothing);
+    expect(
+      find.text('اختر أذان الفجر لأحمد خلف، أو أضف تسجيلاً من هاتفك.'),
+      findsNothing,
+    );
 
     // The other bundled adhan and a file from the phone are choices too.
     await tester.tap(find.text('أذان الشيخ حسام حسنين'));
     await tester.pumpAndSettle();
     expect(find.text('اختر ملفاً من الهاتف'), findsOneWidget);
-    await tester.tap(find.text('أذان آخر'));
+    await tester.tap(find.text('أذان آدم سيناجدا'));
     await tester.pumpAndSettle();
     expect(
       services.user.reminders
@@ -341,8 +344,8 @@ void main() {
       services,
       const PrayerAlertScreen(kind: PrayerKind.dhuhr),
     );
-    await _scrollTo(tester, find.text('الأذان المرفق'));
-    await tester.tap(find.text('الأذان المرفق'));
+    await _scrollTo(tester, find.text('أذان آدم سيناجدا'));
+    await tester.tap(find.text('أذان آدم سيناجدا'));
     await tester.pumpAndSettle();
     expect(find.text('أذان الفجر لأحمد خلف'), findsNothing);
     expect(find.text('أذان المسجد النبوي'), findsOneWidget);
@@ -366,7 +369,10 @@ void main() {
       const PrayerAlertScreen(kind: PrayerKind.maghrib),
     );
 
-    expect(find.text('اختر أذان الفجر لأحمد خلف، أو أضف تسجيلاً من هاتفك.'), findsNothing);
+    expect(
+      find.text('اختر أذان الفجر لأحمد خلف، أو أضف تسجيلاً من هاتفك.'),
+      findsNothing,
+    );
     await _scrollTo(tester, find.text('تجربة').first);
 
     await tester.tap(find.text('تجربة').first);

@@ -19,10 +19,10 @@ import 'prayer_format.dart';
 
 const List<int> _minuteChips = <int>[5, 10, 15, 20, 30, 45, 60];
 
-/// The CC0 adhan, named the way AdhanService reads a bundled sound.
-const ({String uri, String name}) _otherAdhan = (
+/// The CC0 adhan, named after the author its source gives (docs/licenses.md).
+const ({String uri, String name}) _cc0Adhan = (
   uri: 'raw:adhan',
-  name: 'أذان آخر',
+  name: 'أذان آدم سيناجدا',
 );
 
 /// Adhans by others, carried in the app under their licences
@@ -35,7 +35,7 @@ const List<({String uri, String name, bool fajr})> _adhanVoices = [
 ];
 
 String _defaultSoundName(AlertEvent event, bool reciter) => switch (event) {
-  AlertEvent.adhan => reciter ? 'أذان الشيخ حسام حسنين' : 'الأذان المرفق',
+  AlertEvent.adhan => reciter ? 'أذان الشيخ حسام حسنين' : _cc0Adhan.name,
   AlertEvent.before => 'نغمة التنبيه',
   AlertEvent.iqama => reciter ? 'إقامة الشيخ حسام حسنين' : 'إقامة التطبيق',
 };
@@ -242,8 +242,8 @@ class _PrayerAlertScreenState extends State<PrayerAlertScreen>
               ListTile(
                 minTileHeight: 56,
                 leading: const Icon(Icons.music_note_outlined),
-                title: Text(_otherAdhan.name),
-                trailing: style.sound == _otherAdhan.uri
+                title: Text(_cc0Adhan.name),
+                trailing: style.sound == _cc0Adhan.uri
                     ? Icon(
                         Icons.check_outlined,
                         color: Theme.of(context).colorScheme.primary,
@@ -284,7 +284,7 @@ class _PrayerAlertScreenState extends State<PrayerAlertScreen>
       return;
     }
     if (picked == 'other') {
-      await _setSound(event, _otherAdhan);
+      await _setSound(event, _cc0Adhan);
       return;
     }
     for (final voice in _adhanVoices) {
@@ -571,7 +571,10 @@ class _AlertSection extends StatelessWidget {
                     style: text.labelSmall?.copyWith(color: extra.muted),
                   ),
                   Text(
-                    style.soundName ?? defaultSoundName,
+                    // Earlier versions saved this one under another name.
+                    style.sound == _cc0Adhan.uri
+                        ? _cc0Adhan.name
+                        : style.soundName ?? defaultSoundName,
                     style: text.bodyMedium,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,

@@ -172,7 +172,9 @@ class PermissionsTile extends StatelessWidget {
           ),
           title: const Text('الأذونات'),
           subtitle: Text(
-            missing == 0 ? 'كلها مفعّلة' : 'غير مفعّل: ${arabicDigits(missing)}',
+            missing == 0
+                ? 'كلها مفعّلة'
+                : 'غير مفعّل: ${arabicDigits(missing)}',
           ),
           trailing: const Icon(Icons.chevron_right_rounded),
           onTap: () async {

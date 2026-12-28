@@ -16,7 +16,7 @@ void main() {
 
   test('settings survive storage, and damaged ones are off', () {
     const popup = DhikrPopup(
-      on: true,
+      screen: true,
       every: 5,
       seconds: 10,
       left: true,
@@ -31,6 +31,50 @@ void main() {
     }
     expect(DhikrPopup.decode('{"seconds": 1}').seconds, kMinPopupSeconds);
     expect(DhikrPopup.decode('{"seconds": 99}').seconds, kMaxPopupSeconds);
+  });
+
+  test('the old single switch becomes the window, and its voice', () {
+    final old = DhikrPopup.decode('{"on": true, "voice": true}');
+    expect(
+      (old.screen, old.voice, old.soundWhen, old.path),
+      (true, true, SoundWhen.unlocked, SoundPath.notification),
+    );
+    expect(DhikrPopup.decode('{"voice": true}').on, isFalse);
+    const alone = DhikrPopup(voice: true, soundWhen: SoundWhen.locked);
+    final back = DhikrPopup.decode(alone.encode());
+    expect(
+      (back.screen, back.voice, back.soundWhen),
+      (false, true, SoundWhen.locked),
+    );
+    expect(alone.encodeForAndroid(), contains('"soundWhen":"locked"'));
+  });
+
+  testWidgets('the voice alone is chosen with when it may be heard', (
+    tester,
+  ) async {
+    final services = (await tester.runAsync(openTestServices))!;
+    await pumpScreen(tester, services, const PopupSettingsScreen());
+    expect(find.text('مقفل'), findsNothing);
+    Future<void> tap(String text) async {
+      await tester.ensureVisible(find.text(text));
+      await tester.tap(find.text(text));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await tap('بالصوت');
+    await tap('مقفل');
+    await tap('الوسائط');
+    final popup = services.user.dhikrPopup;
+    expect(
+      (popup.screen, popup.voice, popup.soundWhen, popup.path),
+      (false, true, SoundWhen.locked, SoundPath.media),
+    );
+    expect(popup.encodeForAndroid(), contains('"path":"media"'));
+    // The window's settings are hidden with it off.
+    expect(find.text('مكان ظهوره'), findsNothing);
   });
 
   test('a sound is kept per phrase and sent only while the voice is on', () {
@@ -63,7 +107,7 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    await tester.tap(find.text('تشغيل التذكير'));
+    await tester.tap(find.text('على الشاشة'));
     await settle();
     expect(services.user.dhikrPopup.on, isTrue);
 

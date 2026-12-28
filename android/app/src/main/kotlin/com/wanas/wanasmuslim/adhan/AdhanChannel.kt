@@ -28,7 +28,8 @@ class AdhanChannel(private val activity: Activity, messenger: BinaryMessenger) {
                     result.success(null)
                 }
                 "test" -> {
-                    AdhanService.play(activity, AdhanItem.from(call.arguments as Map<*, *>))
+                    val item = AdhanItem.from(call.arguments as Map<*, *>)
+                    AdhanService.play(activity, item.copy(preview = true))
                     result.success(null)
                 }
                 "stop" -> {

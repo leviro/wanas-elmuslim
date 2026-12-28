@@ -24,7 +24,9 @@ import android.os.Looper
 import android.os.PowerManager
 import android.provider.Settings
 import com.wanas.wanasmuslim.Links
+import com.wanas.wanasmuslim.PREVIEW_VOLUME
 import com.wanas.wanasmuslim.R
+import com.wanas.wanasmuslim.setShare
 import java.io.File
 
 /**
@@ -34,7 +36,7 @@ import java.io.File
 class AdhanService : Service() {
     private var player: MediaPlayer? = null
     private var item: AdhanItem? = null
-    private var restoreVolume: Int? = null
+    private var restoreVolume: (() -> Unit)? = null
     private var focus: AudioFocusRequest? = null
     private var keys: MediaSession? = null
     private val handler = Handler(Looper.getMainLooper())
@@ -92,16 +94,23 @@ class AdhanService : Service() {
             .setUsage(usage)
             .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
             .build()
-        val volume = next.volume
-        if (volume != null && next.ringInSilent) {
-            restoreVolume = audio.getStreamVolume(AudioManager.STREAM_ALARM)
-            val max = audio.getStreamMaxVolume(AudioManager.STREAM_ALARM)
-            audio.setStreamVolume(AudioManager.STREAM_ALARM, Math.round(max * volume / 100f), 0)
+        // A try is heard at one level whatever is set. On a silent phone the
+        // notification stream is left alone: raising it would end the silence.
+        val stream =
+            if (next.ringInSilent) AudioManager.STREAM_ALARM else AudioManager.STREAM_NOTIFICATION
+        val percent =
+            if (next.preview) PREVIEW_VOLUME else next.volume?.takeIf { next.ringInSilent }
+        if (percent != null &&
+            (next.ringInSilent || audio.ringerMode == AudioManager.RINGER_MODE_NORMAL)
+        ) {
+            restoreVolume = audio.setShare(stream, percent)
         }
         focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
             .setAudioAttributes(attributes)
             .build()
             .also { audio.requestAudioFocus(it) }
+        // Where the sound starts, and how long it takes to reach all of it.
+        var climb: Pair<Float, Long>? = null
         player = try {
             MediaPlayer().apply {
                 setAudioAttributes(attributes)
@@ -110,21 +119,31 @@ class AdhanService : Service() {
                 setOnCompletionListener { finish() }
                 setOnErrorListener { _, _, _ -> finish(); true }
                 prepare()
+                climb = when {
+                    // Half a minute, gentler to wake to.
+                    next.questions > 0 -> 0.3f to 30_000L
+                    // A short tone, as a build without the recording has, is
+                    // left as it is.
+                    (next.event == "adhan" || next.event == "iqama") && duration > FADE_MS ->
+                        0.1f to FADE_MS
+                    else -> null
+                }
+                climb?.let { setVolume(it.first, it.first) }
                 start()
             }
         } catch (_: Exception) {
             null
         }
         if (next.stopOnVolume && next.questions == 0 && player != null) listenForVolumeKeys()
-        if (next.questions > 0) player?.let { rise(it, 0) }
+        climb?.let { (from, over) -> player?.let { rise(it, from, over) } }
     }
 
-    /** Starts soft and grows over half a minute, gentler to wake to. */
-    private fun rise(playing: MediaPlayer, step: Int) {
+    /** Grows evenly from [from] of the sound to all of it over [over] ms. */
+    private fun rise(playing: MediaPlayer, from: Float, over: Long, at: Long = 0) {
         if (player !== playing) return
-        val level = minOf(1f, 0.3f + step * 0.07f)
+        val level = from + (1 - from) * minOf(1f, at.toFloat() / over)
         playing.setVolume(level, level)
-        if (level < 1f) handler.postDelayed({ rise(playing, step + 1) }, 3000)
+        if (at < over) handler.postDelayed({ rise(playing, from, over, at + over / 30) }, over / 30)
     }
 
     /**
@@ -249,7 +268,7 @@ class AdhanService : Service() {
         val audio = getSystemService(AudioManager::class.java)
         focus?.let { audio.abandonAudioFocusRequest(it) }
         focus = null
-        restoreVolume?.let { audio.setStreamVolume(AudioManager.STREAM_ALARM, it, 0) }
+        restoreVolume?.invoke()
         restoreVolume = null
     }
 
@@ -286,6 +305,7 @@ class AdhanService : Service() {
         private const val CHANNEL = "wanas_adhan_player"
         private const val PLAYING_ID = 7001
         private const val PASSED_ID = 7002
+        private const val FADE_MS = 3_000L
 
         /** Whether the questions of the alert now playing were answered. */
         private var solved = false

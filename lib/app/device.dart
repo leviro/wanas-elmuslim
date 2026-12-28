@@ -57,6 +57,22 @@ Future<List<ArabicVoice>> arabicVoices() async {
 Future<void> speak(String text, {String? voice, double rate = 1}) =>
     _call('speak', {'text': text, 'voice': voice, 'rate': rate});
 
+/// Seconds the reciter takes for each of the first [count] popup phrases it
+/// recorded, by index; empty in a build without the recordings.
+Future<Map<int, double>> reciterPhrases(int count) async {
+  try {
+    return await _channel.invokeMapMethod<int, double>('recorded', count) ??
+        const {};
+  } on MissingPluginException {
+    return const {};
+  } on PlatformException {
+    return const {};
+  }
+}
+
+/// The reciter says popup phrase [index]; [stopSpeaking] silences it.
+Future<void> recite(int index) => _call('recite', index);
+
 /// Silences whatever is being read.
 Future<void> stopSpeaking() => _call('stopSpeaking', '');
 
