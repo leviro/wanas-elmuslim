@@ -25,7 +25,14 @@ object Recordings {
 
     private fun keyed() = BuildConfig.AUDIO_KEY.length == 64
 
-    private fun has(context: Context, name: String): Boolean = try {
+    /** One of the dhikr recordings whose phrase is not set, at random. */
+    fun anyPhrase(context: Context): String? =
+        context.assets.list("sealed").orEmpty()
+            .filter { it.startsWith("tasbih_any_") }
+            .randomOrNull()
+            ?.removeSuffix(".bin")
+
+    fun has(context: Context, name: String): Boolean = try {
         context.assets.open(path(name)).close()
         true
     } catch (_: IOException) {

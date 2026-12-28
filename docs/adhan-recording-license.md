@@ -43,7 +43,7 @@ build takes its recordings from the private assets repository, so the same four
 files go there.
 
 It silences the pauses of the adhan, raises a quiet recording, cuts the reminder phrases
-apart (`TASBIH_ORDER` says which is which), encrypts everything into
+apart (`TASBIH_ORDER` says which is which; while it is empty the reminder plays one at random), encrypts everything into
 `android/app/src/main/assets/sealed/` and keeps the key in
 `android/private.properties`; git ignores both. The app decrypts them in memory
 to play them. Unzipping the APK gives no sound file. Someone who takes the app

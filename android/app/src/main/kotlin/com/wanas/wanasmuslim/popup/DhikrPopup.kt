@@ -121,7 +121,21 @@ object DhikrPopup {
         label.typeface = font(app)
         // The built-in phrases come first, so theirs is also the voice's number.
         val index = Random.nextInt(phrases.length())
-        label.text = phrases.getString(index)
+        val phrase = phrases.getString(index)
+        val settings = config(app)
+        val voice = settings?.optBoolean("voice") == true
+        val own = settings?.optJSONObject("sounds")?.optString(phrase).orEmpty()
+        // Where which dhikr each recording says is not set, one is played at
+        // random and the window names none. A silent phone keeps the words.
+        val audio = app.getSystemService(AudioManager::class.java)
+        val random = if (voice && own.isEmpty() && !Recordings.has(app, Recordings.phrase(index)) &&
+            audio.ringerMode == AudioManager.RINGER_MODE_NORMAL && !audio.isMusicActive
+        ) {
+            Recordings.anyPhrase(app)
+        } else {
+            null
+        }
+        label.text = if (random != null) app.getString(R.string.popup_remember) else phrase
         // The card stays within 300dp; 48dp of it is padding and the glyph.
         label.maxWidth = min((metrics.widthPixels * 0.9f).toInt(), px(300)) - px(48)
         fun measure() = view.measure(
@@ -223,11 +237,7 @@ object DhikrPopup {
             return
         }
         window = view
-        val current = config(app)
-        if (current?.optBoolean("voice") == true) {
-            val own = current.optJSONObject("sounds")?.optString(label.text.toString())
-            speak(app, own.orEmpty(), index)
-        }
+        if (voice) speak(app, own, random ?: Recordings.phrase(index))
         // Slides in a little from the nearer side. These animations follow the
         // phone's animation setting.
         card.alpha = 0f
@@ -285,7 +295,7 @@ object DhikrPopup {
      * silent. Nothing is said over music or a video. [path] is the user's own
      * file for it; without one the reciter says it, if this build can.
      */
-    private fun speak(context: Context, path: String, index: Int) {
+    private fun speak(context: Context, path: String, recording: String) {
         silence()
         if (context.getSystemService(AudioManager::class.java).isMusicActive) return
         val next = MediaPlayer()
@@ -299,7 +309,7 @@ object DhikrPopup {
             if (path.isNotEmpty()) {
                 next.setDataSource(path)
             } else {
-                val recorded = Recordings.open(context, Recordings.phrase(index))
+                val recorded = Recordings.open(context, recording)
                 if (recorded == null) {
                     next.release()
                     return

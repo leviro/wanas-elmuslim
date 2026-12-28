@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Clean and finish the private recordings before seal.py takes them.
 
-Speech (the iqama and the tasbih) goes through DeepFilterNet's `deep-filter`
+Speech (the iqama) goes through DeepFilterNet's `deep-filter`
 binary inside a bubblewrap sandbox with no network. The chanted adhan does not:
 the denoiser takes long sung notes for noise and cuts them, so only its pauses
 are silenced. Then EQ, gentle compression, a soft hall for the adhan, and one
@@ -14,6 +14,7 @@ sha256 70775e251eee44c0f2451a1e833326cf8bcbbe304d3e7cd12851e6fce72ef7da)
 import json
 import pathlib
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -23,7 +24,9 @@ import numpy as np
 
 PRIVATE = pathlib.Path("~/Documents/wanas-private-audio").expanduser()
 LOUDNESS = -14.0  # LUFS; seal.py raises nothing that is already here.
-SPEECH = {"iqama", "tasbih"}
+SPEECH = {"iqama"}
+# Copied as it is: seal.py cuts it apart by its pauses, which processing fills.
+AS_IS = {"tasbih"}
 HALL = {"adhan": 0.16, "adhan-fajr": 0.16}
 
 
@@ -110,6 +113,10 @@ def level(source: pathlib.Path, out: pathlib.Path) -> None:
 def enhance(binary: pathlib.Path, recording: pathlib.Path, out: pathlib.Path,
             work: pathlib.Path) -> None:
     name = recording.stem
+    if name in AS_IS:
+        shutil.copyfile(recording, out / recording.name)
+        print(f"{name}: kept as it is")
+        return
     raw, clean, shaped = work / f"{name}.wav", work / "clean" / f"{name}.wav", work / "shaped.wav"
     wav(recording, raw)
     if name in SPEECH:

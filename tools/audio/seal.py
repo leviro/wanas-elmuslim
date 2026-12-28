@@ -29,7 +29,8 @@ PRIVATE = pathlib.Path("~/Documents/wanas-private-audio").expanduser()
 # tasbih.opus says the phrases of the floating reminder with a pause between
 # them. For each spoken part, in order, this is its place (from 1) in
 # kPopupPhrases (lib/data/dhikr_popup.dart), or 0 to leave the part out. It is
-# set by ear; while empty, a build has no spoken reminder of its own.
+# set by ear; while empty, every part is sealed as tasbih_any_N, and the
+# reminder plays one at random without naming it.
 TASBIH_ORDER: tuple[int, ...] = ()
 
 
@@ -127,17 +128,18 @@ def main() -> None:
             seal(ready, out, value)
         for old in SEALED.glob("tasbih_*.bin"):
             old.unlink()
-        if not TASBIH_ORDER:
-            print("tasbih: TASBIH_ORDER is not set, left out")
-            return
         tasbih = source / "tasbih.opus"
         parts = spoken(tasbih)
-        if len(parts) != len(TASBIH_ORDER):
+        if not TASBIH_ORDER:
+            names = [f"tasbih_any_{i}" for i in range(1, len(parts) + 1)]
+        elif len(parts) == len(TASBIH_ORDER):
+            names = [f"tasbih_{place}" if place else None for place in TASBIH_ORDER]
+        else:
             sys.exit(f"tasbih: {len(parts)} spoken parts, {len(TASBIH_ORDER)} in TASBIH_ORDER")
-        for part, place in zip(parts, TASBIH_ORDER):
-            if place:
+        for part, name in zip(parts, names):
+            if name:
                 cut(tasbih, part, ready)
-                seal(ready, f"tasbih_{place}.bin", value)
+                seal(ready, f"{name}.bin", value)
 
 
 if __name__ == "__main__":
