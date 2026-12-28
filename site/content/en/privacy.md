@@ -61,7 +61,7 @@ The app is suitable for everyone and collects no data from anyone, including chi
 
 This website uses no cookies, no analytics or tracking tools, and runs one small script of its own on the home page, for its animation; it reads and sends nothing. It loads no fonts, images, or files from external sites. The site is served through Cloudflare, which processes visit requests, including your IP address, to deliver and protect pages under its own policy.
 
-The closed-testing signup and feedback pages are the exception. What you write there (name, email and feedback text) is stored on the developer's server and sent to the developer through an external messaging service. Your IP address is used briefly to prevent abuse and is not stored. The server deletes the data after 6 months. The developer keeps the notice until removing it. You can ask for both to be deleted at any time at {{CONTACT_EMAIL}}.
+The closed-testing signup and feedback pages are the exception. What you write there (name, email and feedback text) is stored on the developer's server and sent to the developer through an external messaging service. An external email provider delivers the confirmation code and the test invitation to your address. A signup that is never confirmed is deleted after 24 hours. Your IP address is used briefly to prevent abuse and is not stored. The server deletes the data after 6 months. The developer keeps the notice until removing it. You can ask for both to be deleted at any time at {{CONTACT_EMAIL}}.
 
 ## Changes
 
