@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'prayer/prayer_config.dart';
+import 'recitations.dart';
 import 'user_store.dart';
 
 /// `madani` is the official page images, `page` the tajweed page drawn from
@@ -23,6 +24,12 @@ extension AppSettings on UserStore {
       QuranViewMode.values.asNameMap()[setting('quran_view')];
   Future<void> setQuranViewMode(QuranViewMode mode) =>
       setSetting('quran_view', mode.name);
+
+  /// The reciter last listened to or downloaded.
+  String get reciter => kReciters.containsKey(setting('reciter'))
+      ? setting('reciter')!
+      : kReciters.keys.first;
+  Future<void> setReciter(String id) => setSetting('reciter', id);
 
   /// Font size of the verse list and adhkar, in logical pixels.
   double get readingFontSize =>

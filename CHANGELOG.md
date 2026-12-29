@@ -2,15 +2,26 @@
 
 ## Unreleased
 
+## 0.3.0 (2026-12-29)
+
 ### Added
 
 - Five main tabs: home, Quran, worship, library and more.
 - A floating tab bar with a sliding pill, and a short transition between tabs.
+- Recitations by four reciters from MP3Quran: download an ayah, a surah, a page,
+  a juz or the whole Quran, and listen while the mushaf follows.
+- A switch for each prayer alert: whether it sounds under Do Not Disturb.
+  During a call an alert is a notification only.
 
 ### Changed
 
 - The main screens are redesigned around the tabs.
 - The Quran screen's header is short, so the list of surahs is in sight.
+
+### Fixed
+
+- The APK on GitHub installs on phones without Google services. It is signed
+  apart from Google Play, so remove an earlier one once before installing it.
 
 ## 0.2.0 (2026-12-28)
 

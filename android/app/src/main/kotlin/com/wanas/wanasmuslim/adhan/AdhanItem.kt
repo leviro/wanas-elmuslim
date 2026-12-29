@@ -1,5 +1,8 @@
 package com.wanas.wanasmuslim.adhan
 
+import android.app.NotificationManager
+import android.content.Context
+import android.media.AudioManager
 import org.json.JSONObject
 
 /** One prayer alert or follow-up, as lib/data/reminders/adhan_backend.dart writes it. */
@@ -11,6 +14,8 @@ data class AdhanItem(
     val body: String,
     val popup: Boolean,
     val ringInSilent: Boolean,
+    /** Sounds while Do Not Disturb is on. */
+    val ringInDnd: Boolean,
     val alarmClock: Boolean,
     val sound: String?,
     val volume: Int?,
@@ -24,6 +29,33 @@ data class AdhanItem(
     /** A try from the settings, not a prayer's time. */
     val preview: Boolean = false,
 ) {
+    /**
+     * The two choices are separate. Under Do Not Disturb only [ringInDnd]
+     * decides, since some phones also report silent then; otherwise
+     * [ringInSilent] decides for a silent phone.
+     */
+    fun mayRing(context: Context): Boolean = when {
+        underDnd(context) -> ringInDnd
+        context.getSystemService(AudioManager::class.java).ringerMode !=
+            AudioManager.RINGER_MODE_NORMAL -> ringInSilent
+        else -> true
+    }
+
+    /**
+     * The alarm stream is what gets through: always for an alert that rings on
+     * a silent phone, and for a Do Not Disturb one only while that is on.
+     */
+    fun stream(context: Context): Int =
+        if (ringInSilent || (ringInDnd && underDnd(context))) {
+            AudioManager.STREAM_ALARM
+        } else {
+            AudioManager.STREAM_NOTIFICATION
+        }
+
+    private fun underDnd(context: Context): Boolean =
+        context.getSystemService(NotificationManager::class.java)
+            .currentInterruptionFilter > NotificationManager.INTERRUPTION_FILTER_ALL
+
     fun toJson(): String = JSONObject()
         .put("at", at)
         .put("prayer", prayer)
@@ -32,6 +64,7 @@ data class AdhanItem(
         .put("body", body)
         .put("popup", popup)
         .put("ringInSilent", ringInSilent)
+        .put("ringInDnd", ringInDnd)
         .put("alarmClock", alarmClock)
         .putOpt("sound", sound)
         .putOpt("volume", volume)
@@ -52,6 +85,8 @@ data class AdhanItem(
             body = map["body"] as String,
             popup = map["popup"] == true,
             ringInSilent = map["ringInSilent"] == true,
+            // An item saved before this setting sounded where its alarm did.
+            ringInDnd = map["ringInDnd"] as Boolean? ?: (map["ringInSilent"] == true),
             alarmClock = map["alarmClock"] != false,
             sound = map["sound"] as String?,
             volume = (map["volume"] as Number?)?.toInt(),

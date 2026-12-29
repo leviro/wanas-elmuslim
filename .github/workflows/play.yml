@@ -127,11 +127,21 @@ jobs:
         run: |
           gh release view "$TAG" >/dev/null 2>&1 ||
             gh release create "$TAG" --verify-tag --prerelease --generate-notes --title "$TAG"
-      - name: Attach the APK that Google Play signed
+      # Signed with the upload key, outside Google Play: no Play protection, so
+      # it installs on phones without Google services. See docs/releasing.md.
+      - name: Attach the APK for direct download
         if: github.event_name == 'push'
         env:
+          UPLOAD_KEYSTORE_FILE: ${{ runner.temp }}/upload.jks
+          UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.UPLOAD_KEYSTORE_PASSWORD }}
+          MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
           GH_TOKEN: ${{ github.token }}
-          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
         run: |
-          python3 tools/release/play_apk.py "$GITHUB_RUN_NUMBER" "wanas-$TAG.apk"
+          flutter build apk --release \
+            --build-number="$GITHUB_RUN_NUMBER" --build-name="${TAG#v}"
+          apk=build/app/outputs/flutter-apk/app-release.apk
+          # Also prints the certificate's fingerprint, which web links need.
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" \
+            verify --print-certs "$apk"
+          cp "$apk" "wanas-$TAG.apk"
           gh release upload "$TAG" "wanas-$TAG.apk" --clobber

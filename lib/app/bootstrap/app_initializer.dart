@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/services.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:wanasmuslim/app/app_scope.dart';
 import 'package:wanasmuslim/app/bootstrap/bootstrap_result.dart';
@@ -13,6 +14,7 @@ import 'package:wanasmuslim/data/prayer/places.dart';
 import 'package:wanasmuslim/data/prayer/prayer_config.dart';
 import 'package:wanasmuslim/data/quran_repository.dart';
 import 'package:wanasmuslim/data/rating.dart';
+import 'package:wanasmuslim/data/recitations.dart';
 import 'package:wanasmuslim/data/reminders/notification_service.dart';
 import 'package:wanasmuslim/data/user_store.dart';
 
@@ -35,6 +37,7 @@ class AppInitializer {
     final pages = await OfficialPages.load(rootBundle);
     final quran = QuranRepository(content);
     final adhkar = AdhkarRepository(content);
+    final recitations = Recitations(directory: getApplicationSupportDirectory);
     NotificationService? notifications;
     try {
       final service = NotificationService(user: user);
@@ -58,6 +61,7 @@ class AppInitializer {
         user: user,
         manifest: manifest,
         pages: pages,
+        recitations: recitations,
         notifications: notifications,
         child: child,
       ),

@@ -19,7 +19,6 @@ jobs:
       - name: Content pipeline tests
         run: |
           python3 -m unittest discover -s tools/content -v
-          python3 -m unittest discover -s tools/release -v
 
   app:
     runs-on: ubuntu-latest

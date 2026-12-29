@@ -91,6 +91,7 @@ void main() {
       user: services.user,
       manifest: manifest,
       pages: pages,
+      recitations: services.scope(const SizedBox()).recitations,
       clock: () => now,
       child: child,
     );

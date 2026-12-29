@@ -57,10 +57,11 @@ tracking.
 | Reminders | Adhkar and your own reminders, as ordinary notifications or through the system alarm clock. A notification centre lists them. |
 | Widgets | Today's prayer times, the next prayer, a 4x1 strip with the next adhan and its iqama, today's tasks (tick them there), and quick access. Launcher shortcuts on the app icon. |
 | Wird | Goals per day, week, month or year, with a progress screen and history. |
+| Recitations | Four reciters. Download one ayah, a surah, a page, a juz or the whole Quran, then listen offline while the mushaf follows. |
 | Journey | A private 14-day view of pages read, dhikr repetitions and wird. No rankings. |
 | Privacy | Local storage only. Export or delete everything from Settings. |
 
-Not included yet: recitation audio and translations. The iOS project
+Not included yet: translations. The iOS project
 compiles and has not been run on a device yet.
 
 ## Content

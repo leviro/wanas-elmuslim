@@ -95,6 +95,32 @@ class QuranRepository {
     return rows.isEmpty ? 1 : rows.first['page'] as int;
   }
 
+  /// The ayahs of one surah, printed page or juz, or of the whole Quran, in
+  /// order. An ayah that runs over two pages belongs to the one it starts on.
+  Future<List<AyahRef>> ayahs({int? surah, int? page, int? juz}) async {
+    final (column, value) = surah != null
+        ? ('surah', surah)
+        : page != null
+        ? ('page', page)
+        : juz != null
+        ? ('juz', juz)
+        : (null, null);
+    final rows = await _db.rawQuery(
+      'SELECT surah, ayah FROM ayat '
+      '${column == null ? '' : 'WHERE $column = ? '}ORDER BY surah, ayah',
+      [?value],
+    );
+    return [for (final r in rows) AyahRef(r['surah'] as int, r['ayah'] as int)];
+  }
+
+  Future<int> juzOf(AyahRef ref) async {
+    final rows = await _db.rawQuery(
+      'SELECT juz FROM ayat WHERE surah = ? AND ayah = ?',
+      [ref.surah, ref.ayah],
+    );
+    return rows.isEmpty ? 1 : rows.first['juz'] as int;
+  }
+
   Future<AyahRef> firstAyahOn(int page) async {
     final rows = await _db.rawQuery(
       'SELECT surah, ayah FROM ayat WHERE page = ? '

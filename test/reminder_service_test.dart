@@ -354,6 +354,7 @@ void main() {
       // The adhan rings on a silent phone in its window; the other two do not.
       expect((first[1].popup, first[1].ringInSilent), (true, true));
       expect((first[0].popup, first[0].ringInSilent), (false, false));
+      expect((first[1].ringInDnd, first[0].ringInDnd), (true, false));
       expect((first[2].popup, first[2].sound), (true, '/sounds/mine.mp3'));
       // The notice before the adhan is left at the phone's own volume.
       expect(first.map((a) => a.volume), [null, 70, 70]);

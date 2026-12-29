@@ -29,6 +29,7 @@ class AlertStyle {
   const AlertStyle({
     this.popup = false,
     this.ringInSilent = false,
+    this.ringInDnd = false,
     this.sound,
     this.soundName,
   });
@@ -39,6 +40,7 @@ class AlertStyle {
   static const AlertStyle adhanDefault = AlertStyle(
     popup: true,
     ringInSilent: true,
+    ringInDnd: true,
   );
 
   static const AlertStyle quietDefault = AlertStyle();
@@ -52,6 +54,9 @@ class AlertStyle {
   /// Sounds on the alarm volume even when the phone is silent.
   final bool ringInSilent;
 
+  /// Sounds while Do Not Disturb is on.
+  final bool ringInDnd;
+
   /// A sound file the user added, and its name. Null is the app's sound for
   /// this moment.
   final String? sound;
@@ -60,12 +65,14 @@ class AlertStyle {
   AlertStyle copyWith({
     bool? popup,
     bool? ringInSilent,
+    bool? ringInDnd,
     ({String uri, String name})? Function()? sound,
   }) {
     final picked = sound?.call();
     return AlertStyle(
       popup: popup ?? this.popup,
       ringInSilent: ringInSilent ?? this.ringInSilent,
+      ringInDnd: ringInDnd ?? this.ringInDnd,
       sound: sound == null ? this.sound : picked?.uri,
       soundName: sound == null ? soundName : picked?.name,
     );
@@ -74,6 +81,7 @@ class AlertStyle {
   Map<String, Object> toJson() => {
     'popup': popup,
     'silent': ringInSilent,
+    'dnd': ringInDnd,
     'sound': ?sound,
     'soundName': ?soundName,
   };
@@ -83,6 +91,10 @@ class AlertStyle {
     return AlertStyle(
       popup: j['popup'] as bool? ?? fallback.popup,
       ringInSilent: j['silent'] as bool? ?? fallback.ringInSilent,
+      // Saved before this setting: it sounded under Do Not Disturb only where
+      // it rang on a silent phone.
+      ringInDnd:
+          j['dnd'] as bool? ?? j['silent'] as bool? ?? fallback.ringInDnd,
       sound: j['sound'] as String?,
       soundName: j['soundName'] as String?,
     );

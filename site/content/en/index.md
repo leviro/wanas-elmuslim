@@ -94,7 +94,7 @@ On your home screen and over your apps, without opening anything.
 
 ### Does Wanas AlMuslim work offline?
 
-Yes, the app works offline, except the list of nearby mosques. The mushaf pages, adhkar, prayer time calculations, Hijri calendar, tasks, and local records all run on your device without an internet connection.
+Yes, the app works offline, except downloading recitations and the list of nearby mosques. The mushaf pages, adhkar, prayer time calculations, Hijri calendar, tasks, and local records all run on your device without an internet connection.
 
 ### Is the app free and ad-free?
 
@@ -118,7 +118,7 @@ It uses the King Fahd Complex's official 604-page mushaf plates. It also offers 
 
 ### Are recitation audio, tafsir, or translations included?
 
-Tafsir al-Muyassar is included for every ayah. Recitation audio and translations are not included yet.
+Tafsir al-Muyassar is included for every ayah. Recitation audio is downloaded on your choice, in versions after 0.2.0, and then plays offline. Translations are not included yet.
 
 ### Is the app available for iPhone?
 

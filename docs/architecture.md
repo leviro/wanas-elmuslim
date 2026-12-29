@@ -45,7 +45,10 @@ through the notification plugin. `NotificationService` hands them to
 `AdhanBackend`, and `android/.../adhan/` keeps the list and sets one alarm for
 the next one. A foreground service plays it: the alarm stream when the alert
 rings on a silent phone, the notification stream otherwise. The window is a
-native activity, so it opens without starting Flutter. It comes up over the lock
+native activity, so it opens without starting Flutter. During a call an alert is
+a notification only. Sounding on a silent phone and under Do Not Disturb are two
+separate choices for each alert: while Do Not Disturb is on only its own choice
+counts. It comes up over the lock
 screen through a full screen intent, and over other apps only with the overlay
 permission. Alarms are set again after a restart, an update or a clock change.
 The adhan and the iqama fade in over 3 seconds, and the Fajr challenge over 30.
@@ -156,6 +159,21 @@ The tajweed page is text, drawn with the Amiri Quran font.
 - The reader picks one font size per page from the widest line, then justifies
   each line. Line and page breaks therefore match the printed mushaf.
 - Tajweed colours are offsets into each word. The text itself is never changed.
+
+## Recitations
+
+The CDN (`cdn.wanas-elmuslim.com`, an R2 bucket) holds `recitations/<reciter>/`
+with one MP3 per surah, and `recitations/index/<reciter>.json` with the first
+and last byte of every ayah. Ayah 1 begins with the file, so it carries the
+basmala.
+
+`lib/data/recitations.dart` fetches any choice of ayahs with one range request
+per run of neighbours and cuts the answer into one file per ayah as it arrives.
+A file takes the ayah's name only when whole, so a stopped download continues
+where it was. The files live in the app's private folder, outside backups.
+
+`recitation_bar.dart` plays them with `just_audio` under the mushaf. Downloads
+and playback need the app's process: there is no background service yet.
 
 ## Selecting an ayah
 
