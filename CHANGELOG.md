@@ -14,6 +14,11 @@
 - The main screens are redesigned around the tabs.
 - The Quran screen's header is short, so the list of surahs is in sight.
 
+### Fixed
+
+- The APK on GitHub installs on phones without Google services. It is signed
+  apart from Google Play, so remove an earlier one once before installing it.
+
 ## 0.2.0 (2026-12-28)
 
 ### Added

@@ -48,8 +48,9 @@ off, download the bundle from the run and add it by hand to a testing track. The
 repository is public, so anyone signed in to GitHub can download that file for
 the one day it is kept.
 
-In Play Console, let Google generate the app signing key, and turn automatic
-protection off: it would send people who got the APK elsewhere to Play.
+In Play Console, let Google generate the app signing key. Automatic protection
+may stay on: it only touches what Play delivers, and the APK for direct download
+never passes through Play.
 
 ## Every release
 
@@ -63,7 +64,7 @@ git push origin v0.1.1
 ```
 
 The workflow uploads to closed testing (`alpha`), creates the GitHub release and
-attaches the APK that Play signed. The tag is the version name and the run number
+attaches an APK signed with the upload key. The tag is the version name and the run number
 is the version code.
 
 Two repository variables change the defaults: `PLAY_TRACK` (`alpha`) and
@@ -75,8 +76,20 @@ GitHub release, and the version name comes from `pubspec.yaml`.
 
 ## The APK for direct download
 
-Play Console, Latest releases and bundles, pick the bundle, Downloads, *Signed,
-universal APK*. It is signed like the Play install, so one updates the other.
+The workflow builds it and signs it with the upload key, so it carries no Play
+protection and installs on phones without Google services. What follows from
+the second signature:
+
+- It and the Play install cannot update each other. Changing from one to the
+  other means exporting the data, removing the app and installing again.
+- `ANDROID_CERT_SHA256` in `site/config.json` lists both certificates, comma
+  separated, so web links open either copy. The workflow log prints the upload
+  certificate's fingerprint.
+- The Places key is restricted by package and certificate: add the upload
+  certificate's SHA-1 to it, or nearby mosques fail in this copy.
+- Tips and the paid signature need the copy from Google Play.
+- If Google resets the upload key, keep the old file: copies installed from
+  GitHub only update from the same key.
 
 ## The private assets
 
