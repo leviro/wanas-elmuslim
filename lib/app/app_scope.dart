@@ -43,5 +43,9 @@ class AppScope extends InheritedWidget {
   bool updateShouldNotify(AppScope old) =>
       quran != old.quran ||
       user != old.user ||
-      notifications != old.notifications;
+      notifications != old.notifications ||
+      manifest != old.manifest ||
+      pages != old.pages ||
+      clock != old.clock ||
+      report != old.report;
 }

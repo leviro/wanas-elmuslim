@@ -90,6 +90,24 @@ Future<void> _show(
   );
 }
 
+/// Move the outer Quran header out of the way, or reveal it again.
+Future<void> _scrollQuranHeader(
+  WidgetTester tester, {
+  required bool collapsed,
+}) async {
+  final nested = tester.state<NestedScrollViewState>(
+    find.byType(NestedScrollView),
+  );
+  if (!collapsed && nested.innerController.hasClients) {
+    nested.innerController.jumpTo(0);
+  }
+  final outer = nested.outerController;
+  outer.jumpTo(
+    collapsed ? outer.position.maxScrollExtent : outer.position.minScrollExtent,
+  );
+  await tester.pumpAndSettle();
+}
+
 void main() {
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
@@ -490,8 +508,9 @@ void main() {
     });
     await pumpScreen(tester, s, const QuranHomeScreen());
 
-    expect(find.text('متابعة القراءة'), findsOneWidget);
+    expect(find.text('واصل قراءتك'), findsOneWidget);
     expect(find.text('سورة طه، آية ٧٨، صفحة ٣١٧'), findsOneWidget);
+    await _scrollQuranHeader(tester, collapsed: true);
     expect(find.text('الفاتحة'), findsOneWidget);
     expect(find.text('مكية، آياتها ٧'), findsOneWidget);
 
@@ -507,7 +526,11 @@ void main() {
     expect(await tester.runAsync(s.user.bookmarks), isEmpty);
     expect(find.textContaining('لا توجد علامات بعد'), findsOneWidget);
 
-    await tester.tap(find.text('متابعة القراءة'));
+    await _scrollQuranHeader(tester, collapsed: false);
+    final resume = find.text('واصل قراءتك');
+    await tester.ensureVisible(resume);
+    await tester.pumpAndSettle();
+    await tester.tap(resume);
     await tester.pumpAndSettle();
     expect(find.text(_subtitle(317, 16)), findsOneWidget);
   });
@@ -553,11 +576,16 @@ void main() {
 
     await tester.runAsync(() => s.user.toggleBookmark(const AyahRef(2, 282)));
     await pumpScreen(tester, s, QuranHomeScreen(key: UniqueKey()));
+    expect(tester.takeException(), isNull, reason: 'Quran home header');
+    await _scrollQuranHeader(tester, collapsed: true);
     for (final tab in ['الأجزاء', 'العلامات', 'السور']) {
       await tester.tap(find.text(tab));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull, reason: tab);
     }
+    await _scrollQuranHeader(tester, collapsed: false);
+    await tester.ensureVisible(find.byType(TextField));
+    await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'العالمين');
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pumpAndSettle();

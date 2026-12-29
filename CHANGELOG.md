@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Five main tabs: home, Quran, worship, library and more.
+- A floating tab bar with a sliding pill, and a short transition between tabs.
+
+### Changed
+
+- The main screens are redesigned around the tabs.
+- The Quran screen's header is short, so the list of surahs is in sight.
+
 ## 0.2.0 (2026-12-28)
 
 ### Added

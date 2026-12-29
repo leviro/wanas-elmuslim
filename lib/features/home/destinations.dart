@@ -1,11 +1,8 @@
-/// Every section of the app, one tap from the home screen.
+/// Every section of the app and how to open it.
 library;
 
 import 'package:material_ui/material_ui.dart';
 
-import '../../app/app_scope.dart';
-import '../../data/companion.dart';
-import '../../theme/app_theme.dart';
 import '../adhkar/adhkar_home_screen.dart';
 import '../calendar/hijri_calendar_screen.dart';
 import '../cards/greeting_cards_screen.dart';
@@ -19,7 +16,6 @@ import '../qibla/qibla_screen.dart';
 import '../quran/quran_home_screen.dart';
 import '../reminders/reminders_screen.dart';
 import '../support/support_screen.dart';
-import '../tahara/tahara_screen.dart';
 import '../tasbih/tasbih_screen.dart';
 
 class AppDestination {
@@ -34,7 +30,7 @@ class AppDestination {
   final IconData icon;
   final bool warmAccent;
 
-  /// Goes there from the home screen.
+  /// Goes there from the screen that lists it.
   final void Function(BuildContext context) open;
 }
 
@@ -130,108 +126,3 @@ final List<AppDestination> kAppDestinations = <AppDestination>[
     open: _screen(() => const NamesScreen()),
   ),
 ];
-
-/// Offered once the gender is saved, just before the two long names.
-final AppDestination _tahara = AppDestination(
-  title: 'الطهارة',
-  icon: Icons.water_drop_outlined,
-  warmAccent: false,
-  open: _screen(() => const TaharaScreen()),
-);
-
-/// Four to a row, two when the text is very large. The two long names close the
-/// grid at half its width each; a row before them that is not full shares the
-/// width among its tiles.
-class DestinationGrid extends StatelessWidget {
-  const DestinationGrid({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
-    final ColorScheme scheme = theme.colorScheme;
-    final bool large = MediaQuery.textScalerOf(context).scale(10) > 15;
-
-    Widget tile(AppDestination item, {bool wide = false}) => TactilePress(
-      pressedScale: 0.95,
-      child: Semantics(
-        button: true,
-        child: Material(
-          color: scheme.surfaceContainerLow,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadii.tile),
-            side: BorderSide(color: scheme.outlineVariant),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: () => item.open(context),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 2),
-              child: Flex(
-                // A wide tile has room for the name beside the icon.
-                direction: wide ? Axis.horizontal : Axis.vertical,
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
-                spacing: wide ? 10 : 6,
-                children: [
-                  Icon(
-                    item.icon,
-                    size: 24,
-                    color: item.warmAccent
-                        ? AppColors.of(context).accent
-                        : scheme.onSurface,
-                  ),
-                  Flexible(
-                    child: Text(
-                      item.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.labelMedium,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-
-    final user = AppScope.of(context).user;
-    return ListenableBuilder(
-      listenable: user,
-      builder: (context, _) => LayoutBuilder(
-        builder: (BuildContext context, BoxConstraints box) {
-          const double gap = 8;
-          final int columns = large ? 2 : 4;
-          // Rounding must not push the last tile to a row of its own.
-          double across(int count) =>
-              (box.maxWidth - gap * (count - 1)) / count - 0.01;
-          final items = [...kAppDestinations];
-          if (user.gender != null) {
-            items.insert(items.length - 2, _tahara);
-          }
-          final int head = items.length - 2;
-          final int leftOver = head % columns;
-          final int full = head - leftOver;
-          return Wrap(
-            spacing: gap,
-            runSpacing: gap,
-            children: [
-              for (final (i, item) in items.indexed)
-                SizedBox(
-                  width: across(
-                    i < full
-                        ? columns
-                        : i < head
-                        ? leftOver
-                        : 2,
-                  ),
-                  child: tile(item, wide: i >= full && !large),
-                ),
-            ],
-          );
-        },
-      ),
-    );
-  }
-}

@@ -22,10 +22,18 @@ import '../tasks/task_setup_screen.dart';
 import '../wird/wird_detail_screen.dart';
 
 class ChecklistCard extends StatefulWidget {
-  const ChecklistCard({super.key, this.preview = 4});
+  const ChecklistCard({
+    super.key,
+    this.preview = 4,
+    this.prayersElsewhere = false,
+  });
 
   /// Rows shown before "show all".
   final int preview;
+
+  /// Leaves prayers out of the short list, where the screen asks about them
+  /// already. They still count, and show with the rest.
+  final bool prayersElsewhere;
 
   @override
   State<ChecklistCard> createState() => _ChecklistCardState();
@@ -104,10 +112,15 @@ class _ChecklistCardState extends State<ChecklistCard> {
   }
 
   /// Unfinished rows first, then finished ones to fill the space.
-  List<String> _firstOpen() => [
-    ..._items.where((i) => !_done.contains(i.id)),
-    ..._items.where((i) => _done.contains(i.id)),
-  ].take(widget.preview).map((i) => i.id).toList();
+  List<String> _firstOpen() {
+    final listed = _items.where(
+      (i) => !widget.prayersElsewhere || i.task?.kind != TaskKind.prayer,
+    );
+    return [
+      ...listed.where((i) => !_done.contains(i.id)),
+      ...listed.where((i) => _done.contains(i.id)),
+    ].take(widget.preview).map((i) => i.id).toList();
+  }
 
   void _moveOn() {
     if (!mounted ||
@@ -219,7 +232,7 @@ class _ChecklistCardState extends State<ChecklistCard> {
     return Card(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 10, 4, 4),
-        child: AnimatedSize(
+        child: _ChecklistSize(
           duration: motion,
           curve: Curves.easeOutCubic,
           alignment: Alignment.topCenter,
@@ -499,6 +512,36 @@ class _Row extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+// At large text scales the checklist reflows substantially. Lay it out
+// directly rather than animating its changing height.
+class _ChecklistSize extends StatelessWidget {
+  const _ChecklistSize({
+    required this.duration,
+    required this.curve,
+    required this.alignment,
+    required this.child,
+  });
+
+  final Duration duration;
+  final Curve curve;
+  final AlignmentGeometry alignment;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (duration == Duration.zero ||
+        MediaQuery.textScalerOf(context).scale(10) > 13) {
+      return child;
+    }
+    return AnimatedSize(
+      duration: duration,
+      curve: curve,
+      alignment: alignment,
+      child: child,
     );
   }
 }

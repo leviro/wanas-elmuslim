@@ -1,8 +1,12 @@
+import 'package:wanasmuslim/features/more/screens/more_screen.dart';
+import 'package:wanasmuslim/features/library/screens/library_screen.dart';
+import 'package:wanasmuslim/features/worship/screens/worship_screen.dart';
+import 'package:wanasmuslim/app/navigation/app_nav_bar.dart';
+import 'package:wanasmuslim/app/navigation/main_shell.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wanasmuslim/features/notifications/notifications_screen.dart';
-import 'package:wanasmuslim/features/home/destinations.dart';
 import 'package:wanasmuslim/core/dates.dart';
 import 'package:wanasmuslim/data/app_settings.dart';
 import 'package:wanasmuslim/data/prayer/prayer_calculator.dart';
@@ -53,8 +57,8 @@ void main() {
 
       await pumpScreen(tester, services, const HomeScreen());
 
-      // No bottom NavigationBar anywhere.
-      expect(find.byType(NavigationBar), findsNothing);
+      // Standalone HomeScreen does not own the navigation bar.
+      expect(find.byType(AppNavBar), findsNothing);
 
       // Header: BrandMark, notifications & settings buttons.
       expect(find.byType(BrandMark), findsOneWidget);
@@ -74,25 +78,13 @@ void main() {
         expect(find.text(kind.arabicName), findsAtLeastNWidgets(1));
       }
 
-      // Every section is one tap away.
-      for (final AppDestination section in kAppDestinations) {
-        expect(find.byType(DestinationGrid), findsOneWidget);
-        expect(
-          find.descendant(
-            of: find.byType(DestinationGrid),
-            matching: find.text(section.title),
-          ),
-          findsOneWidget,
-        );
-      }
-
       // ChecklistCard is placed on Home.
       await tester.scrollUntilVisible(find.byType(ChecklistCard), 250);
       await tester.pumpAndSettle();
       expect(find.byType(ChecklistCard), findsOneWidget);
 
       // Continue reading offers page 1 when nothing has been read yet.
-      await tester.scrollUntilVisible(find.text('ابدأ القراءة'), 250);
+      await tester.scrollUntilVisible(find.text('ابدأ القراءة'), -250);
       await tester.pumpAndSettle();
       expect(find.textContaining('ص ${arabicDigits(1)}'), findsOneWidget);
 
@@ -136,13 +128,45 @@ void main() {
       await tester.pageBack();
       await tester.pumpAndSettle();
 
-      // A grid tile opens its section directly.
-      await tester.tap(find.text('ادعمنا'));
+      // The shell provides section navigation and access to support.
+      await pumpScreen(tester, services, const MainShell());
+      expect(find.byType(AppNavBar), findsOneWidget);
+      Future<void> selectTab(String label, Type screen) async {
+        final tab = find.descendant(
+          of: find.byType(AppNavBar),
+          matching: find.text(label),
+        );
+        await tester.tap(tab);
+        await tester.pumpAndSettle();
+        expect(find.byType(screen), findsOneWidget);
+      }
+
+      await selectTab('القرآن', QuranHomeScreen);
+      await selectTab('العبادات', WorshipScreen);
+      await selectTab('المكتبة', LibraryScreen);
+      await selectTab('المزيد', MoreScreen);
+      await tester.scrollUntilVisible(
+        find.text('طرق الخير'),
+        250,
+        scrollable: find
+            .descendant(
+              of: find.byType(MoreScreen),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      final support = find.text('طرق الخير');
+
+      await tester.ensureVisible(support);
+      await tester.pumpAndSettle();
+
+      await tester.tap(support.hitTestable());
       await tester.pumpAndSettle();
       expect(find.byType(SupportScreen), findsOneWidget);
       await tester.pageBack();
       await tester.pumpAndSettle();
-      expect(find.byType(HomeScreen), findsOneWidget);
+      expect(find.byType(MoreScreen), findsOneWidget);
+      await selectTab('الرئيسية', HomeScreen);
     },
   );
 
@@ -421,6 +445,9 @@ void main() {
     for (final Widget screen in <Widget>[
       const PrayerScreen(),
       const QuranHomeScreen(),
+      const WorshipScreen(),
+      const LibraryScreen(),
+      const MoreScreen(),
       const AdhkarHomeScreen(),
       const JourneyScreen(),
       const HijriCalendarScreen(),
