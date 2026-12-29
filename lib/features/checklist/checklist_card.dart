@@ -22,10 +22,18 @@ import '../tasks/task_setup_screen.dart';
 import '../wird/wird_detail_screen.dart';
 
 class ChecklistCard extends StatefulWidget {
-  const ChecklistCard({super.key, this.preview = 4});
+  const ChecklistCard({
+    super.key,
+    this.preview = 4,
+    this.prayersElsewhere = false,
+  });
 
   /// Rows shown before "show all".
   final int preview;
+
+  /// Leaves prayers out of the short list, where the screen asks about them
+  /// already. They still count, and show with the rest.
+  final bool prayersElsewhere;
 
   @override
   State<ChecklistCard> createState() => _ChecklistCardState();
@@ -104,10 +112,15 @@ class _ChecklistCardState extends State<ChecklistCard> {
   }
 
   /// Unfinished rows first, then finished ones to fill the space.
-  List<String> _firstOpen() => [
-    ..._items.where((i) => !_done.contains(i.id)),
-    ..._items.where((i) => _done.contains(i.id)),
-  ].take(widget.preview).map((i) => i.id).toList();
+  List<String> _firstOpen() {
+    final listed = _items.where(
+      (i) => !widget.prayersElsewhere || i.task?.kind != TaskKind.prayer,
+    );
+    return [
+      ...listed.where((i) => !_done.contains(i.id)),
+      ...listed.where((i) => _done.contains(i.id)),
+    ].take(widget.preview).map((i) => i.id).toList();
+  }
 
   void _moveOn() {
     if (!mounted ||

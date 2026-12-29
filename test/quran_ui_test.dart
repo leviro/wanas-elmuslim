@@ -509,7 +509,6 @@ void main() {
     await pumpScreen(tester, s, const QuranHomeScreen());
 
     expect(find.text('واصل قراءتك'), findsOneWidget);
-    expect(find.text('فتح المصحف الشريف'), findsOneWidget);
     expect(find.text('سورة طه، آية ٧٨، صفحة ٣١٧'), findsOneWidget);
     await _scrollQuranHeader(tester, collapsed: true);
     expect(find.text('الفاتحة'), findsOneWidget);
@@ -528,7 +527,7 @@ void main() {
     expect(find.textContaining('لا توجد علامات بعد'), findsOneWidget);
 
     await _scrollQuranHeader(tester, collapsed: false);
-    final resume = find.text('فتح المصحف الشريف');
+    final resume = find.text('واصل قراءتك');
     await tester.ensureVisible(resume);
     await tester.pumpAndSettle();
     await tester.tap(resume);

@@ -46,7 +46,6 @@ class AppScope extends InheritedWidget {
       notifications != old.notifications ||
       manifest != old.manifest ||
       pages != old.pages ||
-      notifications != old.notifications ||
       clock != old.clock ||
       report != old.report;
 }

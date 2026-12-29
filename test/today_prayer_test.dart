@@ -1,12 +1,12 @@
 import 'package:wanasmuslim/features/more/screens/more_screen.dart';
 import 'package:wanasmuslim/features/library/screens/library_screen.dart';
 import 'package:wanasmuslim/features/worship/screens/worship_screen.dart';
+import 'package:wanasmuslim/app/navigation/app_nav_bar.dart';
 import 'package:wanasmuslim/app/navigation/main_shell.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wanasmuslim/features/notifications/notifications_screen.dart';
-import 'package:wanasmuslim/features/home/destinations.dart';
 import 'package:wanasmuslim/core/dates.dart';
 import 'package:wanasmuslim/data/app_settings.dart';
 import 'package:wanasmuslim/data/prayer/prayer_calculator.dart';
@@ -58,7 +58,7 @@ void main() {
       await pumpScreen(tester, services, const HomeScreen());
 
       // Standalone HomeScreen does not own the navigation bar.
-      expect(find.byType(NavigationBar), findsNothing);
+      expect(find.byType(AppNavBar), findsNothing);
 
       // Header: BrandMark, notifications & settings buttons.
       expect(find.byType(BrandMark), findsOneWidget);
@@ -77,9 +77,6 @@ void main() {
       for (final PrayerKind kind in PrayerKind.values) {
         expect(find.text(kind.arabicName), findsAtLeastNWidgets(1));
       }
-
-      // Home no longer contains a directory grid.
-      expect(find.byType(DestinationGrid), findsNothing);
 
       // ChecklistCard is placed on Home.
       await tester.scrollUntilVisible(find.byType(ChecklistCard), 250);
@@ -133,10 +130,10 @@ void main() {
 
       // The shell provides section navigation and access to support.
       await pumpScreen(tester, services, const MainShell());
-      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(find.byType(AppNavBar), findsOneWidget);
       Future<void> selectTab(String label, Type screen) async {
         final tab = find.descendant(
-          of: find.byType(NavigationBar),
+          of: find.byType(AppNavBar),
           matching: find.text(label),
         );
         await tester.tap(tab);

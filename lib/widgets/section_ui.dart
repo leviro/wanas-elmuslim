@@ -67,7 +67,7 @@ class SectionTile extends StatelessWidget {
                     iconWidget,
                     const SizedBox(width: 12),
                     Expanded(child: text),
-                    const Icon(Icons.chevron_left_rounded),
+                    const Icon(Icons.chevron_right_rounded),
                   ],
                 )
               : Column(

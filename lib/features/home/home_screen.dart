@@ -371,9 +371,12 @@ class _HomeDynamicSections extends StatelessWidget {
               children: [
                 _NowRow(data: data),
                 const SizedBox(height: 10),
-                const PrayerFollowUpCard(),
-                const SizedBox(height: 10),
-                const ChecklistCard(preview: 3),
+                // The checklist card below already says an excuse is on.
+                if (!scope.user.excused(scope.clock())) ...[
+                  const PrayerFollowUpCard(),
+                  const SizedBox(height: 10),
+                ],
+                const ChecklistCard(preview: 3, prayersElsewhere: true),
                 const SizedBox(height: 10),
                 const DailyCard(),
                 const SizedBox(height: 10),
@@ -382,8 +385,7 @@ class _HomeDynamicSections extends StatelessWidget {
                   done: data.challengeDone,
                   lastPage: data.page,
                 ),
-                const SizedBox(height: 10),
-                const SizedBox(height: 4),
+                const SizedBox(height: 14),
                 _WirdSection(wirds: data.wirds),
                 const SizedBox(height: 4),
                 _LastSevenDaysSection(
