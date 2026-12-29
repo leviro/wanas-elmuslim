@@ -1,3 +1,4 @@
+import 'package:wanasmuslim/features/library/screens/library_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wanasmuslim/data/companion.dart';
@@ -48,6 +49,12 @@ void main() {
 
     await pumpScreen(tester, services, const HomeScreen());
     expect(find.textContaining('يا سلمى'), findsOneWidget);
+    await pumpScreen(tester, services, const LibraryScreen());
+    await tester.scrollUntilVisible(
+      find.text('الطهارة'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('الطهارة'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });

@@ -1,8 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import '../data/user_store.dart';
-
+import '../app/navigation/main_shell.dart';
 import '../data/app_settings.dart';
-import '../features/home/home_screen.dart';
 import '../theme/app_theme.dart';
 import 'app_scope.dart';
 
@@ -13,7 +12,7 @@ class WanasApp extends StatelessWidget {
     super.key,
     required this.scope,
     required this.user,
-    this.home = const HomeScreen(),
+    this.home = const MainShell(),
     this.navigatorKey,
   });
   final UserStore user;

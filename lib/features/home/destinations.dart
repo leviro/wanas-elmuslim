@@ -1,4 +1,3 @@
-/// Every section of the app, one tap from the home screen.
 library;
 
 import 'package:material_ui/material_ui.dart';
@@ -33,12 +32,9 @@ class AppDestination {
   final String title;
   final IconData icon;
   final bool warmAccent;
-
-  /// Goes there from the home screen.
   final void Function(BuildContext context) open;
 }
 
-/// Opens a screen of the app.
 void Function(BuildContext) _screen(Widget Function() builder) =>
     (context) => Navigator.of(
       context,
@@ -131,7 +127,6 @@ final List<AppDestination> kAppDestinations = <AppDestination>[
   ),
 ];
 
-/// Offered once the gender is saved, just before the two long names.
 final AppDestination _tahara = AppDestination(
   title: 'الطهارة',
   icon: Icons.water_drop_outlined,
@@ -139,11 +134,22 @@ final AppDestination _tahara = AppDestination(
   open: _screen(() => const TaharaScreen()),
 );
 
-/// Four to a row, two when the text is very large. The two long names close the
-/// grid at half its width each; a row before them that is not full shares the
-/// width among its tiles.
+List<AppDestination> destinationsFor(List<String> titles) {
+  return [
+    for (final title in titles)
+      kAppDestinations.firstWhere((item) => item.title == title),
+  ];
+}
+
 class DestinationGrid extends StatelessWidget {
-  const DestinationGrid({super.key});
+  const DestinationGrid({
+    super.key,
+    this.destinations,
+    this.includeTahara = false,
+  });
+
+  final List<AppDestination>? destinations;
+  final bool includeTahara;
 
   @override
   Widget build(BuildContext context) {
@@ -167,7 +173,6 @@ class DestinationGrid extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 2),
               child: Flex(
-                // A wide tile has room for the name beside the icon.
                 direction: wide ? Axis.horizontal : Axis.vertical,
                 mainAxisSize: MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -197,22 +202,35 @@ class DestinationGrid extends StatelessWidget {
     );
 
     final user = AppScope.of(context).user;
+
     return ListenableBuilder(
       listenable: user,
       builder: (context, _) => LayoutBuilder(
         builder: (BuildContext context, BoxConstraints box) {
           const double gap = 8;
           final int columns = large ? 2 : 4;
-          // Rounding must not push the last tile to a row of its own.
+
           double across(int count) =>
               (box.maxWidth - gap * (count - 1)) / count - 0.01;
-          final items = [...kAppDestinations];
+
+          final items = [...(destinations ?? kAppDestinations)];
+
           if (user.gender != null) {
-            items.insert(items.length - 2, _tahara);
+            if (destinations == null) {
+              items.insert(items.length - 2, _tahara);
+            } else if (includeTahara) {
+              items.add(_tahara);
+            }
           }
-          final int head = items.length - 2;
+
+          if (items.isEmpty) {
+            return const SizedBox.shrink();
+          }
+
+          final int head = items.length >= 2 ? items.length - 2 : 0;
           final int leftOver = head % columns;
           final int full = head - leftOver;
+
           return Wrap(
             spacing: gap,
             runSpacing: gap,
@@ -220,7 +238,9 @@ class DestinationGrid extends StatelessWidget {
               for (final (i, item) in items.indexed)
                 SizedBox(
                   width: across(
-                    i < full
+                    items.length == 1
+                        ? 1
+                        : i < full
                         ? columns
                         : i < head
                         ? leftOver

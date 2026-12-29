@@ -10,7 +10,10 @@ import '../../core/dates.dart';
 import '../../data/quran_models.dart';
 import '../../theme/app_theme.dart';
 import 'mushaf_text.dart';
+import '../../widgets/section_ui.dart';
 import 'open_mushaf.dart';
+import 'reader_sheets.dart';
+import 'tafsir_sheet.dart';
 
 /// Most results one search returns.
 const int _searchLimit = 100;
@@ -126,14 +129,14 @@ class _QuranHomeScreenState extends State<QuranHomeScreen> {
   Widget build(BuildContext context) {
     final ready = _surahs != null;
     return Scaffold(
-      appBar: AppBar(title: const Text('القرآن')),
+      appBar: AppBar(title: const Text('القرآن الكريم')),
       body: !ready
           ? const Center(child: CircularProgressIndicator())
           : DefaultTabController(
               length: 3,
               child: NestedScrollView(
                 headerSliverBuilder: (context, _) => [
-                  SliverToBoxAdapter(child: _header(context)),
+                  SliverToBoxAdapter(child: Builder(builder: _header)),
                 ],
                 body: _hits != null ? _results(context) : _tabs(context),
               ),
@@ -145,77 +148,94 @@ class _QuranHomeScreenState extends State<QuranHomeScreen> {
     final last = _last;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final dark = theme.brightness == Brightness.dark;
-
+    final page = last?.page ?? 1;
+    final accent = AppColors.of(context).accent;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (last != null) ...[
-            RevealIn(
-              order: 0,
-              child: TactilePress(
-                child: Card(
-                  color: dark ? BrandPalette.ink : BrandPalette.navy,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(AppRadii.card),
+          const Text('المصحف الشريف والتلاوة اليومية'),
+          const SizedBox(height: 10),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    last == null ? 'ابدأ القراءة' : 'واصل قراءتك',
+                    style: theme.textTheme.labelLarge?.copyWith(color: accent),
                   ),
-                  child: InkWell(
-                    onTap: () =>
-                        _open(last.page, last.marked ? last.ayah : null),
-                    child: Padding(
-                      padding: const EdgeInsets.all(18),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 46,
-                            height: 46,
-                            decoration: BoxDecoration(
-                              color: BrandPalette.cream.withValues(alpha: 0.14),
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                            child: const Icon(
-                              Icons.menu_book_rounded,
-                              color: BrandPalette.amber,
-                            ),
-                          ),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'متابعة القراءة',
-                                  style: theme.textTheme.titleMedium?.copyWith(
-                                    color: BrandPalette.cream,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  _where(last.ayah, last.page),
-                                  style: theme.textTheme.bodyMedium?.copyWith(
-                                    color: BrandPalette.cream.withValues(
-                                      alpha: 0.82,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Icon(
-                            Icons.chevron_right_rounded,
-                            color: BrandPalette.cream.withValues(alpha: 0.8),
-                          ),
-                        ],
-                      ),
+                  const SizedBox(height: 8),
+                  Text(
+                    last == null
+                        ? 'سورة الفاتحة'
+                        : _where(last.ayah, last.page),
+                    style: theme.textTheme.titleLarge,
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    'موضع القراءة في المصحف',
+                    style: theme.textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 6),
+                  LinearProgressIndicator(
+                    value: last == null
+                        ? 0
+                        : (page / kMushafPageCount).clamp(0.0, 1.0),
+                    color: accent,
+                  ),
+                  const SizedBox(height: 12),
+                  FilledButton.icon(
+                    onPressed: () => _open(
+                      page,
+                      last != null && last.marked ? last.ayah : null,
                     ),
+                    icon: const Icon(Icons.menu_book_rounded),
+                    label: const Text('فتح المصحف الشريف'),
                   ),
-                ),
+                ],
               ),
             ),
-            const SizedBox(height: 12),
-          ],
+          ),
+          const SizedBox(height: 10),
+          SectionGrid(
+            children: [
+              SectionTile(
+                title: 'المصحف الشريف',
+                subtitle: 'الرسم العثماني',
+                icon: Icons.menu_book_rounded,
+                onTap: () => _open(page),
+              ),
+              SectionTile(
+                title: 'التجويد الملون',
+                subtitle: 'أحكام التلاوة',
+                icon: Icons.palette_outlined,
+                warm: true,
+                onTap: () => showTajweedLegend(context),
+              ),
+              SectionTile(
+                title: 'التفسير',
+                subtitle: 'التفسير الميسر',
+                icon: Icons.import_contacts,
+                onTap: () =>
+                    showTafsir(context, last?.ayah ?? const AyahRef(1, 1)),
+              ),
+              SectionTile(
+                title: 'العلامات المرجعية',
+                subtitle: '${arabicDigits(_bookmarks.length)} علامات محفوظة',
+                icon: Icons.bookmark_outline,
+                warm: true,
+                onTap: () {
+                  _search.clear();
+                  _onQuery('');
+                  DefaultTabController.of(context).animateTo(2);
+                },
+              ),
+            ],
+          ),
+          const SectionHeading('فهرس السور والأجزاء'),
           TextField(
             controller: _search,
             onChanged: _onQuery,

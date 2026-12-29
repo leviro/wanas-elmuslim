@@ -3,7 +3,7 @@ import 'package:wanasmuslim/app/app.dart';
 import 'package:wanasmuslim/app/bootstrap/app_initializer.dart';
 import 'package:wanasmuslim/app/bootstrap/bootstrap_result.dart';
 import 'package:wanasmuslim/app/lifecycle/app_companions.dart';
-import 'package:wanasmuslim/app/screens/bootstrap_screen.dart';
+import 'package:wanasmuslim/app/bootstrap/bootstrap_screen.dart';
 
 /// Opens local data before showing the app. A failure is shown, never
 /// silently replaced by an empty in-memory store.

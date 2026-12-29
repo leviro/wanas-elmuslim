@@ -219,7 +219,7 @@ class _ChecklistCardState extends State<ChecklistCard> {
     return Card(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 10, 4, 4),
-        child: AnimatedSize(
+        child: _ChecklistSize(
           duration: motion,
           curve: Curves.easeOutCubic,
           alignment: Alignment.topCenter,
@@ -499,6 +499,36 @@ class _Row extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+// At large text scales the checklist reflows substantially. Lay it out
+// directly rather than animating its changing height.
+class _ChecklistSize extends StatelessWidget {
+  const _ChecklistSize({
+    required this.duration,
+    required this.curve,
+    required this.alignment,
+    required this.child,
+  });
+
+  final Duration duration;
+  final Curve curve;
+  final AlignmentGeometry alignment;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (duration == Duration.zero ||
+        MediaQuery.textScalerOf(context).scale(10) > 13) {
+      return child;
+    }
+    return AnimatedSize(
+      duration: duration,
+      curve: curve,
+      alignment: alignment,
+      child: child,
     );
   }
 }

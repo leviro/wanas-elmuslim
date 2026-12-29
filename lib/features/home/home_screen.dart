@@ -1,6 +1,8 @@
 /// Hub home screen for "ونس المسلم".
 library;
 
+import '../../data/prayer/prayer_kind.dart';
+import '../../data/prayer/prayer_calculator.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/app_scope.dart';
@@ -9,8 +11,6 @@ import '../../core/hijri.dart';
 import '../../data/companion.dart';
 import '../../data/adhkar_repository.dart';
 import '../../data/app_settings.dart';
-import '../../data/prayer/prayer_calculator.dart';
-import '../../data/prayer/prayer_kind.dart';
 import '../../data/quran_models.dart';
 import '../../data/reminders/reminder_settings.dart';
 import '../../data/user_store.dart';
@@ -30,7 +30,7 @@ import '../wird/wird_detail_screen.dart';
 import '../wird/wird_form.dart';
 import '../wird/wird_format.dart';
 import 'daily_card.dart';
-import 'destinations.dart';
+import 'prayer_follow_up_card.dart';
 import 'prayer_hero_card.dart';
 
 class HomeScreen extends StatelessWidget {
@@ -54,8 +54,6 @@ class HomeScreen extends StatelessWidget {
             const RevealIn(order: 1, child: PrayerHeroCard()),
             // Clear of the sky's glow and clouds.
             const SizedBox(height: 18),
-            const RevealIn(order: 2, child: DestinationGrid()),
-            const SizedBox(height: 10),
             _HomeDynamicSections(scope: scope),
           ],
         ),
@@ -281,8 +279,7 @@ class _HomeData {
     required this.page,
     required this.surahName,
     required this.lastRead,
-    required this.now,
-    required this.nowDone,
+    required this.adhkarToday,
     required this.wirds,
     required this.lastSevenDays,
     required this.challengeDone,
@@ -294,36 +291,10 @@ class _HomeData {
   final AyahRef? lastRead;
 
   /// The adhkar set for this time of day, and how much of it is done.
-  final AdhkarCategory? now;
-  final int nowDone;
+  final List<({AdhkarCategory category, int done})> adhkarToday;
   final List<Wird> wirds;
   final List<JourneyDay> lastSevenDays;
 }
-
-/// The set that fits [period], with the short name it goes by on this screen.
-({String seed, String title, IconData icon}) _adhkarFor(PrayerKind period) =>
-    switch (period) {
-      PrayerKind.fajr || PrayerKind.sunrise => (
-        seed: 'morning',
-        title: 'أذكار الصباح',
-        icon: Icons.wb_twilight_rounded,
-      ),
-      PrayerKind.asr || PrayerKind.maghrib => (
-        seed: 'evening',
-        title: 'أذكار المساء',
-        icon: Icons.nights_stay_outlined,
-      ),
-      PrayerKind.dhuhr => (
-        seed: 'after_prayer',
-        title: 'أذكار بعد الصلاة',
-        icon: Icons.mosque_outlined,
-      ),
-      PrayerKind.isha => (
-        seed: 'before_sleep',
-        title: 'أذكار النوم',
-        icon: Icons.bedtime_outlined,
-      ),
-    };
 
 class _HomeDynamicSections extends StatelessWidget {
   const _HomeDynamicSections({required this.scope});
@@ -332,10 +303,6 @@ class _HomeDynamicSections extends StatelessWidget {
 
   Future<_HomeData> _load() async {
     final DateTime now = scope.clock();
-    final String seed = _adhkarFor(
-      currentPeriod(scope.user.prayerConfig, now),
-    ).seed;
-
     final AyahRef? last = await scope.user.lastRead();
     final List<Surah> surahs = await scope.quran.surahs();
     final int page = last == null ? 1 : await scope.quran.pageOf(last);
@@ -346,15 +313,23 @@ class _HomeDynamicSections extends StatelessWidget {
             orElse: () => surahs.first,
           );
 
-    final AdhkarCategory? category = (await scope.adhkar.categories())
-        .where((c) => c.seed == seed)
-        .firstOrNull;
-    var done = 0;
-    if (category != null) {
-      final Map<String, int> counts = await scope.user.dhikrCounts(now);
-      for (final DhikrItem item in await scope.adhkar.items(category.id)) {
+    final categories = await scope.adhkar.categories();
+    final counts = await scope.user.dhikrCounts(now);
+    final adhkarToday = <({AdhkarCategory category, int done})>[];
+    final currentSeed = switch (currentPeriod(scope.user.prayerConfig, now)) {
+      PrayerKind.fajr || PrayerKind.sunrise => 'morning',
+      PrayerKind.dhuhr => 'after_prayer',
+      PrayerKind.asr || PrayerKind.maghrib => 'evening',
+      PrayerKind.isha => 'before_sleep',
+    };
+    for (final seed in {'morning', 'evening', currentSeed}) {
+      final category = categories.where((c) => c.seed == seed).firstOrNull;
+      if (category == null) continue;
+      var done = 0;
+      for (final item in await scope.adhkar.items(category.id)) {
         if ((counts[item.id] ?? 0) >= item.count) done++;
       }
+      adhkarToday.add((category: category, done: done));
     }
 
     final List<Wird> wirds = await scope.user.wirds(now);
@@ -365,8 +340,7 @@ class _HomeDynamicSections extends StatelessWidget {
       page: page,
       surahName: surah.name,
       lastRead: last,
-      now: category,
-      nowDone: done,
+      adhkarToday: adhkarToday,
       wirds: wirds,
       lastSevenDays: lastSevenDays,
       challengeDone: await challengeProgress(
@@ -395,7 +369,11 @@ class _HomeDynamicSections extends StatelessWidget {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                RevealIn(order: 3, child: _NowRow(data: data)),
+                _NowRow(data: data),
+                const SizedBox(height: 10),
+                const PrayerFollowUpCard(),
+                const SizedBox(height: 10),
+                const ChecklistCard(preview: 3),
                 const SizedBox(height: 10),
                 const DailyCard(),
                 const SizedBox(height: 10),
@@ -405,7 +383,6 @@ class _HomeDynamicSections extends StatelessWidget {
                   lastPage: data.page,
                 ),
                 const SizedBox(height: 10),
-                const RevealIn(order: 4, child: ChecklistCard(preview: 3)),
                 const SizedBox(height: 4),
                 _WirdSection(wirds: data.wirds),
                 const SizedBox(height: 4),
@@ -482,59 +459,67 @@ class _NowRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final AppScope scope = AppScope.of(context);
-    final bool stacked = MediaQuery.textScalerOf(context).scale(10) > 13;
-    final adhkar = _adhkarFor(
-      currentPeriod(scope.user.prayerConfig, scope.clock()),
-    );
-    final AdhkarCategory? category = data.now;
-
-    final List<Widget> tiles = [
-      if (category != null)
+    final tiles = [
+      for (final entry in data.adhkarToday)
         _NowTile(
-          icon: adhkar.icon,
-          title: adhkar.title,
-          detail: data.nowDone >= category.itemCount
+          icon: switch (entry.category.seed) {
+            'morning' => Icons.wb_twilight_rounded,
+            'after_prayer' => Icons.mosque_outlined,
+            'before_sleep' => Icons.bedtime_outlined,
+            _ => Icons.nights_stay_outlined,
+          },
+          title: switch (entry.category.seed) {
+            'morning' => 'أذكار الصباح',
+            'after_prayer' => 'أذكار بعد الصلاة',
+            'before_sleep' => 'أذكار النوم',
+            _ => 'أذكار المساء',
+          },
+          detail: entry.done >= entry.category.itemCount
               ? 'تمّت اليوم'
-              : '${arabicDigits(data.nowDone)} من ${arabicDigits(category.itemCount)}',
-          progress: data.nowDone / category.itemCount,
+              : '${arabicDigits(entry.done)} من ${arabicDigits(entry.category.itemCount)}',
+          progress: entry.category.itemCount == 0
+              ? 0
+              : entry.done / entry.category.itemCount,
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute<void>(
-              builder: (_) => AdhkarCategoryScreen(category: category),
+              builder: (_) => AdhkarCategoryScreen(category: entry.category),
             ),
           ),
         ),
-      _NowTile(
-        icon: Icons.menu_book_rounded,
-        title: data.lastRead == null ? 'ابدأ القراءة' : 'واصل قراءتك',
-        detail: '${data.surahName} · ص ${arabicDigits(data.page)}',
-        progress: data.lastRead == null ? 0 : data.page / kMushafPageCount,
-        onTap: () =>
-            openMushaf(context, page: data.page, highlight: data.lastRead),
-      ),
     ];
-
-    if (stacked) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (int i = 0; i < tiles.length; i++) ...[
-            if (i > 0) const SizedBox(height: 8),
-            tiles[i],
-          ],
-        ],
-      );
-    }
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (int i = 0; i < tiles.length; i++) ...[
-            if (i > 0) const SizedBox(width: 8),
-            Expanded(child: tiles[i]),
-          ],
-        ],
-      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _NowTile(
+          icon: Icons.menu_book_rounded,
+          title: data.lastRead == null ? 'ابدأ القراءة' : 'واصل قراءتك',
+          detail: '${data.surahName} · ص ${arabicDigits(data.page)}',
+          progress: data.lastRead == null ? 0 : data.page / kMushafPageCount,
+          onTap: () =>
+              openMushaf(context, page: data.page, highlight: data.lastRead),
+        ),
+        const SizedBox(height: 8),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final single =
+                constraints.maxWidth < 300 ||
+                MediaQuery.textScalerOf(context).scale(14) > 19;
+            return Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final tile in tiles)
+                  SizedBox(
+                    width: single
+                        ? constraints.maxWidth
+                        : (constraints.maxWidth - 8) / 2,
+                    child: tile,
+                  ),
+              ],
+            );
+          },
+        ),
+      ],
     );
   }
 }
