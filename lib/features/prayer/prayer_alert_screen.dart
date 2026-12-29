@@ -670,7 +670,7 @@ class _AlertSection extends StatelessWidget {
                       onSelectionChanged: (Set<bool> picked) =>
                           onStyleChanged(style.copyWith(popup: picked.single)),
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 8),
                     Row(
                       children: [
                         Expanded(
@@ -684,15 +684,31 @@ class _AlertSection extends StatelessWidget {
                         ),
                       ],
                     ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'يرن في وضع عدم الإزعاج',
+                            style: text.bodyMedium,
+                          ),
+                        ),
+                        Switch(
+                          value: style.ringInDnd,
+                          onChanged: (bool value) =>
+                              onStyleChanged(style.copyWith(ringInDnd: value)),
+                        ),
+                      ],
+                    ),
                     if (silentNow && !style.ringInSilent)
                       Text(
                         'هاتفك على الصامت الآن، فلن تسمع هذا التنبيه.',
                         style: text.bodySmall?.copyWith(color: extra.accent),
                       ),
+                    const SizedBox(height: 4),
                     InkWell(onTap: onSoundTap, child: soundRow),
                     if (showFajrHint)
                       Padding(
-                        padding: const EdgeInsets.only(top: 4),
+                        padding: const EdgeInsets.only(top: 8),
                         child: Text(
                           'اختر أذان الفجر لأحمد خلف، أو أضف تسجيلاً من هاتفك.',
                           style: text.bodySmall?.copyWith(color: extra.muted),

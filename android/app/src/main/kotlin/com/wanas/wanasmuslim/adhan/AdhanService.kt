@@ -39,6 +39,7 @@ class AdhanService : Service() {
     private var restoreVolume: (() -> Unit)? = null
     private var focus: AudioFocusRequest? = null
     private var keys: MediaSession? = null
+    private var modeWatch: AudioManager.OnModeChangedListener? = null
     private val handler = Handler(Looper.getMainLooper())
     private val giveUp = Runnable { finish() }
 
@@ -62,7 +63,10 @@ class AdhanService : Service() {
         release()
         item = next
         current = next
-        val notification = ongoing(next)
+        // On a call the alert is a notification only: no window over the call
+        // screen, no sound.
+        val call = getSystemService(AudioManager::class.java).mode != AudioManager.MODE_NORMAL
+        val notification = ongoing(next, call)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             startForeground(PLAYING_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
         } else {
@@ -70,7 +74,7 @@ class AdhanService : Service() {
         }
         // Over other apps this needs the user's permission; without it the
         // full screen intent covers the lock screen and the rest is a banner.
-        if ((next.popup || next.questions > 0) && Settings.canDrawOverlays(this)) {
+        if (!call && (next.popup || next.questions > 0) && Settings.canDrawOverlays(this)) {
             startActivity(AdhanActivity.intent(this, next))
         }
         start(next)
@@ -81,11 +85,10 @@ class AdhanService : Service() {
 
     private fun start(next: AdhanItem) {
         val audio = getSystemService(AudioManager::class.java)
-        // Never over a phone call.
-        if (audio.mode != AudioManager.MODE_NORMAL) return
-        // The alarm stream sounds on a silent phone; the notification stream
-        // follows the phone.
-        val usage = if (next.ringInSilent) {
+        if (!audible(audio, next)) return
+        // The alarm stream sounds on a silent phone and under Do Not Disturb;
+        // the notification stream follows the phone.
+        val usage = if (next.loud) {
             AudioAttributes.USAGE_ALARM
         } else {
             AudioAttributes.USAGE_NOTIFICATION
@@ -94,19 +97,17 @@ class AdhanService : Service() {
             .setUsage(usage)
             .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
             .build()
-        // A try is heard at one level whatever is set. On a silent phone the
-        // notification stream is left alone: raising it would end the silence.
+        // A try is heard at one level whatever is set. The notification stream
+        // keeps the phone's own volume.
         val stream =
-            if (next.ringInSilent) AudioManager.STREAM_ALARM else AudioManager.STREAM_NOTIFICATION
+            if (next.loud) AudioManager.STREAM_ALARM else AudioManager.STREAM_NOTIFICATION
         val percent =
-            if (next.preview) PREVIEW_VOLUME else next.volume?.takeIf { next.ringInSilent }
-        if (percent != null &&
-            (next.ringInSilent || audio.ringerMode == AudioManager.RINGER_MODE_NORMAL)
-        ) {
-            restoreVolume = audio.setShare(stream, percent)
-        }
+            if (next.preview) PREVIEW_VOLUME else next.volume?.takeIf { next.loud }
+        if (percent != null) restoreVolume = audio.setShare(stream, percent)
         focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
             .setAudioAttributes(attributes)
+            // A call that starts while it sounds takes the focus: stop for it.
+            .setOnAudioFocusChangeListener({ if (inCall(audio)) finish() }, handler)
             .build()
             .also { audio.requestAudioFocus(it) }
         // Where the sound starts, and how long it takes to reach all of it.
@@ -135,7 +136,25 @@ class AdhanService : Service() {
             null
         }
         if (next.stopOnVolume && next.questions == 0 && player != null) listenForVolumeKeys()
+        if (player != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            modeWatch = AudioManager.OnModeChangedListener { if (it != AudioManager.MODE_NORMAL) finish() }
+                .also { audio.addOnModeChangedListener(mainExecutor, it) }
+        }
         climb?.let { (from, over) -> player?.let { rise(it, from, over) } }
+    }
+
+    private fun inCall(audio: AudioManager) = audio.mode != AudioManager.MODE_NORMAL
+
+    /**
+     * Whether the sound may play: never on a call, and on a silent phone or
+     * under Do Not Disturb only where the user allowed it for this alert.
+     */
+    private fun audible(audio: AudioManager, next: AdhanItem): Boolean = when {
+        inCall(audio) -> false
+        !next.ringInSilent && audio.ringerMode != AudioManager.RINGER_MODE_NORMAL -> false
+        !next.ringInDnd && getSystemService(NotificationManager::class.java)
+            .currentInterruptionFilter > NotificationManager.INTERRUPTION_FILTER_ALL -> false
+        else -> true
     }
 
     /** Grows evenly from [from] of the sound to all of it over [over] ms. */
@@ -236,7 +255,7 @@ class AdhanService : Service() {
             .setVisibility(Notification.VISIBILITY_PUBLIC)
     }
 
-    private fun ongoing(next: AdhanItem): Notification {
+    private fun ongoing(next: AdhanItem, call: Boolean): Notification {
         val stop = PendingIntent.getService(
             this,
             1,
@@ -256,13 +275,17 @@ class AdhanService : Service() {
             builder.setDeleteIntent(stop)
                 .addAction(Notification.Action.Builder(null, getString(R.string.adhan_stop), stop).build())
         }
-        if (next.popup || next.questions > 0) builder.setFullScreenIntent(window, true)
+        if (!call && (next.popup || next.questions > 0)) builder.setFullScreenIntent(window, true)
         return builder.build()
     }
 
     private fun release() {
         keys?.release()
         keys = null
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            modeWatch?.let { getSystemService(AudioManager::class.java).removeOnModeChangedListener(it) }
+        }
+        modeWatch = null
         player?.release()
         player = null
         val audio = getSystemService(AudioManager::class.java)

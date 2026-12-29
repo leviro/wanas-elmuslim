@@ -119,7 +119,7 @@ class AdhanActivity : Activity() {
 
         showChallenge(ink)
 
-        val stream = if (item.ringInSilent) AudioManager.STREAM_ALARM else AudioManager.STREAM_NOTIFICATION
+        val stream = if (item.loud) AudioManager.STREAM_ALARM else AudioManager.STREAM_NOTIFICATION
         volumeControlStream = stream
         val audio = getSystemService(AudioManager::class.java)
         findViewById<SeekBar>(R.id.adhan_volume).apply {

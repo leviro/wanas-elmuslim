@@ -372,6 +372,7 @@ class NotificationService {
               body: i.body,
               popup: false,
               ringInSilent: false,
+              ringInDnd: false,
               alarmClock: settings.alarmClock,
               unless: unless,
               link: i.payload,
@@ -456,6 +457,7 @@ AdhanAlarm adhanAlarm(
         ? settings.fajrQuestions
         : 0,
     ringInSilent: style.ringInSilent,
+    ringInDnd: style.ringInDnd,
     sound: style.sound,
     // The short notice before the adhan keeps the phone's own volume.
     volume: event == AlertEvent.before ? null : settings.adhanVolume,
