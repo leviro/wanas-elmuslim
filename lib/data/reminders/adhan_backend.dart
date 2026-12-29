@@ -16,6 +16,7 @@ class AdhanAlarm {
     required this.body,
     this.popup = true,
     this.ringInSilent = true,
+    this.ringInDnd = true,
     this.alarmClock = true,
     this.sound,
     this.volume,
@@ -37,6 +38,7 @@ class AdhanAlarm {
   final String body;
   final bool popup;
   final bool ringInSilent;
+  final bool ringInDnd;
 
   /// Schedule through the system alarm clock.
   final bool alarmClock;
@@ -66,6 +68,7 @@ class AdhanAlarm {
     'body': body,
     'popup': popup,
     'ringInSilent': ringInSilent,
+    'ringInDnd': ringInDnd,
     'alarmClock': alarmClock,
     'sound': ?sound,
     'volume': ?volume,

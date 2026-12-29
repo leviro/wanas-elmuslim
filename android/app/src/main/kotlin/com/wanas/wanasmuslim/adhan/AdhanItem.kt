@@ -11,6 +11,8 @@ data class AdhanItem(
     val body: String,
     val popup: Boolean,
     val ringInSilent: Boolean,
+    /** Sounds while Do Not Disturb is on. */
+    val ringInDnd: Boolean,
     val alarmClock: Boolean,
     val sound: String?,
     val volume: Int?,
@@ -24,6 +26,9 @@ data class AdhanItem(
     /** A try from the settings, not a prayer's time. */
     val preview: Boolean = false,
 ) {
+    /** The alarm stream sounds on a silent phone and under Do Not Disturb. */
+    val loud: Boolean get() = ringInSilent || ringInDnd
+
     fun toJson(): String = JSONObject()
         .put("at", at)
         .put("prayer", prayer)
@@ -32,6 +37,7 @@ data class AdhanItem(
         .put("body", body)
         .put("popup", popup)
         .put("ringInSilent", ringInSilent)
+        .put("ringInDnd", ringInDnd)
         .put("alarmClock", alarmClock)
         .putOpt("sound", sound)
         .putOpt("volume", volume)
@@ -52,6 +58,8 @@ data class AdhanItem(
             body = map["body"] as String,
             popup = map["popup"] == true,
             ringInSilent = map["ringInSilent"] == true,
+            // An item saved before this setting sounded where its alarm did.
+            ringInDnd = map["ringInDnd"] as Boolean? ?: (map["ringInSilent"] == true),
             alarmClock = map["alarmClock"] != false,
             sound = map["sound"] as String?,
             volume = (map["volume"] as Number?)?.toInt(),

@@ -180,6 +180,10 @@ void main() {
 
   testWidgets('section switches and minute choices persist', (tester) async {
     final services = (await tester.runAsync(openTestServices))!;
+    // Tall enough to build all three sections of the list at once.
+    tester.view.physicalSize = const Size(800, 1600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
     await pumpScreen(
       tester,
       services,
@@ -280,6 +284,21 @@ void main() {
           .alert(PrayerKind.fajr)
           .style(AlertEvent.adhan)
           .ringInSilent,
+      isFalse,
+    );
+
+    // Do Not Disturb has a switch of its own, on by default for the adhan.
+    await tester.tap(
+      find
+          .descendant(of: _sectionCard('الأذان'), matching: find.byType(Switch))
+          .at(2),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      services.user.reminders
+          .alert(PrayerKind.fajr)
+          .style(AlertEvent.adhan)
+          .ringInDnd,
       isFalse,
     );
 
