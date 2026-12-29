@@ -712,14 +712,15 @@ function checkWellKnown() {
     }
     if (parsed) {
       const entries = Array.isArray(parsed) ? parsed : [];
-      const wanted = fingerprint.toUpperCase();
+      // One certificate, or several separated by commas, as build.mjs reads them.
+      const wanted = fingerprint.toUpperCase().split(',').map((s) => s.trim()).filter(Boolean);
       const named = entries.some((entry) => entry?.target?.package_name === 'com.wanas.elmuslim');
       const fingerprinted = entries.some((entry) => (
         entry?.target?.package_name === 'com.wanas.elmuslim'
         && Array.isArray(entry.target.sha256_cert_fingerprints)
-        && entry.target.sha256_cert_fingerprints.some(
-          (value) => String(value).toUpperCase() === wanted,
-        )
+        && wanted.every((one) => entry.target.sha256_cert_fingerprints.some(
+          (value) => String(value).toUpperCase() === one,
+        ))
       ));
       if (!named) fail(assetlinksRel, 'does not name com.wanas.elmuslim');
       else if (!fingerprinted) fail(assetlinksRel, `does not contain fingerprint ${fingerprint}`);
