@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.3.0 (2026-12-29)
+
 ### Added
 
 - Five main tabs: home, Quran, worship, library and more.
