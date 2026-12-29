@@ -32,7 +32,8 @@ Needs content with a clear licence:
 
 Needs the network or a server (each waits for the owner's yes):
 
-- [ ] Recitations on demand from Cloudflare R2.
+- [x] Recitations on demand from Cloudflare R2.
+- [ ] Recitations: keep playing and downloading with the app in the background.
 - [x] More adhan recordings under open licences (Ahmed Khalaf, the Prophet's
       Mosque).
 

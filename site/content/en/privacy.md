@@ -1,7 +1,7 @@
 ---
 title: Privacy Policy | Wanas AlMuslim
 description: Wanas AlMuslim collects no personal data: no accounts, no ads and no analytics or tracking. Your data stays on your device and you can delete it.
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 # Privacy Policy: Wanas AlMuslim (ونس المسلم)
@@ -23,6 +23,7 @@ Wanas AlMuslim has no accounts, no ads and no analytics or tracking. The develop
 - Settings, and the chosen city or location for prayer times.
 - Your name, date of birth and gender, if you enter them (all optional).
 - Sound files you pick (copied inside the app).
+- Recitations you download (left out of Android backups).
 
 None of it is sent to the developer or a third party. If your system backup is on, Android or iOS may include the app's data in your own Google or Apple account backup.
 
@@ -31,6 +32,10 @@ None of it is sent to the developer or a third party. If your system backup is o
 Approximate location is read when you tap "my location". It is used on the device to calculate prayer times and to name the nearest city from a list inside the app, and is not sent anywhere. You can pick a city instead without granting permission.
 
 When you open "nearby mosques", the app reads your precise location and sends it to Google (the Places service) to find the mosques around you, under [Google's privacy policy](https://policies.google.com/privacy). The app does not keep that location or send it to the developer. Location is never read in the background.
+
+## Downloading recitations
+
+When you choose a reciter or download a recitation, the app requests the files from `cdn.wanas-elmuslim.com`, the developer's storage on Cloudflare. As with any download, the server sees your connection address and the files you asked for. Neither your name nor any identifier of you or your phone is sent. Once downloaded, you listen without a connection.
 
 ## Reporting a mistake
 
@@ -42,7 +47,7 @@ When you report a mistake in a dhikr or a hadith, the app sends your words, the 
 | --- | --- |
 | Approximate location | Calculating prayer times |
 | Precise location | Sorting the nearby mosques by distance |
-| Internet | The nearby mosques list and sending reports |
+| Internet | Downloading recitations, the nearby mosques list and sending reports |
 | Notifications | Adhan and reminders |
 | Exact alarms | Playing the adhan on the exact minute |
 | Display over other apps | The adhan window and the optional floating dhikr (only after you grant permission) |

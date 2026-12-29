@@ -12,6 +12,7 @@ import '../../theme/app_theme.dart';
 import 'mushaf_text.dart';
 import 'open_mushaf.dart';
 import 'reader_sheets.dart';
+import 'recitation_sheet.dart';
 import 'tafsir_sheet.dart';
 
 /// Most results one search returns.
@@ -125,11 +126,29 @@ class _QuranHomeScreenState extends State<QuranHomeScreen> {
   void _open(int page, [AyahRef? highlight]) =>
       openMushaf(context, page: page, highlight: highlight);
 
+  Future<void> _recitations(AyahRef anchor) async {
+    final request = await showRecitationSheet(context, anchor);
+    if (request == null || !mounted) return;
+    final page = await _scope!.quran.pageOf(request.ayahs[request.start]);
+    if (mounted) openMushaf(context, page: page, recitation: request);
+  }
+
   @override
   Widget build(BuildContext context) {
     final ready = _surahs != null;
     return Scaffold(
-      appBar: AppBar(title: const Text('القرآن الكريم')),
+      appBar: AppBar(
+        title: const Text('القرآن الكريم'),
+        actions: [
+          IconButton(
+            tooltip: 'التلاوات',
+            icon: const Icon(Icons.headphones_outlined),
+            onPressed: ready
+                ? () => _recitations(_last?.ayah ?? const AyahRef(1, 1))
+                : null,
+          ),
+        ],
+      ),
       body: !ready
           ? const Center(child: CircularProgressIndicator())
           : DefaultTabController(

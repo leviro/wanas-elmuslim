@@ -1,6 +1,8 @@
 /// The mushaf reader: one screen page per printed page, right to left.
 library;
 
+import 'dart:io';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -9,6 +11,7 @@ import '../../app/device.dart';
 import '../../core/dates.dart';
 import '../../data/app_settings.dart';
 import '../../data/quran_models.dart';
+import '../../data/recitations.dart';
 import '../../theme/app_theme.dart';
 import '../share/ayah_card.dart';
 import 'ayah_toolbar.dart';
@@ -18,13 +21,23 @@ import 'mushaf_list_page.dart';
 import 'mushaf_text.dart';
 import 'official_page.dart';
 import 'reader_sheets.dart';
+import 'recitation_bar.dart';
+import 'recitation_sheet.dart';
 
 class MushafScreen extends StatefulWidget {
-  const MushafScreen({super.key, required this.page, this.highlight});
+  const MushafScreen({
+    super.key,
+    required this.page,
+    this.highlight,
+    this.recitation,
+  });
 
   /// Page shown first, 1 to [kMushafPageCount].
   final int page;
   final AyahRef? highlight;
+
+  /// Downloaded ayahs to start playing on opening.
+  final RecitationRequest? recitation;
 
   @override
   State<MushafScreen> createState() => _MushafScreenState();
@@ -47,6 +60,10 @@ class _MushafScreenState extends State<MushafScreen> {
   late AyahRef? _selected = widget.highlight;
   bool _toolbarVisible = false;
   AyahAnchor? _anchor;
+
+  /// What is playing, and the ayah being recited now.
+  ({RecitationRequest request, List<File> files})? _queue;
+  AyahRef? _reciting;
 
   Set<AyahRef> _bookmarks = const {};
   List<Surah>? _surahs;
@@ -71,6 +88,33 @@ class _MushafScreenState extends State<MushafScreen> {
       if (mounted) setState(() => _surahs = surahs);
     });
     _settle(_page);
+    if (widget.recitation case final request?) _listen(request);
+  }
+
+  Future<void> _listen(RecitationRequest request) async {
+    final files = await _scope!.recitations.files(
+      request.reciter,
+      request.ayahs,
+    );
+    if (mounted) setState(() => _queue = (request: request, files: files));
+  }
+
+  /// Marks the recited ayah and turns to its page.
+  Future<void> _follow(AyahRef ref) async {
+    setState(() => _reciting = ref);
+    final page = await _scope!.quran.pageOf(ref);
+    if (!mounted || _reciting != ref || page == _page) return;
+    if (!_controller.hasClients) return;
+    _controller.jumpToPage(page - 1);
+    _settle(page);
+  }
+
+  void _stopListening({bool failed = false}) {
+    setState(() {
+      _queue = null;
+      _reciting = null;
+    });
+    if (failed) _say('تعذّر تشغيل التلاوة');
   }
 
   @override
@@ -214,6 +258,18 @@ class _MushafScreenState extends State<MushafScreen> {
         onPressed: () => _toggleBookmark(ref),
       ),
       AyahToolbarAction(
+        tooltip: 'استماع',
+        icon: Icons.headphones_outlined,
+        onPressed: () async {
+          _hideToolbar();
+          final request = await showRecitationSheet(context, ref);
+          if (request == null || !mounted) return;
+          // The mark now follows the reciter.
+          setState(() => _selected = null);
+          await _listen(request);
+        },
+      ),
+      AyahToolbarAction(
         tooltip: 'التفسير',
         icon: Icons.article_outlined,
         onPressed: () async {
@@ -273,7 +329,7 @@ class _MushafScreenState extends State<MushafScreen> {
     final surahs = _surahs;
     Widget child = const SizedBox.expand();
     if (page != null && surahs != null) {
-      final marked = number == _page ? _selected : null;
+      final marked = number == _page ? _selected ?? _reciting : null;
       final mode = _mode;
       final reportAnchor = number == _page && _toolbarVisible && marked != null;
       final onAnchor = reportAnchor
@@ -494,6 +550,7 @@ class _MushafScreenState extends State<MushafScreen> {
               Expanded(
                 child: SafeArea(
                   top: false,
+                  bottom: _queue == null,
                   child: LayoutBuilder(
                     builder: (context, stageBox) => Stack(
                       key: _stageKey,
@@ -550,6 +607,20 @@ class _MushafScreenState extends State<MushafScreen> {
                   ),
                 ),
               ),
+              if (_queue case (:final request, :final files))
+                RecitationBar(
+                  // A new choice starts a new player.
+                  key: ObjectKey(request.ayahs),
+                  ayahs: request.ayahs,
+                  files: files,
+                  start: request.start,
+                  label: (ref) =>
+                      '${kReciters[request.reciter]}\n'
+                      '${_surahs == null ? '' : _surahs![ref.surah - 1].name}'
+                      '، آية ${arabicDigits(ref.ayah)}',
+                  onAyah: _follow,
+                  onClose: _stopListening,
+                ),
             ],
           ),
         ),

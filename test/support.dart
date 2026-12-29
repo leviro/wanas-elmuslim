@@ -13,6 +13,7 @@ import 'package:wanasmuslim/data/content_database.dart';
 import 'package:wanasmuslim/data/official_pages.dart';
 import 'package:wanasmuslim/data/prayer/prayer_kind.dart';
 import 'package:wanasmuslim/data/quran_repository.dart';
+import 'package:wanasmuslim/data/recitations.dart';
 import 'package:wanasmuslim/data/reports.dart';
 import 'package:wanasmuslim/data/reminders/notification_service.dart';
 import 'package:wanasmuslim/data/reminders/reminder_settings.dart';
@@ -33,6 +34,7 @@ Future<TestServices> openTestServices({
   DateTime Function()? clock,
   NotificationService? notifications,
   Future<bool> Function(ContentReport report)? report,
+  Recitations? recitations,
 }) async {
   TestWidgetsFlutterBinding.ensureInitialized();
   sqfliteFfiInit();
@@ -49,6 +51,15 @@ Future<TestServices> openTestServices({
   await user.deleteEverything();
   final quran = QuranRepository(content);
   final adhkar = AdhkarRepository(content);
+  // Offline, with nothing downloaded, unless a test brings its own.
+  final audio =
+      recitations ??
+      Recitations(
+        directory: () async =>
+            Directory('${Directory.systemTemp.path}/wanas-no-recitations'),
+        fetch: (url, {first, last}) =>
+            Stream.error(const SocketException('offline')),
+      );
   AppScope scope(Widget child) => AppScope(
     quran: quran,
     adhkar: adhkar,
@@ -56,6 +67,7 @@ Future<TestServices> openTestServices({
     manifest: manifest,
     // Independent of whether the images were built on this machine.
     pages: const OfficialPages.none(),
+    recitations: audio,
     notifications: notifications,
     clock: clock ?? () => DateTime(2026, 12, 25, 9, 30),
     report: report ?? (_) async => true,

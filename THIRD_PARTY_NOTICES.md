@@ -79,10 +79,19 @@ SOFTWARE.
 - License: [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/).
 - File: `assets/places/places.tsv.gz`, built by `tools/content/build_places.py`.
 
+## Quran recitations: MP3Quran
+
+- Reciters: محمد صديق المنشاوي، ناصر القطامي، ياسر الدوسري، ماهر المعيقلي
+  (Hafs, murattal), with MP3Quran's ayah timings.
+- Source: <https://www.mp3quran.net>. Its [rights page](https://www.mp3quran.net/ar/privacy/)
+  allows any visitor or developer to use any material or link on the site.
+- Not bundled in the app: downloaded on the user's choice from the project's
+  storage.
+
 ## Dart and Flutter packages
 
 Direct runtime dependencies are `flutter`, `material_ui`, `crypto`, `sqflite`,
-`path_provider`, `adhan_dart` (MIT), `geolocator` (MIT) and `hijri` (BSD 2-Clause). Exact versions are in `pubspec.lock`.
+`path_provider`, `just_audio` (MIT), `adhan_dart` (MIT), `geolocator` (MIT) and `hijri` (BSD 2-Clause). Exact versions are in `pubspec.lock`.
 Their licenses are shown in the app under Settings.
 
 ## Adhan recording

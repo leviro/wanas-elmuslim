@@ -6,6 +6,8 @@
 
 - Five main tabs: home, Quran, worship, library and more.
 - A floating tab bar with a sliding pill, and a short transition between tabs.
+- Recitations by four reciters from MP3Quran: download an ayah, a surah, a page,
+  a juz or the whole Quran, and listen while the mushaf follows.
 
 ### Changed
 

@@ -157,6 +157,21 @@ The tajweed page is text, drawn with the Amiri Quran font.
   each line. Line and page breaks therefore match the printed mushaf.
 - Tajweed colours are offsets into each word. The text itself is never changed.
 
+## Recitations
+
+The CDN (`cdn.wanas-elmuslim.com`, an R2 bucket) holds `recitations/<reciter>/`
+with one MP3 per surah, and `recitations/index/<reciter>.json` with the first
+and last byte of every ayah. Ayah 1 begins with the file, so it carries the
+basmala.
+
+`lib/data/recitations.dart` fetches any choice of ayahs with one range request
+per run of neighbours and cuts the answer into one file per ayah as it arrives.
+A file takes the ayah's name only when whole, so a stopped download continues
+where it was. The files live in the app's private folder, outside backups.
+
+`recitation_bar.dart` plays them with `just_audio` under the mushaf. Downloads
+and playback need the app's process: there is no background service yet.
+
 ## Selecting an ayah
 
 The reader keeps one selected ayah. On the printed pages `officialPageAyahBoxes`

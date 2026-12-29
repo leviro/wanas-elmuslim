@@ -81,6 +81,7 @@ Future<void> _pumpWith(
     user: services.user,
     manifest: services.scope(const SizedBox()).manifest,
     pages: pages,
+    recitations: services.scope(const SizedBox()).recitations,
     clock: () => DateTime(2026, 12, 25, 9, 30),
     child: child,
   );
