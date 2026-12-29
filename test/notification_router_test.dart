@@ -16,6 +16,7 @@ void main() {
     await tester.pumpWidget(
       WanasApp(
         scope: services.scope,
+        user: services.user,
         navigatorKey: navigator,
         home: const Scaffold(),
       ),

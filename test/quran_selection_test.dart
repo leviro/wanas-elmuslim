@@ -84,7 +84,9 @@ Future<void> _pumpWith(
     clock: () => DateTime(2026, 12, 25, 9, 30),
     child: child,
   );
-  await tester.pumpWidget(WanasApp(scope: scope, home: screen));
+  await tester.pumpWidget(
+    WanasApp(scope: scope, user: services.user, home: screen),
+  );
   await tester.pumpAndSettle();
 }
 

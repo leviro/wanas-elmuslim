@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../data/user_store.dart';
 
 import '../data/app_settings.dart';
 import '../features/home/home_screen.dart';
@@ -11,10 +12,11 @@ class WanasApp extends StatelessWidget {
   const WanasApp({
     super.key,
     required this.scope,
+    required this.user,
     this.home = const HomeScreen(),
     this.navigatorKey,
   });
-
+  final UserStore user;
   final AppScope Function(Widget child) scope;
   final Widget home;
 
@@ -23,7 +25,6 @@ class WanasApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final user = scope(const SizedBox.shrink()).user;
     return ValueListenableBuilder(
       valueListenable: user.settingsRevision,
       builder: (context, _, _) => MaterialApp(

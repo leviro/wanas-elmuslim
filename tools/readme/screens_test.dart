@@ -109,7 +109,7 @@ void main() {
     await tester.pumpWidget(
       RepaintBoundary(
         key: key,
-        child: WanasApp(scope: scope, home: home),
+        child: WanasApp(scope: scope, user: services.user, home: home),
       ),
     );
     // Data loads and images decode outside the test's fake clock.

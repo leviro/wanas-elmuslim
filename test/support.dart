@@ -70,7 +70,9 @@ Future<void> pumpScreen(
   TestServices services,
   Widget screen,
 ) async {
-  await tester.pumpWidget(WanasApp(scope: services.scope, home: screen));
+  await tester.pumpWidget(
+    WanasApp(scope: services.scope, user: services.user, home: screen),
+  );
   await tester.pumpAndSettle();
 }
 

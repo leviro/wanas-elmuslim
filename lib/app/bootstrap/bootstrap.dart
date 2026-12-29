@@ -28,7 +28,11 @@ class _BootstrapState extends State<Bootstrap> {
           navigator: _navigator,
           user: services.user,
           notifications: services.notifications,
-          child: WanasApp(scope: services.scope, navigatorKey: _navigator),
+          child: WanasApp(
+            scope: services.scope,
+            user: services.user,
+            navigatorKey: _navigator,
+          ),
         );
       }
       final error = snapshot.connectionState == ConnectionState.done
