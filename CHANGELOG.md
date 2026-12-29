@@ -10,6 +10,8 @@
 - A floating tab bar with a sliding pill, and a short transition between tabs.
 - Recitations by four reciters from MP3Quran: download an ayah, a surah, a page,
   a juz or the whole Quran, and listen while the mushaf follows.
+- A switch for each prayer alert: whether it sounds under Do Not Disturb.
+  During a call an alert is a notification only.
 
 ### Changed
 

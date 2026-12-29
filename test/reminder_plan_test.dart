@@ -10,6 +10,14 @@ import 'support.dart';
 void main() {
   const PrayerConfig cairo = PrayerConfig();
 
+  test('an alert saved before Do Not Disturb keeps how it sounded', () {
+    AlertStyle saved(Map<String, Object> json) =>
+        AlertStyle.fromJson(json, AlertStyle.adhanDefault);
+    expect(saved({'silent': false}).ringInDnd, isFalse);
+    expect(saved({'silent': true}).ringInDnd, isTrue);
+    expect(saved({'silent': false, 'dnd': true}).ringInDnd, isTrue);
+  });
+
   test('all-off settings schedules nothing and emits no renewal notice', () {
     final List<PlannedReminder> plan = planReminders(
       settings: kQuiet,

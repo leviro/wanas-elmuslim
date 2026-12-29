@@ -38,9 +38,13 @@ class AdhanChannel(private val activity: Activity, messenger: BinaryMessenger) {
                 }
                 "pickSound" -> pick(result)
                 "hasReciter" -> result.success(Recordings.present(activity))
+                // Under Do Not Disturb its own switch decides, so no silent warning.
                 "phoneSilent" -> result.success(
                     activity.getSystemService(AudioManager::class.java).ringerMode !=
-                        AudioManager.RINGER_MODE_NORMAL,
+                        AudioManager.RINGER_MODE_NORMAL &&
+                        activity.getSystemService(NotificationManager::class.java)
+                            .currentInterruptionFilter <=
+                        NotificationManager.INTERRUPTION_FILTER_ALL,
                 )
                 "hasDhikrVoice" -> result.success(Recordings.hasPhrases(activity))
                 "missing" -> result.success(missing())

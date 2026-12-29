@@ -85,10 +85,13 @@ class AdhanService : Service() {
 
     private fun start(next: AdhanItem) {
         val audio = getSystemService(AudioManager::class.java)
-        if (!audible(audio, next)) return
+        // Never over a call, and only where the user allowed it for this alert.
+        if (inCall(audio) || !next.mayRing(this)) return
         // The alarm stream sounds on a silent phone and under Do Not Disturb;
         // the notification stream follows the phone.
-        val usage = if (next.loud) {
+        val stream = next.stream(this)
+        val loud = stream == AudioManager.STREAM_ALARM
+        val usage = if (loud) {
             AudioAttributes.USAGE_ALARM
         } else {
             AudioAttributes.USAGE_NOTIFICATION
@@ -99,10 +102,8 @@ class AdhanService : Service() {
             .build()
         // A try is heard at one level whatever is set. The notification stream
         // keeps the phone's own volume.
-        val stream =
-            if (next.loud) AudioManager.STREAM_ALARM else AudioManager.STREAM_NOTIFICATION
         val percent =
-            if (next.preview) PREVIEW_VOLUME else next.volume?.takeIf { next.loud }
+            if (next.preview) PREVIEW_VOLUME else next.volume?.takeIf { loud }
         if (percent != null) restoreVolume = audio.setShare(stream, percent)
         focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
             .setAudioAttributes(attributes)
@@ -144,18 +145,6 @@ class AdhanService : Service() {
     }
 
     private fun inCall(audio: AudioManager) = audio.mode != AudioManager.MODE_NORMAL
-
-    /**
-     * Whether the sound may play: never on a call, and on a silent phone or
-     * under Do Not Disturb only where the user allowed it for this alert.
-     */
-    private fun audible(audio: AudioManager, next: AdhanItem): Boolean = when {
-        inCall(audio) -> false
-        !next.ringInSilent && audio.ringerMode != AudioManager.RINGER_MODE_NORMAL -> false
-        !next.ringInDnd && getSystemService(NotificationManager::class.java)
-            .currentInterruptionFilter > NotificationManager.INTERRUPTION_FILTER_ALL -> false
-        else -> true
-    }
 
     /** Grows evenly from [from] of the sound to all of it over [over] ms. */
     private fun rise(playing: MediaPlayer, from: Float, over: Long, at: Long = 0) {

@@ -1,5 +1,8 @@
 package com.wanas.wanasmuslim.adhan
 
+import android.app.NotificationManager
+import android.content.Context
+import android.media.AudioManager
 import org.json.JSONObject
 
 /** One prayer alert or follow-up, as lib/data/reminders/adhan_backend.dart writes it. */
@@ -26,8 +29,32 @@ data class AdhanItem(
     /** A try from the settings, not a prayer's time. */
     val preview: Boolean = false,
 ) {
-    /** The alarm stream sounds on a silent phone and under Do Not Disturb. */
-    val loud: Boolean get() = ringInSilent || ringInDnd
+    /**
+     * The two choices are separate. Under Do Not Disturb only [ringInDnd]
+     * decides, since some phones also report silent then; otherwise
+     * [ringInSilent] decides for a silent phone.
+     */
+    fun mayRing(context: Context): Boolean = when {
+        underDnd(context) -> ringInDnd
+        context.getSystemService(AudioManager::class.java).ringerMode !=
+            AudioManager.RINGER_MODE_NORMAL -> ringInSilent
+        else -> true
+    }
+
+    /**
+     * The alarm stream is what gets through: always for an alert that rings on
+     * a silent phone, and for a Do Not Disturb one only while that is on.
+     */
+    fun stream(context: Context): Int =
+        if (ringInSilent || (ringInDnd && underDnd(context))) {
+            AudioManager.STREAM_ALARM
+        } else {
+            AudioManager.STREAM_NOTIFICATION
+        }
+
+    private fun underDnd(context: Context): Boolean =
+        context.getSystemService(NotificationManager::class.java)
+            .currentInterruptionFilter > NotificationManager.INTERRUPTION_FILTER_ALL
 
     fun toJson(): String = JSONObject()
         .put("at", at)

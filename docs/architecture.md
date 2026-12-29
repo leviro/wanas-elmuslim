@@ -45,7 +45,10 @@ through the notification plugin. `NotificationService` hands them to
 `AdhanBackend`, and `android/.../adhan/` keeps the list and sets one alarm for
 the next one. A foreground service plays it: the alarm stream when the alert
 rings on a silent phone, the notification stream otherwise. The window is a
-native activity, so it opens without starting Flutter. It comes up over the lock
+native activity, so it opens without starting Flutter. During a call an alert is
+a notification only. Sounding on a silent phone and under Do Not Disturb are two
+separate choices for each alert: while Do Not Disturb is on only its own choice
+counts. It comes up over the lock
 screen through a full screen intent, and over other apps only with the overlay
 permission. Alarms are set again after a restart, an update or a clock change.
 The adhan and the iqama fade in over 3 seconds, and the Fajr challenge over 30.

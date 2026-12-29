@@ -91,7 +91,10 @@ class AlertStyle {
     return AlertStyle(
       popup: j['popup'] as bool? ?? fallback.popup,
       ringInSilent: j['silent'] as bool? ?? fallback.ringInSilent,
-      ringInDnd: j['dnd'] as bool? ?? fallback.ringInDnd,
+      // Saved before this setting: it sounded under Do Not Disturb only where
+      // it rang on a silent phone.
+      ringInDnd:
+          j['dnd'] as bool? ?? j['silent'] as bool? ?? fallback.ringInDnd,
       sound: j['sound'] as String?,
       soundName: j['soundName'] as String?,
     );
