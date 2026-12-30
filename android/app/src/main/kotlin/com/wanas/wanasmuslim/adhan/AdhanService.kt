@@ -160,6 +160,7 @@ class AdhanService : Service() {
      */
     private fun listenForVolumeKeys() {
         keys = MediaSession(this, "adhan").apply {
+            setCallback(object : MediaSession.Callback() {})
             setPlaybackState(
                 PlaybackState.Builder()
                     .setState(PlaybackState.STATE_PLAYING, 0, 1f)
