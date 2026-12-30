@@ -210,6 +210,39 @@ void main() {
       expect(await user.dhikrCounts(_day), isEmpty);
     });
 
+    test(
+      'addDhikr accumulates repetitions and preserves journey counters',
+      () async {
+        final user = services.user;
+
+        const id = 'tasbih';
+        const otherId = 'other-dhikr';
+
+        await user.addDhikr(id, _day, 5);
+        expect((await user.dhikrCounts(_day))[id], 5);
+        expect((await user.journey(_day)).single.adhkar, 5);
+
+        await user.recordReading(const AyahRef(20, 77), 317, _day);
+        expect((await user.journey(_day)).single.pages, 1);
+
+        await user.addDhikr(id, _day, 3);
+        expect((await user.dhikrCounts(_day))[id], 8);
+        expect((await user.journey(_day)).single.adhkar, 8);
+
+        await user.addDhikr(otherId, _day, 4);
+        expect((await user.dhikrCounts(_day))[id], 8);
+        expect((await user.dhikrCounts(_day))[otherId], 4);
+        expect((await user.journey(_day)).single.adhkar, 12);
+
+        await user.addDhikr(id, _day, 0);
+        await user.addDhikr(id, _day, -2);
+
+        expect((await user.dhikrCounts(_day))[id], 8);
+        expect((await user.journey(_day)).single.adhkar, 12);
+        expect((await user.journey(_day)).single.pages, 1);
+      },
+    );
+
     test('wird ticks are per day and deleting removes progress', () async {
       final user = services.user;
       await user.addWird('ورد', 2);
