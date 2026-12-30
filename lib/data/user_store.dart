@@ -656,12 +656,21 @@ class UserStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  static Future<void> _bump(Transaction txn, String day, String column) =>
-      txn.rawInsert(
-        'INSERT INTO journey_days (day, $column) VALUES (?, 1) '
-        'ON CONFLICT(day) DO UPDATE SET $column = $column + 1',
-        [day],
-      );
+  static Future<void> _bump(
+    Transaction txn,
+    String day,
+    String column, {
+    int amount = 1,
+  }) async {
+    await txn.rawInsert(
+      'INSERT OR IGNORE INTO journey_days (day, $column) VALUES (?, 0)',
+      [day],
+    );
+    await txn.rawUpdate(
+      'UPDATE journey_days SET $column = $column + ? WHERE day = ?',
+      [amount, day],
+    );
+  }
 
   // --- adhkar ---------------------------------------------------------------
 
@@ -741,15 +750,14 @@ class UserStore extends ChangeNotifier {
     final key = formatLocalDay(day);
     await _db.transaction((txn) async {
       await txn.rawInsert(
-        'INSERT INTO dhikr_counts (dhikr_id, day, count) VALUES (?, ?, ?) '
-        'ON CONFLICT(dhikr_id, day) DO UPDATE SET count = count + ?',
-        [id, key, amount, amount],
+        'INSERT OR IGNORE INTO dhikr_counts (dhikr_id, day, count) VALUES (?, ?, 0)',
+        [id, key],
       );
-      await txn.rawInsert(
-        'INSERT INTO journey_days (day, adhkar_done) VALUES (?, ?) '
-        'ON CONFLICT(day) DO UPDATE SET adhkar_done = adhkar_done + ?',
-        [key, amount, amount],
+      await txn.rawUpdate(
+        'UPDATE dhikr_counts SET count = count + ? WHERE dhikr_id = ? AND day = ?',
+        [amount, id, key],
       );
+      await _bump(txn, key, 'adhkar_done', amount: amount);
     });
     notifyListeners();
   }
