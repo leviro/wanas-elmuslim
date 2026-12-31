@@ -16,6 +16,7 @@ import '../adhkar/adhkar_logic.dart';
 import '../adhkar/dhikr_text.dart';
 import '../quran/open_mushaf.dart';
 import '../share/ayah_card.dart';
+import '../../widgets/async_states.dart';
 
 typedef _Daily = ({
   AyahRef ref,
@@ -155,6 +156,14 @@ class _DailyCardState extends State<DailyCard> {
     return FutureBuilder<_Daily>(
       future: _daily,
       builder: (context, snapshot) {
+        if (snapshot.hasError &&
+            snapshot.connectionState == ConnectionState.done) {
+          return const Padding(
+            padding: EdgeInsets.symmetric(vertical: 16),
+            child: ErrorState(message: 'تعذّر تحميل آية وذكر اليوم.'),
+          );
+        }
+
         final daily = snapshot.data;
         if (daily == null) return const SizedBox.shrink();
         return Card(
@@ -166,11 +175,32 @@ class _DailyCardState extends State<DailyCard> {
                 listenable: scope.user,
                 builder: (context, _) => FutureBuilder<Set<String>>(
                   future: scope.user.checkedItems(scope.clock()),
-                  builder: (context, checked) => _ayah(
-                    context,
-                    daily,
-                    checked.data?.contains(kDailyAyahCheck) ?? false,
-                  ),
+                  builder: (context, checked) {
+                    if (checked.hasError &&
+                        checked.connectionState == ConnectionState.done) {
+                      return const Padding(
+                        padding: EdgeInsets.all(16),
+                        child: ErrorState(
+                          message: 'تعذّر تحميل حالة قراءة الآية.',
+                        ),
+                      );
+                    }
+
+                    final items = checked.data;
+
+                    if (items == null) {
+                      return const Padding(
+                        padding: EdgeInsets.all(16),
+                        child: LoadingState(),
+                      );
+                    }
+
+                    return _ayah(
+                      context,
+                      daily,
+                      items.contains(kDailyAyahCheck),
+                    );
+                  },
                 ),
               ),
               const Divider(height: 1),

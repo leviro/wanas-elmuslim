@@ -13,6 +13,7 @@ import '../../data/user_store.dart';
 import '../../theme/app_theme.dart';
 import '../prayer/prayer_format.dart';
 import '../reminders/reminders_screen.dart';
+import '../../widgets/async_states.dart';
 
 /// Entries the upcoming section shows before it offers an expander.
 const int _upcomingPreview = 3;
@@ -138,9 +139,15 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         builder: (BuildContext context, _) => FutureBuilder<_CenterData>(
           future: _load(scope),
           builder: (BuildContext context, AsyncSnapshot<_CenterData> snapshot) {
+            if (snapshot.hasError &&
+                snapshot.connectionState == ConnectionState.done) {
+              return const ErrorState(message: 'تعذّر تحميل الإشعارات.');
+            }
+
             final _CenterData? data = snapshot.data;
+
             if (data == null) {
-              return const Center(child: CircularProgressIndicator());
+              return const LoadingState();
             }
             final bool empty = data.upcoming.isEmpty && data.delivered.isEmpty;
             final List<LoggedNotification> shown = _showAllUpcoming

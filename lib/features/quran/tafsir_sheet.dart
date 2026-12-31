@@ -8,6 +8,7 @@ import '../../core/dates.dart';
 import '../../data/quran_models.dart';
 import '../../theme/app_theme.dart';
 import '../share/ayah_card.dart';
+import '../../widgets/async_states.dart';
 
 /// Shown under every commentary, as the publisher's terms ask.
 const String kTafsirCredit =
@@ -84,12 +85,31 @@ class _TafsirState extends State<_Tafsir> {
     final muted = theme.textTheme.bodySmall?.copyWith(
       color: AppColors.of(context).muted,
     );
+
     return FutureBuilder<_Explained>(
       future: _explained,
       builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const LoadingState();
+        }
+        if (snapshot.hasError) {
+          return Padding(
+            padding: const EdgeInsets.all(24),
+            child: ErrorState(
+              message: 'تعذّر تحميل التفسير.',
+              onRetry: () {
+                final future = _load(_ref);
+
+                setState(() {
+                  _explained = future;
+                });
+              },
+            ),
+          );
+        }
         final explained = snapshot.data;
         if (explained == null) {
-          return const Center(child: CircularProgressIndicator());
+          return const EmptyState(message: 'التفسير غير متاح.');
         }
         final ref = explained.ref;
         return ListView(

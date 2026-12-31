@@ -10,6 +10,7 @@ import '../../app/app_scope.dart';
 import '../../core/dates.dart';
 import '../../data/adhkar_repository.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/async_states.dart';
 
 /// Setting key listing the numbers of the names learnt.
 const String kLearntNamesKey = 'names_learnt';
@@ -118,9 +119,19 @@ class _NamesScreenState extends State<NamesScreen> {
       body: FutureBuilder<List<DivineName>>(
         future: _names,
         builder: (context, snapshot) {
+          if (snapshot.hasError &&
+              snapshot.connectionState == ConnectionState.done) {
+            return const ErrorState(message: 'تعذّر تحميل أسماء الله الحسنى.');
+          }
+
           final names = snapshot.data;
+
           if (names == null) {
-            return const Center(child: CircularProgressIndicator());
+            return const LoadingState();
+          }
+
+          if (names.isEmpty) {
+            return const EmptyState(message: 'لا توجد أسماء متاحة.');
           }
           return ListenableBuilder(
             listenable: user,
