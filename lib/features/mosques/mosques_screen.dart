@@ -12,6 +12,7 @@ import '../../core/platform.dart';
 import '../../data/mosques.dart';
 import '../../data/prayer/location.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/async_states.dart';
 
 /// Opens the list inside the app when the build has a Places key, and the maps
 /// app otherwise.
@@ -138,7 +139,7 @@ class _MosquesScreenState extends State<MosquesScreen> {
         future: _found,
         builder: (context, snapshot) {
           if (snapshot.connectionState != ConnectionState.done) {
-            return const Center(child: CircularProgressIndicator());
+            return const LoadingState();
           }
           if (snapshot.error case final error?) {
             final settings = error is PrayerLocationException

@@ -7,6 +7,11 @@ import 'package:wanasmuslim/data/reminders/reminder_plan.dart';
 import 'package:wanasmuslim/data/reminders/reminder_settings.dart';
 import 'package:wanasmuslim/features/reminders/reminders_screen.dart';
 import 'package:wanasmuslim/features/settings/permissions.dart';
+import 'dart:io';
+
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:wanasmuslim/app/app_scope.dart';
+import 'package:wanasmuslim/data/user_store.dart';
 
 import 'support.dart';
 
@@ -233,5 +238,91 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     }
+  });
+
+  testWidgets('failed wird loading preserves linked reminders', (tester) async {
+    final base = (await tester.runAsync(openTestServices))!;
+
+    final directory = Directory.systemTemp.createTempSync(
+      'wanas-reminders-test-',
+    );
+
+    final path = '${directory.path}/user.db';
+    final factory = databaseFactoryFfiNoIsolate;
+
+    final user = (await tester.runAsync(
+      () => UserStore.open(path, factory: factory),
+    ))!;
+
+    addTearDown(() async {
+      await user.close();
+      await directory.delete(recursive: true);
+    });
+
+    await tester.runAsync(() async {
+      await user.setReminders(
+        const ReminderSettings(
+          custom: [
+            CustomReminder(
+              id: 1,
+              title: 'تذكير اختبار',
+              minutes: 1200,
+              weekdays: {1, 2, 3, 4, 5, 6, 7},
+              wirdId: 1,
+              on: true,
+            ),
+          ],
+        ),
+      );
+
+      final db = await factory.openDatabase(path);
+      await db.execute('DROP TABLE wird_items');
+    });
+
+    AppScope scope(Widget child) {
+      final original = base.scope(child);
+
+      return AppScope(
+        quran: original.quran,
+        adhkar: original.adhkar,
+        user: user,
+        manifest: original.manifest,
+        pages: original.pages,
+        recitations: original.recitations,
+        notifications: original.notifications,
+        clock: original.clock,
+        report: original.report,
+        child: child,
+      );
+    }
+
+    final services = TestServices(scope, user, base.quran, base.adhkar);
+
+    await pumpScreen(tester, services, const RemindersScreen());
+
+    await _scrollTo(tester, find.text('تعذّر تحميل الأوراد.'));
+
+    expect(find.text('تعذّر تحميل الأوراد.'), findsOneWidget);
+
+    expect(
+      tester
+          .widget<TextButton>(find.widgetWithText(TextButton, 'إضافة'))
+          .onPressed,
+      isNull,
+    );
+
+    await _scrollTo(tester, find.text('تعديل'));
+
+    expect(
+      tester
+          .widget<TextButton>(find.widgetWithText(TextButton, 'تعديل'))
+          .onPressed,
+      isNull,
+    );
+
+    expect(find.text('الوِرد المرتبط محذوف'), findsNothing);
+
+    expect(user.reminders.custom.single.wirdId, 1);
+    expect(tester.takeException(), isNull);
   });
 }

@@ -5,6 +5,7 @@ import '../../data/companion.dart';
 import '../../data/prayer/prayer_kind.dart';
 import '../../theme/app_theme.dart';
 import '../companion/follow_up_screen.dart';
+import '../../widgets/async_states.dart';
 
 class PrayerFollowUpCard extends StatelessWidget {
   const PrayerFollowUpCard({super.key});
@@ -66,8 +67,10 @@ class PrayerFollowUpCard extends StatelessWidget {
             const SizedBox(height: 4),
             const Text('هل صليت اليوم؟'),
             const SizedBox(height: 12),
-            if (snapshot.hasError)
-              const Text('تعذر تحميل سجل الصلاة')
+
+            if (snapshot.hasError &&
+                snapshot.connectionState == ConnectionState.done)
+              const ErrorState(message: 'تعذّر تحميل سجل الصلاة.')
             else if (answers == null)
               const LinearProgressIndicator()
             else

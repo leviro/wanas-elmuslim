@@ -6,6 +6,7 @@ import '../../data/user_store.dart';
 import '../../theme/app_theme.dart';
 import 'wird_form.dart';
 import 'wird_format.dart';
+import '../../widgets/async_states.dart';
 
 class _WirdDetailData {
   const _WirdDetailData({
@@ -119,14 +120,24 @@ class WirdDetailScreen extends StatelessWidget {
                     !snapshot.hasData) {
                   return Scaffold(
                     appBar: AppBar(title: const Text('الوِرد')),
-                    body: const Center(child: CircularProgressIndicator()),
+                    body: const LoadingState(),
                   );
                 }
+
+                if (snapshot.hasError &&
+                    snapshot.connectionState == ConnectionState.done) {
+                  return Scaffold(
+                    appBar: AppBar(title: const Text('الوِرد')),
+                    body: const ErrorState(message: 'تعذّر تحميل الوِرد.'),
+                  );
+                }
+
                 final _WirdDetailData? data = snapshot.data;
+
                 if (data == null) {
                   return Scaffold(
                     appBar: AppBar(title: const Text('الوِرد')),
-                    body: const SizedBox.shrink(),
+                    body: const EmptyState(message: 'الوِرد غير موجود.'),
                   );
                 }
                 final Wird wird = data.wird;

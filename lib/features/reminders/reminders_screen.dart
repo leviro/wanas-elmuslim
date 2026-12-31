@@ -14,6 +14,7 @@ import '../../theme/app_theme.dart';
 import '../settings/permissions.dart';
 import '../prayer/prayer_alert_screen.dart';
 import '../prayer/prayer_format.dart';
+import '../../widgets/async_states.dart';
 
 const List<int> _afterPrayerOptions = <int>[5, 10, 15, 20, 30];
 
@@ -321,6 +322,7 @@ class _RemindersScreenState extends State<RemindersScreen>
             future: user.wirds(scope.clock()),
             builder: (BuildContext context, AsyncSnapshot<List<Wird>> snap) {
               final List<Wird> wirds = snap.data ?? const <Wird>[];
+              final bool wirdsReady = snap.hasData;
               final Map<int, String> wirdTitles = <int, String>{
                 for (final Wird w in wirds) w.id: w.label,
               };
@@ -637,19 +639,30 @@ class _RemindersScreenState extends State<RemindersScreen>
                         style: TextButton.styleFrom(
                           minimumSize: const Size(48, 48),
                         ),
-                        onPressed: () =>
-                            _openCustomEditor(settings: settings, wirds: wirds),
+                        onPressed: wirdsReady
+                            ? () => _openCustomEditor(
+                                settings: settings,
+                                wirds: wirds,
+                              )
+                            : null,
                         icon: const Icon(Icons.add_outlined),
                         label: const Text('إضافة'),
                       ),
                     ],
                   ),
                   const SizedBox(height: 12),
+                  if (snap.hasError &&
+                      snap.connectionState == ConnectionState.done)
+                    const ErrorState(message: 'تعذّر تحميل الأوراد.')
+                  else if (!wirdsReady)
+                    const LoadingState(),
                   FilledButton.tonalIcon(
                     style: FilledButton.styleFrom(
                       minimumSize: const Size(48, 48),
                     ),
-                    onPressed: () => _addQuickDailyWird(settings, wirds),
+                    onPressed: wirdsReady
+                        ? () => _addQuickDailyWird(settings, wirds)
+                        : null,
                     icon: const Icon(Icons.notifications_active_outlined),
                     label: const Text('ذكرني بالورد اليومي'),
                   ),
@@ -674,13 +687,16 @@ class _RemindersScreenState extends State<RemindersScreen>
                             : wirdTitles[settings.custom[i].wirdId],
                         onToggle: (bool on) =>
                             _toggleCustom(settings, settings.custom[i], on),
-                        onEdit: () => _openCustomEditor(
-                          settings: settings,
-                          wirds: wirds,
-                          existing: settings.custom[i],
-                        ),
+                        onEdit: wirdsReady
+                            ? () => _openCustomEditor(
+                                settings: settings,
+                                wirds: wirds,
+                                existing: settings.custom[i],
+                              )
+                            : null,
                         onDelete: () =>
                             _deleteCustom(settings, settings.custom[i]),
+                        wirdsReady: wirdsReady,
                       ),
                     ],
                 ],
@@ -839,19 +855,22 @@ class _CustomReminderCard extends StatelessWidget {
     required this.onToggle,
     required this.onEdit,
     required this.onDelete,
+    required this.wirdsReady,
   });
 
   final CustomReminder reminder;
   final String? wirdTitle;
   final ValueChanged<bool> onToggle;
-  final VoidCallback onEdit;
+  final VoidCallback? onEdit;
   final VoidCallback onDelete;
+  final bool wirdsReady;
 
   @override
   Widget build(BuildContext context) {
     final TextTheme text = Theme.of(context).textTheme;
     final AppColors extra = AppColors.of(context);
-    final bool missingWird = reminder.wirdId != null && wirdTitle == null;
+    final bool missingWird =
+        wirdsReady && reminder.wirdId != null && wirdTitle == null;
 
     return Card(
       child: Padding(
