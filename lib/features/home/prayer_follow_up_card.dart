@@ -1,20 +1,47 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:wanasmuslim/data/app_settings.dart';
 import '../../app/app_scope.dart';
 import '../../core/dates.dart';
 import '../../data/companion.dart';
 import '../../data/prayer/prayer_kind.dart';
 import '../../theme/app_theme.dart';
 import '../companion/follow_up_screen.dart';
+import '../../data/prayer/prayer_calculator.dart';
+import 'dart:async';
+import 'package:flutter/foundation.dart';
+import '../../data/prayer/prayer_config.dart';
 
-class PrayerFollowUpCard extends StatelessWidget {
+class PrayerFollowUpCard extends StatefulWidget {
   const PrayerFollowUpCard({super.key});
-  static const prayers = [
-    PrayerKind.fajr,
-    PrayerKind.dhuhr,
-    PrayerKind.asr,
-    PrayerKind.maghrib,
-    PrayerKind.isha,
-  ];
+
+  @override
+  State<PrayerFollowUpCard> createState() => _PrayerFollowUpCardState();
+}
+
+class _PrayerFollowUpCardState extends State<PrayerFollowUpCard> {
+  Timer? _timer;
+  DateTime? _lastDay;
+  List<PrayerKind> _lastVisiblePrayers = [];
+  PrayerDay? _cachedPrayerDay;
+  PrayerConfig? _cachedConfig;
+  Duration? _cachedTimeZoneOffset;
+
+  @override
+  void initState() {
+    super.initState();
+
+    _timer = Timer.periodic(
+      const Duration(seconds: 1),
+      (_) => _checkPrayerTimes(),
+    );
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final scope = AppScope.of(context);
@@ -23,25 +50,36 @@ class PrayerFollowUpCard extends StatelessWidget {
       builder: (context, _) {
         // Read here, so resuming after midnight moves on to the new day.
         final day = scope.clock();
-        if (scope.user.excused(day)) return const _Excused();
+        _lastDay = DateTime(day.year, day.month, day.day);
+
+        _lastVisiblePrayers = startedPrayersForDay(
+          _getPrayerDay(scope.user.prayerConfig, day),
+          day,
+        );        if (scope.user.excused(day)) return const _Excused();
         return FutureBuilder<Set<String>>(
           // Yesterday's answers must not show while today's load.
           key: ValueKey(formatLocalDay(day)),
           future: scope.user.checkedItems(day),
-          builder: (context, snapshot) => _card(context, snapshot),
+          builder: (context, snapshot) => _card(context, snapshot, day),
         );
       },
     );
   }
 
-  Widget _card(BuildContext context, AsyncSnapshot<Set<String>> snapshot) {
-    final scope = AppScope.of(context);
+  Widget _card(
+    BuildContext context,
+    AsyncSnapshot<Set<String>> snapshot,
+    DateTime day,
+  ) {
+    final visiblePrayers = _lastVisiblePrayers;
     final theme = Theme.of(context);
     final accent = AppColors.of(context).accent;
     final answers = snapshot.data;
     final completed = answers == null
         ? null
-        : prayers.where((p) => answers.contains('prayer:${p.name}')).length;
+        : visiblePrayers
+              .where((p) => answers.contains('prayer:${p.name}'))
+              .length;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -70,21 +108,21 @@ class PrayerFollowUpCard extends StatelessWidget {
               const Text('تعذر تحميل سجل الصلاة')
             else if (answers == null)
               const LinearProgressIndicator()
+            else if (visiblePrayers.isEmpty)
+              const Text('لم يدخل وقت صلاة الفجر بعد')
             else
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
                 alignment: WrapAlignment.spaceBetween,
                 children: [
-                  for (final prayer in prayers)
+                  for (final prayer in visiblePrayers)
                     InkWell(
                       borderRadius: BorderRadius.circular(12),
                       onTap: () => Navigator.of(context).push<void>(
                         MaterialPageRoute(
-                          builder: (_) => FollowUpScreen(
-                            prayer: prayer,
-                            day: scope.clock(),
-                          ),
+                          builder: (_) =>
+                              FollowUpScreen(prayer: prayer, day: day),
                         ),
                       ),
                       child: Padding(
@@ -118,6 +156,40 @@ class PrayerFollowUpCard extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  void _checkPrayerTimes() {
+    if (!mounted) return;
+
+    final scope = AppScope.of(context);
+    final now = scope.clock();
+    final today = DateTime(now.year, now.month, now.day);
+
+    final visiblePrayers = startedPrayersForDay(
+      _getPrayerDay(scope.user.prayerConfig, now),
+      now,
+    );
+    if (_lastDay != today || !listEquals(_lastVisiblePrayers, visiblePrayers)) {
+      setState(() {
+        _lastDay = today;
+        _lastVisiblePrayers = visiblePrayers;
+      });
+    }
+  }
+
+  PrayerDay _getPrayerDay(PrayerConfig config, DateTime now) {
+    final today = DateTime(now.year, now.month, now.day);
+
+    if (_cachedPrayerDay == null ||
+        _cachedPrayerDay!.date != today ||
+        _cachedConfig != config ||
+        _cachedTimeZoneOffset != now.timeZoneOffset) {
+      _cachedPrayerDay = prayerDayFor(config, now);
+      _cachedConfig = config;
+      _cachedTimeZoneOffset = now.timeZoneOffset;
+    }
+
+    return _cachedPrayerDay!;
   }
 }
 

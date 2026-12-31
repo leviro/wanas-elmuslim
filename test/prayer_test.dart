@@ -281,4 +281,88 @@ void main() {
     expect(moved.withOffset(PrayerKind.isha, 0), plain);
     expect(plain.withOffset(PrayerKind.fajr, 500).offsets.values.single, 60);
   });
+
+  group('Prayer completion availability', () {
+    const config = PrayerConfig();
+    final date = DateTime(2026, 12, 25);
+    final day = prayerDayFor(config, date);
+
+    const prayers = [
+      PrayerKind.fajr,
+      PrayerKind.dhuhr,
+      PrayerKind.asr,
+      PrayerKind.maghrib,
+      PrayerKind.isha,
+    ];
+
+    test('no prayers are available before Fajr', () {
+      final now = day.times[PrayerKind.fajr]!.subtract(
+        const Duration(seconds: 1),
+      );
+
+      expect(startedPrayersForDay(day, now), isEmpty);
+    });
+
+    test('prayers become available exactly at their start times', () {
+      for (var i = 0; i < prayers.length; i++) {
+        final now = day.times[prayers[i]]!;
+
+        expect(startedPrayersForDay(day, now), prayers.take(i + 1).toList());
+      }
+    });
+
+    test('sunrise does not appear among available prayers', () {
+      final now = day.times[PrayerKind.sunrise]!;
+
+      expect(startedPrayersForDay(day, now), [PrayerKind.fajr]);
+    });
+
+    test('a prayer cannot be completed before its start time', () {
+      final time = day.times[PrayerKind.asr]!;
+
+      expect(
+        hasPrayerStarted(
+          config,
+          PrayerKind.asr,
+          date,
+          time.subtract(const Duration(seconds: 1)),
+        ),
+        isFalse,
+      );
+    });
+
+    test('a prayer can be completed exactly at its start time', () {
+      expect(
+        hasPrayerStarted(
+          config,
+          PrayerKind.asr,
+          date,
+          day.times[PrayerKind.asr]!,
+        ),
+        isTrue,
+      );
+    });
+
+    test('prayers from previous days can still be completed', () {
+      expect(
+        hasPrayerStarted(
+          config,
+          PrayerKind.isha,
+          date,
+          DateTime.utc(2026, 12, 26, 12),
+        ),
+        isTrue,
+      );
+    });
+
+    test('the next day starts with no prayers before Fajr', () {
+      final tomorrow = prayerDayFor(config, DateTime(2026, 12, 26));
+
+      final now = tomorrow.times[PrayerKind.fajr]!.subtract(
+        const Duration(seconds: 1),
+      );
+
+      expect(startedPrayersForDay(tomorrow, now), isEmpty);
+    });
+  });
 }
