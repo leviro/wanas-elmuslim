@@ -4,8 +4,18 @@
 
 ## 0.3.1 (2027-01-01)
 
+### Changed
+
+- The prayer follow-up shows a prayer once its time has come.
+
 ### Fixed
 
+- A prayer can no longer be marked as prayed before its time.
+- The prayer widgets no longer stay without the city, time and countdown.
+- The home card shows the new day's ayah and dhikr after midnight.
+- A new task or reminder no longer starts with a deleted one's ticks and history.
+- The day of a hadith's next review and the age limit of a follow-up link are
+  right across a clock change.
 - Dhikr and tasbih counters work on phones with an older SQLite, such as some on
   Android 10.
 - The volume buttons stop the adhan when it shows as a notification only.
