@@ -434,6 +434,16 @@ class UserStore extends ChangeNotifier {
       r['item'] as String,
   };
 
+  /// Every item ever ticked whose id starts with [prefix], those of deleted
+  /// tasks too.
+  Future<Set<String>> checkedIds(String prefix) async => {
+    for (final r in await _db.rawQuery(
+      'SELECT DISTINCT item FROM checks WHERE item LIKE ?',
+      ['$prefix%'],
+    ))
+      r['item'] as String,
+  };
+
   Future<void> setChecked(String item, DateTime day, bool on) async {
     final row = {'day': formatLocalDay(day), 'item': item};
     if (on) {
