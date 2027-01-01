@@ -1,16 +1,18 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:wanasmuslim/data/app_settings.dart';
+
 import '../../app/app_scope.dart';
 import '../../core/dates.dart';
+import '../../data/app_settings.dart';
 import '../../data/companion.dart';
+import '../../data/prayer/prayer_calculator.dart';
+import '../../data/prayer/prayer_config.dart';
 import '../../data/prayer/prayer_kind.dart';
 import '../../theme/app_theme.dart';
-import '../companion/follow_up_screen.dart';
-import '../../data/prayer/prayer_calculator.dart';
-import 'dart:async';
-import 'package:flutter/foundation.dart';
-import '../../data/prayer/prayer_config.dart';
 import '../../widgets/async_states.dart';
+import '../companion/follow_up_screen.dart';
 
 class PrayerFollowUpCard extends StatefulWidget {
   const PrayerFollowUpCard({super.key});
@@ -24,7 +26,7 @@ class _PrayerFollowUpCardState extends State<PrayerFollowUpCard> {
   DateTime? _lastDay;
   List<PrayerKind> _lastVisiblePrayers = [];
   PrayerDay? _cachedPrayerDay;
-  PrayerConfig? _cachedConfig;
+  String? _cachedConfig;
   Duration? _cachedTimeZoneOffset;
 
   @override
@@ -56,7 +58,8 @@ class _PrayerFollowUpCardState extends State<PrayerFollowUpCard> {
         _lastVisiblePrayers = startedPrayersForDay(
           _getPrayerDay(scope.user.prayerConfig, day),
           day,
-        );        if (scope.user.excused(day)) return const _Excused();
+        );
+        if (scope.user.excused(day)) return const _Excused();
         return FutureBuilder<Set<String>>(
           // Yesterday's answers must not show while today's load.
           key: ValueKey(formatLocalDay(day)),
@@ -183,12 +186,14 @@ class _PrayerFollowUpCardState extends State<PrayerFollowUpCard> {
   PrayerDay _getPrayerDay(PrayerConfig config, DateTime now) {
     final today = DateTime(now.year, now.month, now.day);
 
+    final encoded = config.encode();
+
     if (_cachedPrayerDay == null ||
         _cachedPrayerDay!.date != today ||
-        _cachedConfig != config ||
+        _cachedConfig != encoded ||
         _cachedTimeZoneOffset != now.timeZoneOffset) {
       _cachedPrayerDay = prayerDayFor(config, now);
-      _cachedConfig = config;
+      _cachedConfig = encoded;
       _cachedTimeZoneOffset = now.timeZoneOffset;
     }
 
