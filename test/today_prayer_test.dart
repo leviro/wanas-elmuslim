@@ -28,6 +28,7 @@ import 'package:wanasmuslim/features/support/support_screen.dart';
 import 'package:wanasmuslim/theme/brand.dart';
 
 import 'support.dart';
+import 'package:wanasmuslim/features/home/prayer_follow_up_card.dart';
 
 class _DisabledGeolocator extends GeolocatorPlatform {
   @override
@@ -476,4 +477,81 @@ void main() {
     await pumpScreen(tester, services, const HomeScreen());
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'prayer follow-up reveals prayers as their times arrive and resets daily',
+    (tester) async {
+      const config = PrayerConfig();
+      final date = DateTime(2026, 12, 25);
+      final day = prayerDayFor(config, date);
+
+      var now = day.times[PrayerKind.fajr]!.subtract(
+        const Duration(seconds: 1),
+      );
+
+      final services = (await tester.runAsync(
+        () => openTestServices(clock: () => now),
+      ))!;
+
+      addTearDown(() => tester.runAsync(services.user.close));
+
+      await pumpScreen(
+        tester,
+        services,
+        const Scaffold(body: PrayerFollowUpCard()),
+      );
+
+      Future<void> settle() async {
+        await tester.pump(const Duration(seconds: 1));
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 100)),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      const prayers = [
+        PrayerKind.fajr,
+        PrayerKind.dhuhr,
+        PrayerKind.asr,
+        PrayerKind.maghrib,
+        PrayerKind.isha,
+      ];
+
+      await settle();
+
+      expect(find.text('لم يدخل وقت صلاة الفجر بعد'), findsOneWidget);
+
+      for (final prayer in prayers) {
+        expect(find.text(prayer.arabicName), findsNothing);
+      }
+
+      for (var i = 0; i < prayers.length; i++) {
+        now = day.times[prayers[i]]!;
+        await settle();
+
+        for (var j = 0; j < prayers.length; j++) {
+          expect(
+            find.text(prayers[j].arabicName),
+            j <= i ? findsOneWidget : findsNothing,
+          );
+        }
+      }
+
+      final tomorrow = prayerDayFor(config, DateTime(2026, 12, 26));
+
+      now = tomorrow.times[PrayerKind.fajr]!.subtract(
+        const Duration(seconds: 1),
+      );
+
+      await settle();
+
+      for (final prayer in prayers) {
+        expect(find.text(prayer.arabicName), findsNothing);
+      }
+
+      expect(find.text('لم يدخل وقت صلاة الفجر بعد'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
 }

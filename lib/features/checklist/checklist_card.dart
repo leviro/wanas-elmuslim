@@ -20,6 +20,8 @@ import '../tasks/task_history_screen.dart';
 import '../tahara/tahara_screen.dart';
 import '../tasks/task_setup_screen.dart';
 import '../wird/wird_detail_screen.dart';
+import '../../data/app_settings.dart';
+import '../../data/prayer/prayer_calculator.dart';
 
 class ChecklistCard extends StatefulWidget {
   const ChecklistCard({
@@ -134,13 +136,23 @@ class _ChecklistCardState extends State<ChecklistCard> {
   Future<void> _toggle(ChecklistItem item) async {
     final scope = _scope!;
     final on = !_done.contains(item.id);
+    final today = scope.clock();
+    final prayer = item.task?.prayer;
+
+    if (on &&
+        item.task?.kind == TaskKind.prayer &&
+        prayer != null &&
+        !hasPrayerStarted(scope.user.prayerConfig, prayer, today, today)) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('لم يدخل وقت الصلاة بعد')));
+      return;
+    }
     setState(
       () => _done = on ? {..._done, item.id} : ({..._done}..remove(item.id)),
     );
     if (on) await playTick();
-    final today = scope.clock();
     await scope.user.setChecked(item.id, today, on);
-    final prayer = item.task?.prayer;
     // A man who ticks a prayer is asked where he prayed it.
     if (on &&
         mounted &&

@@ -146,3 +146,21 @@ PrayerKind currentPeriod(PrayerConfig config, DateTime now) {
   }
   return period ?? PrayerKind.isha;
 }
+
+/// The five prayers of [day] whose time has come by [now].
+List<PrayerKind> startedPrayersForDay(PrayerDay day, DateTime now) {
+  return _fivePrayers
+      .where((prayer) => !day.times[prayer]!.isAfter(now))
+      .toList();
+}
+
+bool hasPrayerStarted(
+  PrayerConfig config,
+  PrayerKind prayer,
+  DateTime day,
+  DateTime now,
+) {
+  final time = prayerDayFor(config, day).times[prayer];
+
+  return time != null && !time.isAfter(now);
+}
