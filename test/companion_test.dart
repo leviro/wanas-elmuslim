@@ -112,7 +112,16 @@ void main() {
   });
 
   testWidgets('a man is asked what kept him from the mosque', (tester) async {
-    final services = (await tester.runAsync(openTestServices))!;
+    final asrTime = prayerDayFor(
+      const PrayerConfig(),
+      day,
+    ).times[PrayerKind.asr]!;
+
+    final services = (await tester.runAsync(
+      () => openTestServices(
+        clock: () => asrTime.add(const Duration(minutes: 10)),
+      ),
+    ))!;
     await tester.runAsync(() => services.user.setGender(Gender.man));
     await pumpScreen(
       tester,
@@ -145,6 +154,65 @@ void main() {
     ))!;
     expect((answer.at, answer.obstacle), (PrayedAt.home, Obstacle.busy));
     expect(done, contains('prayer:asr'));
+    await tester.pumpWidget(const SizedBox());
+  });
+  testWidgets('cannot complete a prayer before its start time', (tester) async {
+    const config = PrayerConfig();
+
+    final asrTime = prayerDayFor(config, day).times[PrayerKind.asr]!;
+
+    var now = asrTime.subtract(const Duration(seconds: 1));
+
+    final services = (await tester.runAsync(
+      () => openTestServices(clock: () => now),
+    ))!;
+
+    addTearDown(() => tester.runAsync(services.user.close));
+
+    await tester.runAsync(() => services.user.setGender(Gender.woman));
+
+    await pumpScreen(
+      tester,
+      services,
+      FollowUpScreen(prayer: PrayerKind.asr, day: day),
+    );
+
+    Future<void> settle() async {
+      for (var i = 0; i < 3; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 100)),
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    await settle();
+
+    // Attempt to complete Asr before its time.
+    await tester.tap(find.text('صليت'));
+    await settle();
+
+    expect(find.text('لم يدخل وقت الصلاة بعد'), findsOneWidget);
+
+    final before = (await tester.runAsync(
+      () => services.user.checkedItems(day),
+    ))!;
+
+    expect(before, isNot(contains('prayer:asr')));
+
+    // Asr has now started.
+    now = asrTime;
+
+    await tester.tap(find.text('صليت'));
+    await settle();
+
+    final after = (await tester.runAsync(
+      () => services.user.checkedItems(day),
+    ))!;
+
+    expect(after, contains('prayer:asr'));
+    expect(find.text('تقبّل الله صلاتك'), findsOneWidget);
+
     await tester.pumpWidget(const SizedBox());
   });
 }

@@ -65,14 +65,6 @@ String _weekdaysSummary(Set<int> selected) {
   return names.join('، ');
 }
 
-int _nextCustomId(List<CustomReminder> existing) {
-  final Set<int> used = <int>{for (final CustomReminder r in existing) r.id};
-  for (int id = 1; id <= 999; id++) {
-    if (!used.contains(id)) return id;
-  }
-  return existing.length + 1;
-}
-
 class RemindersScreen extends StatefulWidget {
   const RemindersScreen({super.key});
 
@@ -204,8 +196,10 @@ class _RemindersScreenState extends State<RemindersScreen>
     }
     target ??= wirds.isEmpty ? null : wirds.first;
 
+    final int id = await AppScope.of(context).user.nextCustomReminderId();
+    if (!mounted) return;
     final CustomReminder reminder = CustomReminder(
-      id: _nextCustomId(settings.custom),
+      id: id,
       title: 'الورد اليومي',
       minutes: 20 * 60,
       weekdays: const <int>{1, 2, 3, 4, 5, 6, 7},
@@ -236,8 +230,10 @@ class _RemindersScreenState extends State<RemindersScreen>
     if (result == null || !mounted) return;
 
     if (existing == null) {
+      final int id = await AppScope.of(context).user.nextCustomReminderId();
+      if (!mounted) return;
       final CustomReminder created = CustomReminder(
-        id: _nextCustomId(settings.custom),
+        id: id,
         title: result.title,
         minutes: result.minutes,
         weekdays: result.weekdays,

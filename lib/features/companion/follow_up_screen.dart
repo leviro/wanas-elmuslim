@@ -12,6 +12,8 @@ import '../../data/companion.dart';
 import '../../data/prayer/prayer_kind.dart';
 import '../../theme/app_theme.dart';
 import '../prayer/prayer_alert_screen.dart';
+import '../../data/prayer/prayer_calculator.dart';
+import '../../data/app_settings.dart';
 
 class FollowUpScreen extends StatefulWidget {
   const FollowUpScreen({super.key, required this.prayer, required this.day});
@@ -69,7 +71,20 @@ class _FollowUpScreenState extends State<FollowUpScreen> {
   );
 
   Future<void> _pray(PrayedAt? at) async {
-    final user = AppScope.of(context).user;
+    final scope = AppScope.of(context);
+    final user = scope.user;
+
+    if (!hasPrayerStarted(
+      user.prayerConfig,
+      widget.prayer,
+      widget.day,
+      scope.clock(),
+    )) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('لم يدخل وقت الصلاة بعد')));
+      return;
+    }
     setState(() {
       if (!_prayed || at != _at) _obstacle = null;
       _prayed = true;

@@ -131,6 +131,20 @@ object Widgets {
             return views
         }
         val (day, prayer) = next
+        // A launcher redraws over the views it has, so what the empty state
+        // changed is set back.
+        views.setTextViewTextSize(
+            R.id.next_name,
+            android.util.TypedValue.COMPLEX_UNIT_SP,
+            if (wide) 20f else 22f,
+        )
+        for (id in intArrayOf(R.id.city, R.id.next_time, R.id.countdown)) {
+            views.setViewVisibility(id, View.VISIBLE)
+        }
+        if (wide) {
+            views.setViewVisibility(R.id.date, View.VISIBLE)
+            views.setViewVisibility(R.id.times, View.VISIBLE)
+        }
         views.setTextViewText(R.id.city, schedule.city)
         views.setTextViewText(R.id.next_name, prayer.name)
         views.setTextViewText(R.id.next_time, prayer.label)
@@ -187,6 +201,7 @@ object Widgets {
             return views
         }
         for (id in rest) views.setViewVisibility(id, View.VISIBLE)
+        views.setTextViewTextSize(R.id.next_name, android.util.TypedValue.COMPLEX_UNIT_SP, 18f)
         views.setTextViewText(R.id.next_name, prayer.name)
         views.setTextViewText(R.id.next_time, prayer.label)
         views.setTextViewText(R.id.iqama_time, prayer.iqamaLabel)

@@ -10,6 +10,8 @@ import 'package:wanasmuslim/features/tasks/task_setup_screen.dart';
 import 'package:wanasmuslim/features/tasbih/tasbih_screen.dart';
 
 import 'support.dart';
+import 'package:wanasmuslim/data/prayer/prayer_calculator.dart';
+import 'package:wanasmuslim/data/prayer/prayer_config.dart';
 
 void main() {
   testWidgets('a ticked task stays in view, then the list moves on', (
@@ -180,6 +182,76 @@ void main() {
       );
       await tester.pump();
     }
+    await tester.pumpWidget(const SizedBox());
+  });
+  testWidgets('checklist prevents completing a prayer before its time', (
+    tester,
+  ) async {
+    final day = DateTime(2026, 12, 25);
+
+    final fajrTime = prayerDayFor(
+      const PrayerConfig(),
+      day,
+    ).times[PrayerKind.fajr]!;
+
+    var now = fajrTime.subtract(const Duration(seconds: 1));
+
+    final services = (await tester.runAsync(
+      () => openTestServices(clock: () => now),
+    ))!;
+
+    addTearDown(() => tester.runAsync(services.user.close));
+
+    await pumpScreen(
+      tester,
+      services,
+      const Scaffold(
+        body: SingleChildScrollView(child: ChecklistCard(preview: 1)),
+      ),
+    );
+
+    Future<void> settle() async {
+      for (var i = 0; i < 3; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 100)),
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    await settle();
+
+    final checkbox = find.descendant(
+      of: find.byKey(const ValueKey('prayer:fajr')),
+      matching: find.byType(InkResponse),
+    );
+
+    expect(checkbox, findsOneWidget);
+
+    // Before Fajr.
+    await tester.tap(checkbox);
+    await settle();
+
+    expect(find.text('لم يدخل وقت الصلاة بعد'), findsOneWidget);
+
+    final before = (await tester.runAsync(
+      () => services.user.checkedItems(day),
+    ))!;
+
+    expect(before, isNot(contains('prayer:fajr')));
+
+    // Fajr has started.
+    now = fajrTime;
+
+    await tester.tap(checkbox);
+    await settle();
+
+    final after = (await tester.runAsync(
+      () => services.user.checkedItems(day),
+    ))!;
+
+    expect(after, contains('prayer:fajr'));
+
     await tester.pumpWidget(const SizedBox());
   });
 }

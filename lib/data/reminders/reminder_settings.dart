@@ -476,6 +476,20 @@ extension ReminderStore on UserStore {
   ReminderSettings get reminders =>
       ReminderSettings.decode(setting('reminders'));
 
+  /// The id for a new custom reminder: the lowest that no reminder holds and
+  /// no deleted one left ticks under.
+  Future<int> nextCustomReminderId() async {
+    final held = {for (final r in reminders.custom) r.id};
+    final ticked = await checkedIds('custom:');
+    int? firstFree;
+    for (var id = 1; id <= 999; id++) {
+      if (held.contains(id)) continue;
+      if (!ticked.contains('custom:$id')) return id;
+      firstFree ??= id;
+    }
+    return firstFree ?? held.length + 1;
+  }
+
   Future<void> setReminders(ReminderSettings value) =>
       setSetting('reminders', value.encode());
 }

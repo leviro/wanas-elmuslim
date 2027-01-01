@@ -244,6 +244,19 @@ extension TaskStore on UserStore {
     return null;
   }
 
+  /// The number for a new custom task. A deleted task's number is not given
+  /// again once ticked, since its ticks are still kept under it.
+  Future<int> nextCustomTaskNumber() async {
+    var last = 0;
+    final ids = [for (final t in tasks) t.id, ...await checkedIds('task:')];
+    for (final id in ids) {
+      if (!id.startsWith('task:')) continue;
+      final number = int.tryParse(id.substring('task:'.length)) ?? 0;
+      if (number > last) last = number;
+    }
+    return last + 1;
+  }
+
   Future<void> setTasks(List<TaskDef> value) =>
       setSetting('tasks', jsonEncode([for (final t in value) t.toJson()]));
 }
