@@ -32,6 +32,7 @@ import '../wird/wird_format.dart';
 import 'daily_card.dart';
 import 'prayer_follow_up_card.dart';
 import 'prayer_hero_card.dart';
+import '../../widgets/async_states.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -359,11 +360,20 @@ class _HomeDynamicSections extends StatelessWidget {
         return FutureBuilder<_HomeData>(
           future: _load(),
           builder: (BuildContext context, AsyncSnapshot<_HomeData> snapshot) {
+            if (snapshot.hasError &&
+                snapshot.connectionState == ConnectionState.done) {
+              return const Padding(
+                padding: EdgeInsets.symmetric(vertical: 24),
+                child: ErrorState(
+                  message: 'تعذّر تحميل بيانات الصفحة الرئيسية.',
+                ),
+              );
+            }
             final _HomeData? data = snapshot.data;
             if (data == null) {
               return const Padding(
                 padding: EdgeInsets.symmetric(vertical: 24),
-                child: Center(child: CircularProgressIndicator()),
+                child: LoadingState(),
               );
             }
             return Column(

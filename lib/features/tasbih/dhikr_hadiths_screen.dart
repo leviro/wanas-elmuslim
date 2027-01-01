@@ -7,6 +7,7 @@ import '../../app/app_scope.dart';
 import '../../app/report_dialog.dart';
 import '../../data/adhkar_repository.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/async_states.dart';
 
 class DhikrHadithsScreen extends StatefulWidget {
   const DhikrHadithsScreen({super.key});
@@ -36,12 +37,13 @@ class _DhikrHadithsScreenState extends State<DhikrHadithsScreen> {
       body: FutureBuilder<List<Hadith>>(
         future: _hadiths,
         builder: (context, snapshot) {
-          if (snapshot.hasError) {
-            return const Center(child: Text('تعذّر تحميل الأحاديث.'));
+          if (snapshot.hasError &&
+              snapshot.connectionState == ConnectionState.done) {
+            return const ErrorState(message: 'تعذّر تحميل الأحاديث.');
           }
           final hadiths = snapshot.data;
           if (hadiths == null) {
-            return const Center(child: CircularProgressIndicator());
+            return const LoadingState();
           }
           return ListView.builder(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),

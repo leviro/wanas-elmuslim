@@ -65,7 +65,7 @@ class _MemorizeScreenState extends State<MemorizeScreen> {
         content: Text(
           known
               ? 'أحسنت. المراجعة القادمة بعد '
-                    '${arabicDigits(DateTime.parse(next.due!).difference(DateTime(today.year, today.month, today.day)).inDays)} يوم.'
+                    '${arabicDigits(calendarDaysBetween(today, DateTime.parse(next.due!)))} يوم.'
               : 'لا بأس. أعد قراءته ثم سمّعه.',
         ),
       ),

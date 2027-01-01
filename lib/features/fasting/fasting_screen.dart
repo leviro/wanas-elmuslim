@@ -17,6 +17,7 @@ import '../../data/reminders/reminder_settings.dart';
 import '../../theme/app_theme.dart';
 import '../calendar/hijri_date_line.dart';
 import '../prayer/prayer_format.dart';
+import '../../widgets/async_states.dart';
 
 /// Days looked ahead, a whole Hijri year so every kind has a next one, and
 /// days back that can be recorded.
@@ -114,9 +115,15 @@ class _FastingScreenState extends State<FastingScreen> {
             DateTime(today.year - 1, today.month, today.day - 30),
           ),
           builder: (context, snapshot) {
+            if (snapshot.hasError &&
+                snapshot.connectionState == ConnectionState.done) {
+              return const ErrorState(message: 'تعذّر تحميل سجل الصيام.');
+            }
+
             final history = snapshot.data;
+
             if (history == null) {
-              return const Center(child: CircularProgressIndicator());
+              return const LoadingState();
             }
             final offset = scope.user.hijriOffset;
             final hijri = HijriDate.of(today, offset: offset);

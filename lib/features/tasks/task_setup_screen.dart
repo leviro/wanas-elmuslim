@@ -167,19 +167,16 @@ class TaskSetupScreen extends StatelessWidget {
       builder: (_) => _CustomTaskDialog(existing: existing),
     );
     if (result == null || !context.mounted) return;
-    final tasks = AppScope.of(context).user.tasks;
+    final user = AppScope.of(context).user;
+    final tasks = user.tasks;
     if (existing == null) {
-      var number = 0;
-      for (final t in tasks) {
-        if (t.kind == TaskKind.custom && t.number > number) {
-          number = t.number;
-        }
-      }
+      final number = await user.nextCustomTaskNumber();
+      if (!context.mounted) return;
       await _save(context, [
         ...tasks,
         TaskDef(
           TaskKind.custom,
-          number: number + 1,
+          number: number,
           title: result.title,
           weekdays: result.weekdays,
         ),

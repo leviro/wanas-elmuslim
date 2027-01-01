@@ -7,6 +7,7 @@ import '../../theme/app_theme.dart';
 import '../wird/wird_detail_screen.dart';
 import '../wird/wird_format.dart';
 import 'achievements.dart';
+import '../../widgets/async_states.dart';
 
 typedef _Journey = ({
   List<JourneyDay> days,
@@ -47,12 +48,15 @@ class JourneyScreen extends StatelessWidget {
         builder: (context, _) => FutureBuilder<_Journey>(
           future: _load(scope),
           builder: (context, snapshot) {
-            if (snapshot.hasError) {
-              return const Center(child: Text('تعذّر تحميل الطريق.'));
+            if (snapshot.hasError &&
+                snapshot.connectionState == ConnectionState.done) {
+              return const ErrorState(message: 'تعذّر تحميل الطريق.');
             }
+
             final data = snapshot.data;
+
             if (data == null) {
-              return const Center(child: CircularProgressIndicator());
+              return const LoadingState();
             }
             final now = scope.clock();
             final byDay = {for (final d in data.days) d.day: d};
