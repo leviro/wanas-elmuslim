@@ -61,12 +61,12 @@ Future<OfficialPages> _loadOfficialPages() async {
 }
 
 Future<void> _pumpWith(
-    WidgetTester tester,
-    TestServices services,
-    Widget screen, {
-      OfficialPages? pages,
-      ThemeMode themeMode = ThemeMode.light,
-    }) async {
+  WidgetTester tester,
+  TestServices services,
+  Widget screen, {
+  OfficialPages? pages,
+  ThemeMode themeMode = ThemeMode.light,
+}) async {
   if (themeMode != ThemeMode.system) {
     await tester.runAsync(() => services.user.setThemeMode(themeMode));
   }
@@ -105,8 +105,8 @@ void main() {
   });
 
   testWidgets('ayahTint is a translucent green, distinct in light and dark', (
-      tester,
-      ) async {
+    tester,
+  ) async {
     late Color lightTint;
     late Color darkTint;
     await tester.pumpWidget(
@@ -143,13 +143,13 @@ void main() {
   });
 
   testWidgets('selection and toolbar lifecycle in tajweed page view', (
-      tester,
-      ) async {
+    tester,
+  ) async {
     _useScreen(tester, const Size(360, 780));
     final haptics = <Object?>[];
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       SystemChannels.platform,
-          (call) async {
+      (call) async {
         if (call.method == 'HapticFeedback.vibrate') {
           haptics.add(call.arguments);
         }
@@ -157,7 +157,7 @@ void main() {
       },
     );
     addTearDown(
-          () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
         SystemChannels.platform,
         null,
       ),
@@ -264,8 +264,8 @@ void main() {
   });
 
   testWidgets('opening with highlight starts highlighted with no toolbar', (
-      tester,
-      ) async {
+    tester,
+  ) async {
     _useScreen(tester, const Size(360, 780));
     final s = await _open(tester);
     await _pumpWith(
@@ -379,19 +379,19 @@ void main() {
   });
 
   testWidgets('toolbar bookmark toggles icon and share sends ayah text', (
-      tester,
-      ) async {
+    tester,
+  ) async {
     _useScreen(tester, const Size(360, 780));
     final deviceCalls = <MethodCall>[];
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       _deviceChannel,
-          (call) async {
+      (call) async {
         deviceCalls.add(call);
         return null;
       },
     );
     addTearDown(
-          () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
         _deviceChannel,
         null,
       ),
@@ -400,7 +400,7 @@ void main() {
     final s = await _open(tester);
     final page = (await tester.runAsync(() => s.quran.page(317)))!;
     final expectedText = await tester.runAsync(
-          () => s.quran.ayahText(const AyahRef(20, 77)),
+      () => s.quran.ayahText(const AyahRef(20, 77)),
     );
     await _pumpWith(tester, s, MushafScreen(key: UniqueKey(), page: 317));
 
@@ -447,7 +447,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       deviceCalls.any(
-            (c) => c.method == 'share' && c.arguments == '$expectedText [طه: ٧٧]',
+        (c) => c.method == 'share' && c.arguments == '$expectedText [طه: ٧٧]',
       ),
       isTrue,
     );
@@ -457,15 +457,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       deviceCalls.any(
-            (c) => c.method == 'keepScreenOn' && c.arguments == false,
+        (c) => c.method == 'keepScreenOn' && c.arguments == false,
       ),
       isTrue,
     );
   });
 
   testWidgets('bottom controls expose reader actions and switch views', (
-      tester,
-      ) async {
+    tester,
+  ) async {
     _useScreen(tester, const Size(360, 780));
     final s = await _open(tester);
     await _pumpWith(tester, s, MushafScreen(key: UniqueKey(), page: 317));
@@ -497,8 +497,8 @@ void main() {
   });
 
   testWidgets('no overflow at 320 dp width with 1.5x text in light and dark', (
-      tester,
-      ) async {
+    tester,
+  ) async {
     _useScreen(tester, const Size(320, 640), textScale: 1.5);
     final s = await _open(tester);
     final pages = await _loadOfficialPages();
