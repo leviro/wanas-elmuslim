@@ -11,6 +11,7 @@ import '../../theme/app_theme.dart';
 import 'hadith_screen.dart';
 import 'memorize.dart';
 import 'memorize_screen.dart';
+import '../../widgets/async_states.dart';
 
 class NawawiScreen extends StatefulWidget {
   const NawawiScreen({super.key});
@@ -40,9 +41,21 @@ class _NawawiScreenState extends State<NawawiScreen> {
       body: FutureBuilder<List<FortyHadith>>(
         future: _forty,
         builder: (context, snapshot) {
+          if (snapshot.hasError &&
+              snapshot.connectionState == ConnectionState.done) {
+            return const ErrorState(
+              message: 'تعذّر تحميل أحاديث الأربعين النووية.',
+            );
+          }
+
           final forty = snapshot.data;
+
           if (forty == null) {
-            return const Center(child: CircularProgressIndicator());
+            return const LoadingState();
+          }
+
+          if (forty.isEmpty) {
+            return const EmptyState(message: 'لا توجد أحاديث متاحة.');
           }
           return ListenableBuilder(
             listenable: scope.user,

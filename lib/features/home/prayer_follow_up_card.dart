@@ -10,6 +10,7 @@ import '../../data/prayer/prayer_calculator.dart';
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import '../../data/prayer/prayer_config.dart';
+import '../../widgets/async_states.dart';
 
 class PrayerFollowUpCard extends StatefulWidget {
   const PrayerFollowUpCard({super.key});
@@ -104,8 +105,10 @@ class _PrayerFollowUpCardState extends State<PrayerFollowUpCard> {
             const SizedBox(height: 4),
             const Text('هل صليت اليوم؟'),
             const SizedBox(height: 12),
-            if (snapshot.hasError)
-              const Text('تعذر تحميل سجل الصلاة')
+
+            if (snapshot.hasError &&
+                snapshot.connectionState == ConnectionState.done)
+              const ErrorState(message: 'تعذّر تحميل سجل الصلاة.')
             else if (answers == null)
               const LinearProgressIndicator()
             else if (visiblePrayers.isEmpty)

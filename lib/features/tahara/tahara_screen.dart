@@ -16,6 +16,7 @@ import '../../data/tahara.dart';
 import '../../theme/app_theme.dart';
 import '../prayer/prayer_format.dart';
 import '../profile/profile_screen.dart';
+import '../../widgets/async_states.dart';
 
 const String _credit =
     'الأحاديث وشرحها من موسوعة الأحاديث النبوية HadeethEnc.com، الإصدار 2.';
@@ -243,19 +244,27 @@ class _TaharaScreenState extends State<TaharaScreen> {
                   ]),
                   const SizedBox(height: 16),
                 ],
-                section('صفة الغسل', 'ghusl'),
-                const SizedBox(height: 16),
-                section('متى يجب الغسل', 'causes'),
-                const SizedBox(height: 16),
-                section('آداب وسنن', 'manners'),
-                if (scope.user.gender case final gender?) ...[
+                if (snapshot.connectionState == ConnectionState.waiting)
+                  const LoadingState()
+                else if (snapshot.hasError)
+                  const ErrorState(message: 'تعذّر تحميل أحاديث الطهارة.')
+                else if (hadiths.isEmpty)
+                  const EmptyState(message: 'لا توجد أحاديث متاحة.')
+                else ...[
+                  section('صفة الغسل', 'ghusl'),
                   const SizedBox(height: 16),
-                  gender == Gender.man
-                      ? section('للرجال', 'men')
-                      : section('للنساء', 'women'),
+                  section('متى يجب الغسل', 'causes'),
+                  const SizedBox(height: 16),
+                  section('آداب وسنن', 'manners'),
+                  if (scope.user.gender case final gender?) ...[
+                    const SizedBox(height: 16),
+                    gender == Gender.man
+                        ? section('للرجال', 'men')
+                        : section('للنساء', 'women'),
+                  ],
+                  const SizedBox(height: 12),
+                  Text(_credit, style: muted),
                 ],
-                const SizedBox(height: 12),
-                Text(_credit, style: muted),
               ],
             );
           },

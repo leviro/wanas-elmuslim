@@ -21,6 +21,7 @@ import 'guided_session_screen.dart';
 import 'pace.dart';
 import 'tasbih_logic.dart';
 import 'tasbih_templates.dart';
+import '../../widgets/async_states.dart';
 
 class TasbihScreen extends StatefulWidget {
   const TasbihScreen({super.key, this.phrase});
@@ -932,12 +933,18 @@ class _MonthlyTotals extends StatelessWidget {
     return FutureBuilder(
       future: user.dhikrByMonth([for (final p in TasbihPhrase.values) p.id]),
       builder: (context, snapshot) {
-        final rows = snapshot.data;
-        if (rows == null) {
+        if (snapshot.hasError &&
+            snapshot.connectionState == ConnectionState.done) {
           return const SizedBox(
             height: 160,
-            child: Center(child: CircularProgressIndicator()),
+            child: ErrorState(message: 'تعذّر تحميل سجل التسبيح.'),
           );
+        }
+
+        final rows = snapshot.data;
+
+        if (rows == null) {
+          return const SizedBox(height: 160, child: LoadingState());
         }
         final months = <String, Map<String, int>>{};
         for (final row in rows) {
@@ -950,7 +957,7 @@ class _MonthlyTotals extends StatelessWidget {
             if (months.isEmpty)
               const Padding(
                 padding: EdgeInsets.all(24),
-                child: Text('لا تسبيح مسجل بعد.', textAlign: TextAlign.center),
+                child: EmptyState(message: 'لا تسبيح مسجل بعد.'),
               ),
             for (final MapEntry(key: month, value: counts)
                 in months.entries) ...[

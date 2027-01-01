@@ -9,6 +9,7 @@ import '../../data/tasbih.dart';
 import '../../data/tasks.dart';
 import '../../data/user_store.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/async_states.dart';
 
 class _HistoryData {
   const _HistoryData({
@@ -147,12 +148,15 @@ class _TaskHistoryScreenState extends State<TaskHistoryScreen> {
       body: FutureBuilder<_HistoryData>(
         future: _future,
         builder: (context, snapshot) {
-          if (snapshot.hasError) {
-            return const Center(child: Text('تعذّر تحميل المتابعة.'));
+          if (snapshot.hasError &&
+              snapshot.connectionState == ConnectionState.done) {
+            return const ErrorState(message: 'تعذّر تحميل المتابعة.');
           }
+
           final data = snapshot.data;
+
           if (data == null) {
-            return const Center(child: CircularProgressIndicator());
+            return const LoadingState();
           }
 
           final since = DateUtils.dateOnly(data.since);
