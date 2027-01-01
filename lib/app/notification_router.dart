@@ -4,6 +4,7 @@ library;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../core/dates.dart';
 import '../features/adhkar/adhkar_category_screen.dart';
 import '../features/adhkar/adhkar_home_screen.dart';
 import '../features/calendar/hijri_calendar_screen.dart';
@@ -129,7 +130,7 @@ Widget? _followUp(List<String> parts, DateTime now) {
     final prayer = kAdhanPrayers.where((k) => k.name == name).firstOrNull;
     final day = DateTime.tryParse(text);
     if (prayer == null || day == null) return null;
-    final age = DateTime(now.year, now.month, now.day).difference(day).inDays;
+    final age = calendarDaysBetween(day, now);
     if (age < 0 || age > 1) return null;
     return FollowUpScreen(prayer: prayer, day: day);
   }

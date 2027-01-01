@@ -6,6 +6,14 @@ String formatLocalDay(DateTime date) {
   return '$y-$m-$d';
 }
 
+/// Calendar days from [from] to [to]. Counted in UTC, so the 23 hour day of a
+/// clock change still counts as one.
+int calendarDaysBetween(DateTime from, DateTime to) => DateTime.utc(
+  to.year,
+  to.month,
+  to.day,
+).difference(DateTime.utc(from.year, from.month, from.day)).inDays;
+
 /// Arabic-Indic digits, as used on the mushaf and across the UI.
 String arabicDigits(Object value) => value.toString().replaceAllMapped(
   RegExp('[0-9]'),
