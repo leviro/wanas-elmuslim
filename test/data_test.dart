@@ -38,8 +38,14 @@ void main() {
   group('mushaf', () {
     test('604 pages hold all 6236 ayat once, in order, on 15 lines', () async {
       final seen = <AyahRef>[];
+      final ayahPages = <AyahRef, int>{};
       for (var number = 1; number <= kMushafPageCount; number++) {
         final page = await services.quran.page(number);
+        expect(page.hizbQuarter, inInclusiveRange(1, 240));
+        expect(page.hizb, inInclusiveRange(1, 60));
+        expect(page.quarter, inInclusiveRange(0, 3));
+
+        expect(((page.hizb - 1) ~/ 2) + 1, page.juz, reason: 'page $number');
         expect(
           page.lines.map((l) => l.number),
           List.generate(number <= 2 ? 8 : 15, (i) => i + 1),
@@ -47,6 +53,14 @@ void main() {
         );
         for (final line in page.lines) {
           if (line.kind != MushafLineKind.ayah) continue;
+          for (final word in line.words) {
+            final ref = AyahRef(word.surah, word.ayah);
+            expect(
+              ayahPages.putIfAbsent(ref, () => number),
+              number,
+              reason: 'Ayah $ref must not span multiple pages',
+            );
+          }
           for (final word in line.words.where((w) => w.isAyahEnd)) {
             seen.add(AyahRef(word.surah, word.ayah));
           }
@@ -107,6 +121,28 @@ void main() {
       expect(starts[15].number, 16);
       final pages = [for (final j in starts) j.page];
       expect(pages, [...pages]..sort());
+    });
+
+    test('hizb and quarter numbers are calculated correctly', () {
+      for (final (index, hizb, quarter) in [
+        (1, 1, 0),
+        (2, 1, 1),
+        (3, 1, 2),
+        (4, 1, 3),
+        (5, 2, 0),
+        (237, 60, 0),
+        (240, 60, 3),
+      ]) {
+        final page = MushafPage(
+          number: 1,
+          juz: ((index - 1) ~/ 8) + 1,
+          hizbQuarter: index,
+          lines: const [],
+        );
+
+        expect(page.hizb, hizb);
+        expect(page.quarter, quarter);
+      }
     });
   });
 

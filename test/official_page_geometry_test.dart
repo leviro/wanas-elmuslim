@@ -22,6 +22,7 @@ void main() {
     final page = MushafPage(
       number: 300,
       juz: 15,
+      hizbQuarter: 113,
       lines: [
         const MushafLine(number: 1, kind: MushafLineKind.surahName, surah: 1),
         MushafLine(

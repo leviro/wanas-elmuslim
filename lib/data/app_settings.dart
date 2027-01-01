@@ -8,6 +8,9 @@ import 'user_store.dart';
 /// text, `list` one ayah after another.
 enum QuranViewMode { madani, page, list }
 
+/// Direction for the printed mushaf modes.
+enum QuranReadingDirection { horizontal, vertical }
+
 /// Typed access to the settings the app knows about.
 extension AppSettings on UserStore {
   ThemeMode get themeMode =>
@@ -24,6 +27,12 @@ extension AppSettings on UserStore {
       QuranViewMode.values.asNameMap()[setting('quran_view')];
   Future<void> setQuranViewMode(QuranViewMode mode) =>
       setSetting('quran_view', mode.name);
+
+  QuranReadingDirection get quranReadingDirection =>
+      QuranReadingDirection.values.asNameMap()[setting('quran_direction')] ??
+      QuranReadingDirection.horizontal;
+  Future<void> setQuranReadingDirection(QuranReadingDirection direction) =>
+      setSetting('quran_direction', direction.name);
 
   /// The reciter last listened to or downloaded.
   String get reciter => kReciters.containsKey(setting('reciter'))

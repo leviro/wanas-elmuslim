@@ -5,7 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wanasmuslim/app/app.dart';
 import 'package:wanasmuslim/app/app_scope.dart';
-import 'package:wanasmuslim/core/dates.dart';
 import 'package:wanasmuslim/data/app_settings.dart';
 import 'package:wanasmuslim/data/official_pages.dart';
 import 'package:wanasmuslim/data/quran_models.dart';
@@ -91,8 +90,13 @@ Future<void> _pumpWith(
   await tester.pumpAndSettle();
 }
 
-String _subtitle(int page, int juz) =>
-    'صفحة ${arabicDigits(page)}، جزء ${arabicDigits(juz)}';
+void _expectReaderControls({required bool visible}) {
+  expect(
+    find.byTooltip('طريقة العرض'),
+    visible ? findsOneWidget : findsNothing,
+  );
+  expect(find.byKey(const ValueKey('mushaf-page-number-317')), findsOneWidget);
+}
 
 void main() {
   setUpAll(() async {
@@ -173,13 +177,12 @@ void main() {
     // 1. With nothing selected, tapping an ayah toggles the top bar.
     await tester.tap(find.text(ayah77Word, findRichText: true));
     await tester.pumpAndSettle();
-    expect(find.text(_subtitle(317, 16)), findsNothing);
+    _expectReaderControls(visible: false);
     expect(find.byType(AyahToolbar), findsNothing);
 
     await tester.tap(find.text(ayah77Word, findRichText: true));
     await tester.pumpAndSettle();
-    expect(find.text(_subtitle(317, 16)), findsOneWidget);
-
+    _expectReaderControls(visible: true);
     // 2. Long press on line 1 highlights the ayah, fires light haptic, and
     // flips the toolbar below it because there is no room above line 1.
     await tester.longPress(find.text(ayah77Word, findRichText: true));
@@ -202,7 +205,7 @@ void main() {
     await tester.tap(find.text(ayah82Word, findRichText: true));
     await tester.pumpAndSettle();
     expect(find.byType(AyahToolbar), findsNothing);
-    expect(find.text(_subtitle(317, 16)), findsOneWidget);
+    _expectReaderControls(visible: true);
     expect(
       tester.widget<MushafLinesPage>(find.byType(MushafLinesPage)).marked,
       ayah82Ref,
@@ -228,7 +231,7 @@ void main() {
     await tester.tap(find.text(ayah82Word, findRichText: true));
     await tester.pumpAndSettle();
     expect(find.byType(AyahToolbar), findsNothing);
-    expect(find.text(_subtitle(317, 16)), findsOneWidget);
+    _expectReaderControls(visible: true);
     expect(
       tester.widget<MushafLinesPage>(find.byType(MushafLinesPage)).marked,
       isNull,
@@ -241,7 +244,7 @@ void main() {
     await tester.tapAt(const Offset(2, 400));
     await tester.pumpAndSettle();
     expect(find.byType(AyahToolbar), findsNothing);
-    expect(find.text(_subtitle(317, 16)), findsOneWidget);
+    _expectReaderControls(visible: true);
     expect(
       tester.widget<MushafLinesPage>(find.byType(MushafLinesPage)).marked,
       isNull,
@@ -287,7 +290,7 @@ void main() {
       tester.widget<MushafLinesPage>(find.byType(MushafLinesPage)).marked,
       isNull,
     );
-    expect(find.text(_subtitle(317, 16)), findsOneWidget);
+    _expectReaderControls(visible: true);
   });
 
   testWidgets('selection and toolbar work in verse list view', (tester) async {
@@ -323,7 +326,7 @@ void main() {
       tester.widget<MushafListPage>(find.byType(MushafListPage)).marked,
       isNull,
     );
-    expect(find.text(_subtitle(317, 16)), findsOneWidget);
+    _expectReaderControls(visible: true);
   });
 
   testWidgets('selection and toolbar work on the printed page', (tester) async {
@@ -372,7 +375,7 @@ void main() {
     await tester.tapAt(const Offset(2, 400));
     await tester.pumpAndSettle();
     expect(tester.widget<OfficialPage>(official).marked, isNull);
-    expect(find.text(_subtitle(317, 16)), findsOneWidget);
+    _expectReaderControls(visible: true);
   });
 
   testWidgets('toolbar bookmark toggles icon and share sends ayah text', (
@@ -460,31 +463,32 @@ void main() {
     );
   });
 
-  testWidgets('top bar has one more button and options sheet switches views', (
+  testWidgets('bottom controls expose reader actions and switch views', (
     tester,
   ) async {
     _useScreen(tester, const Size(360, 780));
     final s = await _open(tester);
     await _pumpWith(tester, s, MushafScreen(key: UniqueKey(), page: 317));
 
-    expect(find.byType(PopupMenuButton), findsNothing);
-    expect(find.byIcon(Icons.more_vert), findsOneWidget);
+    expect(find.byIcon(Icons.more_vert), findsNothing);
+    expect(find.byTooltip('طريقة العرض'), findsOneWidget);
+    expect(find.byTooltip('ألوان التجويد'), findsOneWidget);
+    expect(find.byTooltip('الانتقال إلى صفحة'), findsOneWidget);
+    expect(find.byTooltip('دليل ألوان التجويد'), findsOneWidget);
+    expect(find.byTooltip('رأسي متصل'), findsOneWidget);
 
-    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.tap(find.byTooltip('طريقة العرض'));
     await tester.pumpAndSettle();
     expect(find.text('مصحف المدينة'), findsOneWidget);
     expect(find.text('مصحف التجويد'), findsOneWidget);
     expect(find.text('آيات متتالية'), findsOneWidget);
-    expect(find.text('ألوان التجويد'), findsOneWidget);
-    expect(find.text('الانتقال إلى صفحة'), findsOneWidget);
-    expect(find.text('دليل ألوان التجويد'), findsOneWidget);
 
     await tester.tap(find.text('آيات متتالية'));
     await tester.pumpAndSettle();
     expect(s.user.quranViewChoice, QuranViewMode.list);
     expect(find.byType(MushafListPage), findsOneWidget);
 
-    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.tap(find.byTooltip('طريقة العرض'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('مصحف التجويد'));
     await tester.pumpAndSettle();
@@ -535,7 +539,7 @@ void main() {
       // Show top bar and open the options sheet -> no overflow at 320 dp 1.5x.
       await tester.tapAt(const Offset(2, 400));
       await tester.pumpAndSettle();
-      await tester.tap(find.byIcon(Icons.more_vert));
+      await tester.tap(find.byTooltip('طريقة العرض'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
 
@@ -544,7 +548,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
 
-      await tester.tap(find.byIcon(Icons.more_vert));
+      await tester.tap(find.byTooltip('طريقة العرض'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('مصحف المدينة'));
       await tester.pumpAndSettle();

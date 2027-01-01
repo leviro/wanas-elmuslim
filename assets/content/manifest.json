@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "db_asset": "assets/content/content.db",
-  "db_sha256": "e34e133a87550e69d9a676cb6e9d23682901cb80abcb6cf6f85b2dede171bdf6",
+  "db_sha256": "debae806db54eff73597a4e23ead8ed4793f1469faa89f09cdfbbec2b460ce1e",
   "datasets": [
     {
       "dataset_id": "quran-tanzil-uthmani-hafs-v1.1",

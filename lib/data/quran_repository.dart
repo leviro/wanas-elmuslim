@@ -22,7 +22,10 @@ class QuranRepository {
   final Database _db;
   List<Surah>? _surahs;
   List<JuzStart>? _juz;
+  Map<int, int>? _pageStartSurahs;
+  static const _pageCacheLimit = 32;
   final Map<int, MushafPage> _pages = {};
+  final Map<int, Future<MushafPage>> _pendingPages = {};
 
   Future<List<Surah>> surahs() async => _surahs ??= [
     for (final r in await _db.rawQuery('SELECT * FROM surahs ORDER BY number'))
@@ -37,22 +40,46 @@ class QuranRepository {
 
   static String _bare(String name) => name.replaceFirst('سورة ', '');
 
+  /// Small index for the slider: the first surah on every printed page.
+  /// No page text or images are loaded to build this index.
+  Future<Map<int, int>> pageStartSurahs() async =>
+      _pageStartSurahs ??= Map<int, int>.unmodifiable({
+        for (final row in await _db.rawQuery(
+          'SELECT page, MIN(surah) AS surah FROM ayat GROUP BY page',
+        ))
+          (row['page'] as int): row['surah'] as int,
+      });
+
   /// Page [number] in 1..[kMushafPageCount].
   Future<MushafPage> page(int number) async {
-    final cached = _pages[number];
-    if (cached != null) return cached;
+    final cached = _pages.remove(number);
+    if (cached != null) {
+      _pages[number] = cached;
+      return cached;
+    }
+    // A viewport and a reading-position save may request the same page.
+    return _pendingPages.putIfAbsent(number, () {
+      return _readPage(number).whenComplete(() {
+        _pendingPages.remove(number);
+      });
+    });
+  }
+
+  Future<MushafPage> _readPage(int number) async {
     final rows = await _db.rawQuery(
       'SELECT line, kind, surah, words FROM lines WHERE page = ? ORDER BY line',
       [number],
     );
     if (rows.isEmpty) throw RangeError.range(number, 1, kMushafPageCount);
-    final juz = await _db.rawQuery(
-      'SELECT MIN(juz) AS juz FROM ayat WHERE page = ?',
+    final metadata = await _db.rawQuery(
+      'SELECT juz, hizb_quarter FROM ayat '
+      'WHERE page = ? ORDER BY surah, ayah LIMIT 1',
       [number],
     );
-    return _pages[number] = MushafPage(
+    final page = MushafPage(
       number: number,
-      juz: juz.first['juz'] as int,
+      juz: metadata.first['juz'] as int,
+      hizbQuarter: metadata.first['hizb_quarter'] as int,
       lines: [
         for (final r in rows)
           MushafLine(
@@ -67,6 +94,11 @@ class QuranRepository {
           ),
       ],
     );
+    _pages[number] = page;
+    while (_pages.length > _pageCacheLimit) {
+      _pages.remove(_pages.keys.first);
+    }
+    return page;
   }
 
   static List<MushafWord> _words(String encoded) => [

@@ -83,6 +83,54 @@ Future<ReaderSheetAction?> showReaderOptionsSheet(
                   ],
                 ),
               ),
+              if (active != QuranViewMode.list) ...[
+                const SizedBox(height: 16),
+                Text(
+                  'اتجاه القراءة',
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    color: extra.muted,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(
+                        child: _ViewModeCard(
+                          label: 'أفقي',
+                          icon: Icons.swap_horiz,
+                          selected:
+                              user.quranReadingDirection ==
+                              QuranReadingDirection.horizontal,
+                          onTap: () {
+                            user.setQuranReadingDirection(
+                              QuranReadingDirection.horizontal,
+                            );
+                            Navigator.of(sheet).pop();
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _ViewModeCard(
+                          label: 'رأسي متصل',
+                          icon: Icons.swap_vert,
+                          selected:
+                              user.quranReadingDirection ==
+                              QuranReadingDirection.vertical,
+                          onTap: () {
+                            user.setQuranReadingDirection(
+                              QuranReadingDirection.vertical,
+                            );
+                            Navigator.of(sheet).pop();
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
               const SizedBox(height: 12),
               const Divider(height: 1),
               const SizedBox(height: 4),

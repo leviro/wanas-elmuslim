@@ -84,6 +84,28 @@ class Database(unittest.TestCase):
             self.query("SELECT COUNT(*) FROM lines WHERE kind = 'basmala'"), [(112,)])
         self.assertEqual(self.query("SELECT COUNT(*) FROM adhkar_items"), [(299,)])
 
+    def test_hizb_quarter_counts(self):
+        self.assertEqual(
+            self.query("SELECT DISTINCT hizb_quarter FROM ayat ORDER BY hizb_quarter"),
+            [(i,) for i in range(1, 241)]
+        )
+
+    def test_hizb_quarter_starts_match_source(self):
+        starts = bc.hizb_quarter_starts(
+            ROOT / "content/sources/quran-data-tanzil-metadata-v1.0.xml"
+        )
+
+        actual = self.query(
+            "SELECT hizb_quarter, MIN(surah * 1000 + ayah) "
+            "FROM ayat GROUP BY hizb_quarter ORDER BY hizb_quarter"
+        )
+
+        expected = [
+            (i, surah * 1000 + ayah)
+            for i, (surah, ayah) in enumerate(starts, 1)
+        ]
+
+        self.assertEqual(actual, expected)
     def test_every_ayah_is_shown_exactly_as_the_source_text(self):
         _, source = tanzil.parse_text(
             ROOT / "content/sources/quran-uthmani-tanzil-v1.1.txt")
