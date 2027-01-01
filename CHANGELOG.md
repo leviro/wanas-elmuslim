@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+## 0.3.1 (2027-01-01)
+
+### Fixed
+
+- Dhikr and tasbih counters work on phones with an older SQLite, such as some on
+  Android 10.
+- The volume buttons stop the adhan when it shows as a notification only.
+- A screen whose data fails to load says so, and no longer keeps spinning. The
+  tafsir offers to try again.
+- A reminder whose data fails to load no longer loses the wirds linked to it.
+- Web links also open the APK from GitHub.
+
 ## 0.3.0 (2026-12-29)
 
 ### Added
