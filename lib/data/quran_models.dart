@@ -74,11 +74,21 @@ class MushafPage {
   const MushafPage({
     required this.number,
     required this.juz,
+    required this.hizbQuarter,
     required this.lines,
   });
 
   final int number;
   final int juz;
+
+  /// The Quran-wide quarter index (1–240).
+  final int hizbQuarter;
+
+  /// Hizb number (1–60).
+  int get hizb => ((hizbQuarter - 1) ~/ 4) + 1;
+
+  /// Position within the hizb (0–3).
+  int get quarter => (hizbQuarter - 1) % 4;
 
   /// Every line of the page in order: 15, except pages 1 and 2 which have 8.
   final List<MushafLine> lines;

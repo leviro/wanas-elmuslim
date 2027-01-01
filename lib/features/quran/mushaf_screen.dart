@@ -1,7 +1,8 @@
-/// The mushaf reader: one screen page per printed page, right to left.
+/// The mushaf reader: horizontal pages or continuous vertical reading.
 library;
 
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -44,20 +45,22 @@ class MushafScreen extends StatefulWidget {
 }
 
 class _MushafScreenState extends State<MushafScreen> {
-  late final PageController _controller = PageController(
-    initialPage: widget.page - 1,
-  );
+  final _horizontalKey = GlobalKey<_MushafViewportState>();
+  final _verticalKey = GlobalKey<_MushafViewportState>();
   final _stageKey = GlobalKey();
   late int _page = widget.page;
+  final _sliderPreview = ValueNotifier<double?>(null);
   AppScope? _scope;
   bool _barVisible = true;
 
   /// Page whose reading position was last saved.
   int? _recorded;
+  Future<void> _readingWrites = Future<void>.value();
 
   /// Currently selected ayah, initialized from [widget.highlight] with no
   /// toolbar.
   late AyahRef? _selected = widget.highlight;
+  late int? _selectedPage = widget.highlight == null ? null : widget.page;
   bool _toolbarVisible = false;
   AyahAnchor? _anchor;
 
@@ -67,8 +70,11 @@ class _MushafScreenState extends State<MushafScreen> {
 
   Set<AyahRef> _bookmarks = const {};
   List<Surah>? _surahs;
+  Map<int, int> _pageStartSurahs = const {};
+  static const _readerCacheLimit = 16;
   final Map<int, MushafPage> _loaded = {};
   final Set<int> _requested = {};
+  final Set<int> _failedPages = {};
   final Map<int, PageMeasure> _measures = {};
 
   @override
@@ -87,8 +93,26 @@ class _MushafScreenState extends State<MushafScreen> {
     scope.quran.surahs().then((surahs) {
       if (mounted) setState(() => _surahs = surahs);
     });
+    _loadPageStartSurahs();
     _settle(_page);
     if (widget.recitation case final request?) _listen(request);
+  }
+
+  Future<void> _loadPageStartSurahs() async {
+    try {
+      final index = await _scope!.quran.pageStartSurahs();
+      if (mounted) setState(() => _pageStartSurahs = index);
+    } catch (error) {
+      debugPrint('Could not load page preview index: $error');
+    }
+  }
+
+  String? _previewSurah(int page) {
+    final number = _pageStartSurahs[page];
+    final surahs = _surahs;
+    if (number == null || surahs == null) return null;
+    if (number < 1 || number > surahs.length) return null;
+    return '${arabicDigits(number)} - سُورَةُ ${surahs[number - 1].name}';
   }
 
   Future<void> _listen(RecitationRequest request) async {
@@ -99,14 +123,22 @@ class _MushafScreenState extends State<MushafScreen> {
     if (mounted) setState(() => _queue = (request: request, files: files));
   }
 
+  void _goToPage(int number) {
+    if (number < 1 || number > kMushafPageCount) return;
+    if (!_vertical && number == _page) return;
+    final viewport = (_vertical ? _verticalKey : _horizontalKey).currentState;
+    if (viewport == null || !viewport.goToPage(number)) return;
+    if (_toolbarVisible) _hideToolbar();
+    _onPageChanged(number);
+    _settle(number);
+  }
+
   /// Marks the recited ayah and turns to its page.
   Future<void> _follow(AyahRef ref) async {
     setState(() => _reciting = ref);
     final page = await _scope!.quran.pageOf(ref);
     if (!mounted || _reciting != ref || page == _page) return;
-    if (!_controller.hasClients) return;
-    _controller.jumpToPage(page - 1);
-    _settle(page);
+    _goToPage(page);
   }
 
   void _stopListening({bool failed = false}) {
@@ -121,7 +153,7 @@ class _MushafScreenState extends State<MushafScreen> {
   void dispose() {
     keepScreenOn(false);
     _scope?.user.removeListener(_loadBookmarks);
-    _controller.dispose();
+    _sliderPreview.dispose();
     super.dispose();
   }
 
@@ -138,16 +170,105 @@ class _MushafScreenState extends State<MushafScreen> {
       _scope!.user.quranViewChoice ??
       (_scope!.pages.available ? QuranViewMode.madani : QuranViewMode.page);
 
-  /// The page's data, or null while it is being read.
-  MushafPage? _pageData(int number) {
-    final data = _loaded[number];
-    if (data == null && _requested.add(number)) {
-      _scope!.quran.page(number).then((page) {
-        if (mounted) setState(() => _loaded[number] = page);
-      });
-    }
-    return data;
+  // The verse list already scrolls within each printed page. The direction
+  // preference applies to the two printed-page modes, not that inner list.
+  bool get _vertical =>
+      _mode != QuranViewMode.list &&
+      _scope!.user.quranReadingDirection == QuranReadingDirection.vertical;
+
+  void _toggleBars() {
+    _barVisible = !_barVisible;
+    if (!_barVisible) _sliderPreview.value = null;
   }
+
+  void _clearSelection() {
+    _selected = null;
+    _selectedPage = null;
+    _toolbarVisible = false;
+    _anchor = null;
+  }
+
+  void _onPageChanged(int number) {
+    if (number == _page) return;
+    setState(() {
+      _page = number;
+      _clearSelection();
+    });
+  }
+
+  // In continuous reading a neighbouring page can be visible and selectable
+  // without becoming the current reading position.
+  void _onPageAyahTap(int number, AyahRef ref) {
+    setState(() {
+      if (_selected == null) {
+        _toggleBars();
+      } else if (_selected == ref && _selectedPage == number) {
+        _clearSelection();
+      } else {
+        _selected = ref;
+        _selectedPage = number;
+        _toolbarVisible = false;
+        _anchor = null;
+      }
+    });
+  }
+
+  void _onPageAyahLongPress(int number, AyahRef ref) {
+    HapticFeedback.lightImpact();
+    setState(() {
+      if (_selected != ref || _selectedPage != number) _anchor = null;
+      _selected = ref;
+      _selectedPage = number;
+      _toolbarVisible = true;
+    });
+  }
+
+  /// The page's data, or null while it is being read. Recently used pages
+  /// stay cached; traversing the entire mushaf does not retain all its layouts.
+  MushafPage? _pageData(int number) {
+    final data = _loaded.remove(number);
+    if (data != null) {
+      _loaded[number] = data;
+      return data;
+    }
+    if (!_failedPages.contains(number) && _requested.add(number)) {
+      _loadPage(number);
+    }
+    return null;
+  }
+
+  Future<void> _loadPage(int number) async {
+    try {
+      final page = await _scope!.quran.page(number);
+      if (!mounted) return;
+      setState(() {
+        _loaded[number] = page;
+        while (_loaded.length > _readerCacheLimit) {
+          final oldest = _loaded.keys.first;
+          _loaded.remove(oldest);
+          _measures.remove(oldest);
+        }
+      });
+    } catch (error) {
+      debugPrint('Could not load mushaf page $number: $error');
+      if (mounted) setState(() => _failedPages.add(number));
+    } finally {
+      _requested.remove(number);
+    }
+  }
+
+  Widget _pageError(int number) => Center(
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Text('تعذّر فتح الصفحة'),
+        TextButton(
+          onPressed: () => setState(() => _failedPages.remove(number)),
+          child: const Text('إعادة المحاولة'),
+        ),
+      ],
+    ),
+  );
 
   static bool _holds(MushafPage page, AyahRef ref) => page.lines.any(
     (line) =>
@@ -164,16 +285,28 @@ class _MushafScreenState extends State<MushafScreen> {
   }
 
   /// Saves the reading position once a page has come to rest.
-  Future<void> _settle(int number) async {
-    if (number == _recorded) return;
+  Future<void> _settle(int number) {
+    if (number == _recorded) return _readingWrites;
     _recorded = number;
     final AppScope(:quran, :user, :clock) = _scope!;
+    final day = clock();
     final highlight = widget.highlight;
-    final page = await quran.page(number);
-    final at = highlight != null && _holds(page, highlight)
-        ? highlight
-        : await quran.firstAyahOn(number);
-    await user.recordReading(at, number, clock());
+    // Preserve the order of saves, even when the user jumps again before
+    // the previous page has finished loading.
+    return _readingWrites = _readingWrites
+        .then((_) async {
+          final page = await quran.page(number);
+          final at = highlight != null && _holds(page, highlight)
+              ? highlight
+              : _firstAyah(page);
+          await user.recordReading(at, number, day);
+        })
+        .catchError((Object error, StackTrace stack) {
+          if (_recorded == number) _recorded = null;
+          FlutterError.reportError(
+            FlutterErrorDetails(exception: error, stack: stack),
+          );
+        });
   }
 
   /// Short, because it covers the last line of the page.
@@ -183,47 +316,20 @@ class _MushafScreenState extends State<MushafScreen> {
       SnackBar(content: Text(message), duration: const Duration(seconds: 2)),
     );
 
-  void _onAyahTap(AyahRef ref) {
-    if (_selected == null) {
-      setState(() => _barVisible = !_barVisible);
-    } else if (_selected == ref) {
-      setState(() {
-        _selected = null;
-        _toolbarVisible = false;
-        _anchor = null;
-      });
-    } else {
-      setState(() {
-        _selected = ref;
-        _toolbarVisible = false;
-        _anchor = null;
-      });
-    }
-  }
-
   void _onBlankTap() {
-    if (_selected != null) {
-      setState(() {
-        _selected = null;
-        _toolbarVisible = false;
-        _anchor = null;
-      });
-    } else {
-      setState(() => _barVisible = !_barVisible);
-    }
-  }
-
-  void _onAyahLongPress(AyahRef ref) {
-    HapticFeedback.lightImpact();
     setState(() {
-      if (_selected != ref) _anchor = null;
-      _selected = ref;
-      _toolbarVisible = true;
+      if (_selected != null) {
+        _clearSelection();
+      } else {
+        _toggleBars();
+      }
     });
   }
 
   void _setAnchor(int pageNumber, QuranViewMode mode, AyahAnchor? anchor) {
-    if (pageNumber != _page || mode != _mode || !_toolbarVisible) return;
+    if (pageNumber != _selectedPage || mode != _mode || !_toolbarVisible) {
+      return;
+    }
     if (sameAnchor(_anchor, anchor)) return;
     setState(() => _anchor = anchor);
   }
@@ -265,7 +371,7 @@ class _MushafScreenState extends State<MushafScreen> {
           final request = await showRecitationSheet(context, ref);
           if (request == null || !mounted) return;
           // The mark now follows the reciter.
-          setState(() => _selected = null);
+          setState(_clearSelection);
           await _listen(request);
         },
       ),
@@ -305,22 +411,166 @@ class _MushafScreenState extends State<MushafScreen> {
     ];
   }
 
-  Future<void> _openOptions() async {
-    final action = await showReaderOptionsSheet(
-      context,
-      user: _scope!.user,
-      currentMode: () => _mode,
-    );
-    if (!mounted) return;
-    switch (action) {
-      case ReaderSheetAction.goToPage:
-        final number = await showPageNumberDialog(context);
-        if (number != null && mounted) _controller.jumpToPage(number - 1);
-      case ReaderSheetAction.legend:
-        await showTajweedLegend(context);
-      case null:
-        break;
+  void _prepareReaderOption() {
+    if (_selectedPage != null && _selectedPage != _page) {
+      setState(_clearSelection);
+    } else if (_toolbarVisible) {
+      _hideToolbar();
     }
+  }
+
+  Future<void> _jumpToPage() async {
+    _prepareReaderOption();
+    final number = await showPageNumberDialog(context);
+    if (number != null && mounted) _goToPage(number);
+  }
+
+  Future<void> _showLegend() async {
+    _prepareReaderOption();
+    await showTajweedLegend(context);
+  }
+
+  // Keep the tooltip (and its accessible name), while making the action
+  // understandable without a long press.
+  Widget _readerControlIcon(IconData icon, String label) => Builder(
+    builder: (context) => ExcludeSemantics(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 22),
+          const SizedBox(height: 3),
+          Text(
+            label,
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              fontSize: 12,
+              height: 1.2,
+              color: IconTheme.of(context).color,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  Widget _readerAction({
+    required String tooltip,
+    required String label,
+    required IconData icon,
+    required VoidCallback? onPressed,
+    bool? selected,
+  }) => Expanded(
+    child: Semantics(
+      selected: selected,
+      child: Tooltip(
+        message: tooltip,
+        child: TextButton(
+          style: TextButton.styleFrom(
+            foregroundColor: selected == true
+                ? Theme.of(context).colorScheme.primary
+                : AppColors.of(context).mushafInk,
+            padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
+            minimumSize: const Size(0, 48),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+          onPressed: onPressed,
+          child: _readerControlIcon(icon, label),
+        ),
+      ),
+    ),
+  );
+
+  Widget _readerControls(BuildContext context) {
+    final user = _scope!.user;
+    final vertical = _vertical;
+    final colors = AppColors.of(context);
+    final modeIcon = switch (_mode) {
+      QuranViewMode.madani => Icons.menu_book_outlined,
+      QuranViewMode.page => Icons.palette_outlined,
+      QuranViewMode.list => Icons.view_agenda_outlined,
+    };
+    const padding = EdgeInsets.symmetric(horizontal: 2, vertical: 4);
+    return Material(
+      key: const ValueKey('mushaf-reader-controls'),
+      color: colors.mushafBar,
+      borderRadius: BorderRadius.circular(12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: PopupMenuButton<QuranViewMode>(
+              tooltip: 'طريقة العرض',
+              initialValue: _mode,
+              onSelected: (mode) {
+                _prepareReaderOption();
+                user.setQuranViewMode(mode);
+              },
+              itemBuilder: (_) => const [
+                PopupMenuItem(
+                  value: QuranViewMode.madani,
+                  child: Text('مصحف المدينة'),
+                ),
+                PopupMenuItem(
+                  value: QuranViewMode.page,
+                  child: Text('مصحف التجويد'),
+                ),
+                PopupMenuItem(
+                  value: QuranViewMode.list,
+                  child: Text('آيات متتالية'),
+                ),
+              ],
+              child: Center(
+                child: Padding(
+                  padding: padding,
+                  child: _readerControlIcon(modeIcon, 'نوع المصحف'),
+                ),
+              ),
+            ),
+          ),
+          _readerAction(
+            tooltip: vertical ? 'أفقي' : 'رأسي متصل',
+            label: vertical ? 'أفقي' : 'رأسي متصل',
+            icon: vertical ? Icons.swap_horiz : Icons.swap_vert,
+            onPressed: _mode == QuranViewMode.list
+                ? null
+                : () {
+                    _prepareReaderOption();
+                    user.setQuranReadingDirection(
+                      vertical
+                          ? QuranReadingDirection.horizontal
+                          : QuranReadingDirection.vertical,
+                    );
+                  },
+          ),
+          _readerAction(
+            tooltip: 'ألوان التجويد',
+            label: 'ألوان التجويد',
+            icon: user.tajweedEnabled
+                ? Icons.color_lens
+                : Icons.color_lens_outlined,
+            selected: user.tajweedEnabled,
+            onPressed: () {
+              _prepareReaderOption();
+              user.setTajweedEnabled(!user.tajweedEnabled);
+            },
+          ),
+          _readerAction(
+            tooltip: 'الانتقال إلى صفحة',
+            label: 'انتقال لصفحة',
+            icon: Icons.find_in_page_outlined,
+            onPressed: _jumpToPage,
+          ),
+          _readerAction(
+            tooltip: 'دليل ألوان التجويد',
+            label: 'دليل التجويد',
+            icon: Icons.info_outline,
+            onPressed: _showLegend,
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _buildPage(BuildContext context, int number) {
@@ -328,10 +578,17 @@ class _MushafScreenState extends State<MushafScreen> {
     final page = _pageData(number);
     final surahs = _surahs;
     Widget child = const SizedBox.expand();
-    if (page != null && surahs != null) {
-      final marked = number == _page ? _selected ?? _reciting : null;
+    if (_failedPages.contains(number)) {
+      child = _pageError(number);
+    } else if (page != null && surahs != null) {
+      final marked = number == _selectedPage
+          ? _selected
+          : number == _page
+          ? _reciting
+          : null;
       final mode = _mode;
-      final reportAnchor = number == _page && _toolbarVisible && marked != null;
+      final reportAnchor =
+          number == _selectedPage && _toolbarVisible && marked != null;
       final onAnchor = reportAnchor
           ? (AyahAnchor? anchor) => _setAnchor(number, mode, anchor)
           : null;
@@ -344,8 +601,8 @@ class _MushafScreenState extends State<MushafScreen> {
                 pages: pages,
                 page: page,
                 marked: marked,
-                onAyahTap: _onAyahTap,
-                onAyahLongPress: _onAyahLongPress,
+                onAyahTap: (ref) => _onPageAyahTap(number, ref),
+                onAyahLongPress: (ref) => _onPageAyahLongPress(number, ref),
                 onBlankTap: _onBlankTap,
                 stageKey: _stageKey,
                 onAnchor: onAnchor,
@@ -364,11 +621,13 @@ class _MushafScreenState extends State<MushafScreen> {
           surahs: surahs,
           tajweed: user.tajweedEnabled,
           marked: marked,
-          onAyahTap: _onAyahTap,
-          onAyahLongPress: _onAyahLongPress,
+          onAyahTap: (ref) => _onPageAyahTap(number, ref),
+          onAyahLongPress: (ref) => _onPageAyahLongPress(number, ref),
           stageKey: _stageKey,
           onAnchor: onAnchor,
         );
+      } else if (_failedPages.contains(1)) {
+        child = _pageError(1);
       } else if (_pageData(1) case final opening?) {
         child = MushafListPage(
           key: const ValueKey(QuranViewMode.list),
@@ -383,134 +642,102 @@ class _MushafScreenState extends State<MushafScreen> {
           fontSize: user.readingFontSize,
           marked: marked,
           reveal: widget.highlight,
-          onAyahTap: _onAyahTap,
-          onAyahLongPress: _onAyahLongPress,
+          onAyahTap: (ref) => _onPageAyahTap(number, ref),
+          onAyahLongPress: (ref) => _onPageAyahLongPress(number, ref),
           stageKey: _stageKey,
           onAnchor: onAnchor,
         );
       }
     }
-    return AnimatedSwitcher(
-      duration: motionDuration(context),
-      switchInCurve: Curves.easeOutCubic,
-      switchOutCurve: Curves.easeOutCubic,
-      layoutBuilder: (current, previous) =>
-          Stack(fit: StackFit.expand, children: [...previous, ?current]),
-      child: child,
+    return Column(
+      children: [
+        _pageHeader(context, number),
+        Expanded(
+          child: AnimatedSwitcher(
+            duration: motionDuration(context),
+            switchInCurve: Curves.easeOutCubic,
+            switchOutCurve: Curves.easeOutCubic,
+            layoutBuilder: (current, previous) =>
+                Stack(fit: StackFit.expand, children: [...previous, ?current]),
+            child: child,
+          ),
+        ),
+        _pageNumber(context, number),
+      ],
     );
+  }
+
+  String _sectionLabel(MushafPage page) {
+    final quarter = switch (page.quarter) {
+      1 => ' · الربع',
+      2 => ' · النصف',
+      3 => ' · ثلاثة أرباع',
+      _ => '',
+    };
+
+    return 'الجزء ${arabicDigits(page.juz)}'
+        ' · الحزب ${arabicDigits(page.hizb)}$quarter';
   }
 
   Widget _bar(BuildContext context) {
     final page = _pageData(_page);
-    final surahs = _surahs;
-    final target = page == null
-        ? null
-        : _selected != null && _holds(page, _selected!)
-        ? _selected
-        : _firstAyah(page);
+    final target = _selected ?? (page == null ? null : _firstAyah(page));
     final bookmarked = target != null && _bookmarks.contains(target);
-    final text = Theme.of(context).textTheme;
-    final number = 'صفحة ${arabicDigits(_page)}';
+    final theme = Theme.of(context);
 
     return Material(
       color: AppColors.of(context).mushafBar,
-      child: SafeArea(
-        bottom: false,
-        child: Padding(
-          padding: const EdgeInsets.all(4),
-          child: Row(
-            children: [
-              IconButton(
-                tooltip: 'رجوع',
-                icon: const Icon(Icons.arrow_back_outlined),
-                onPressed: () => Navigator.of(context).maybePop(),
-              ),
-              Expanded(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (page != null && surahs != null)
-                      _Fitted(
-                        'سُورَةُ ${surahs[_firstAyah(page).surah - 1].name}',
-                        text.titleMedium,
-                      ),
-                    _Fitted(
-                      page == null
-                          ? number
-                          : '$number، جزء ${arabicDigits(page.juz)}',
-                      text.bodySmall,
-                    ),
-                  ],
-                ),
-              ),
-              IconButton(
-                tooltip: bookmarked ? 'إزالة العلامة' : 'إضافة علامة',
-                isSelected: bookmarked,
-                icon: const Icon(Icons.bookmark_border_outlined),
-                selectedIcon: const Icon(Icons.bookmark),
-                onPressed: target == null
-                    ? null
-                    : () => _toggleBookmark(target),
-              ),
-              IconButton(
-                tooltip: 'المزيد',
-                icon: const Icon(Icons.more_vert),
-                onPressed: _openOptions,
-              ),
-            ],
+      borderRadius: BorderRadius.circular(12),
+      child: Row(
+        children: [
+          IconButton(
+            tooltip: 'رجوع',
+            icon: const Icon(Icons.arrow_back_outlined),
+            onPressed: () => Navigator.of(context).maybePop(),
           ),
-        ),
+          Expanded(child: _Fitted('المصحف', theme.textTheme.titleMedium)),
+          IconButton(
+            tooltip: bookmarked ? 'إزالة العلامة' : 'إضافة علامة',
+            isSelected: bookmarked,
+            icon: const Icon(Icons.bookmark_border_outlined),
+            selectedIcon: const Icon(Icons.bookmark),
+            onPressed: target == null ? null : () => _toggleBookmark(target),
+          ),
+        ],
       ),
     );
   }
 
-  /// The bar, sliding away when hidden.
-  Widget _topBar(BuildContext context) {
-    // Hidden, the bar still keeps the page clear of the status bar.
-    final bar = _barVisible
-        ? _bar(context)
-        : SizedBox(
-            width: double.infinity,
-            height: MediaQuery.paddingOf(context).top,
-          );
-    final duration = motionDuration(context);
-    // AnimatedSize throws on a zero duration.
-    if (duration == Duration.zero) return bar;
-    return AnimatedSize(
-      duration: duration,
-      curve: Curves.easeOutCubic,
-      alignment: Alignment.topCenter,
-      child: bar,
-    );
-  }
-
-  /// Quiet surah & juz header shown above the page when the top bar is hidden.
-  Widget _quietHeader(BuildContext context) {
-    final page = _pageData(_page);
+  /// The page's own heading moves with it in both reading directions.
+  Widget _pageHeader(BuildContext context, int number) {
+    final page = _pageData(number);
     final surahs = _surahs;
-    final style = Theme.of(
-      context,
-    ).textTheme.labelSmall?.copyWith(color: AppColors.of(context).muted);
+    final style = Theme.of(context).textTheme.labelMedium?.copyWith(
+      color: AppColors.of(context).mushafInk,
+      fontWeight: FontWeight.w600,
+    );
     final surahText = page != null && surahs != null
         ? 'سُورَةُ ${surahs[_firstAyah(page).surah - 1].name}'
         : '';
-    final juzText = page != null ? 'الجزء ${arabicDigits(page.juz)}' : '';
+    final sectionText = page != null ? _sectionLabel(page) : '';
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      key: ValueKey('mushaf-page-header-$number'),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       child: Row(
         children: [
           Expanded(
+            flex: 3,
             child: Align(
               alignment: AlignmentDirectional.centerStart,
-              child: _Fitted(surahText, style),
+              child: _Fitted(sectionText, style),
             ),
           ),
           const SizedBox(width: 8),
-          Flexible(
+          Expanded(
+            flex: 2,
             child: Align(
               alignment: AlignmentDirectional.centerEnd,
-              child: _Fitted(juzText, style),
+              child: _Fitted(surahText, style),
             ),
           ),
         ],
@@ -518,16 +745,200 @@ class _MushafScreenState extends State<MushafScreen> {
     );
   }
 
-  /// Quiet page number shown below the page when the top bar is hidden.
-  Widget _quietFooter(BuildContext context) {
-    final style = Theme.of(
-      context,
-    ).textTheme.labelSmall?.copyWith(color: AppColors.of(context).muted);
-    final digits = arabicDigits(_page);
+  Widget _pageSlider(BuildContext context) => ValueListenableBuilder<double?>(
+    valueListenable: _sliderPreview,
+    builder: (context, preview, _) {
+      final value = preview ?? _page.toDouble();
+      final name = preview == null ? null : _previewSurah(value.round());
+      final theme = Theme.of(context);
+      final colors = AppColors.of(context);
+
+      return Material(
+        key: const ValueKey('mushaf-slider-card'),
+        color: colors.mushafBar,
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: Row(
+            children: [
+              Expanded(
+                child: SliderTheme(
+                  data: SliderTheme.of(context).copyWith(
+                    trackHeight: 3,
+                    showValueIndicator: ShowValueIndicator.never,
+                    tickMarkShape: SliderTickMarkShape.noTickMark,
+                    thumbShape: const RoundSliderThumbShape(
+                      enabledThumbRadius: 7,
+                    ),
+                  ),
+                  child: Slider(
+                    key: const ValueKey('mushaf-page-slider'),
+                    min: 1,
+                    max: kMushafPageCount.toDouble(),
+                    divisions: kMushafPageCount - 1,
+                    value: value,
+                    label: arabicDigits(value.round()),
+                    semanticFormatterCallback: (value) =>
+                        'صفحة ${arabicDigits(value.round())}',
+                    onChanged: (value) => _sliderPreview.value = value,
+                    onChangeEnd: (value) {
+                      _goToPage(value.round());
+                      _sliderPreview.value = null;
+                    },
+                  ),
+                ),
+              ),
+              SizedBox(
+                width: 120,
+                child: name == null
+                    ? _Fitted(
+                        '${arabicDigits(value.round())} / ${arabicDigits(kMushafPageCount)}',
+                        theme.textTheme.labelMedium?.copyWith(
+                          color: colors.mushafInk,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      )
+                    : Column(
+                        key: const ValueKey('mushaf-slider-preview'),
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Expanded(
+                            child: _Fitted(
+                              name,
+                              quranStyle(17, colors.mushafInk),
+                            ),
+                          ),
+                          Expanded(
+                            child: _Fitted(
+                              arabicDigits(value.round()),
+                              theme.textTheme.labelLarge?.copyWith(
+                                color: colors.mushafInk,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+              ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+
+  /// Page number displayed at the bottom of each mushaf page.
+  Widget _pageNumber(BuildContext context, int number) {
+    final colors = AppColors.of(context);
+    final style = Theme.of(context).textTheme.titleMedium?.copyWith(
+      color: colors.mushafInk,
+      fontWeight: FontWeight.w700,
+    );
+
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      child: Center(
-        child: Semantics(label: 'صفحة $digits', child: _Fitted(digits, style)),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      child: Align(
+        alignment: number.isOdd ? Alignment.centerRight : Alignment.centerLeft,
+        child: Semantics(
+          key: ValueKey('mushaf-page-number-$number'),
+          label: 'صفحة ${arabicDigits(number)}',
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+            decoration: BoxDecoration(
+              color: colors.mushafBar,
+              border: Border.all(color: colors.muted),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Text(arabicDigits(number), style: style),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // Reserve space for the controls only while they are visible. The page
+  // can then use the whole safe reading area without being covered by them.
+  static const double _controlsHeight = 48;
+  static const double _controlsGap = 8;
+  // Allow two label lines, including enlarged accessibility text.
+  double _readerControlsHeight(BuildContext context) => math.max(
+    68.0,
+    41.0 + 2 * 1.2 * MediaQuery.textScalerOf(context).scale(12),
+  );
+
+  Widget _readingStage(BuildContext context) {
+    final readerControlsHeight = _readerControlsHeight(context);
+    final bottomControlsHeight =
+        _controlsHeight + _controlsGap + readerControlsHeight;
+    return SafeArea(
+      bottom: _queue == null,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Positioned.fill(
+            top: _barVisible ? _controlsHeight : 0,
+            bottom: _barVisible ? bottomControlsHeight : 0,
+            child: LayoutBuilder(
+              builder: (context, stageBox) => Stack(
+                key: _stageKey,
+                fit: StackFit.expand,
+                children: [
+                  GestureDetector(
+                    behavior: HitTestBehavior.translucent,
+                    onTap: _onBlankTap,
+                    child: _MushafViewport(
+                      key: _vertical ? _verticalKey : _horizontalKey,
+                      vertical: _vertical,
+                      currentPage: _page,
+                      onPageChanged: _onPageChanged,
+                      onSettled: _settle,
+                      onUserScrollStart: () {
+                        if (_toolbarVisible) _hideToolbar();
+                      },
+                      itemBuilder: (context, i) => _buildPage(context, i + 1),
+                    ),
+                  ),
+                  if (_toolbarVisible &&
+                      _selected != null &&
+                      _anchor != null &&
+                      _surahs != null)
+                    AyahToolbar(
+                      anchor: _anchor!,
+                      bounds: stageBox.biggest,
+                      actions: _toolbarActions(_selected!),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          if (_barVisible) ...[
+            Positioned(
+              top: 0,
+              left: 8,
+              right: 8,
+              height: _controlsHeight,
+              child: _bar(context),
+            ),
+            Positioned(
+              bottom: 0,
+              left: 8,
+              right: 8,
+              height: bottomControlsHeight,
+              child: Column(
+                children: [
+                  SizedBox(
+                    height: _controlsHeight,
+                    child: _pageSlider(context),
+                  ),
+                  const SizedBox(height: _controlsGap),
+                  SizedBox(
+                    height: readerControlsHeight,
+                    child: _readerControls(context),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -538,75 +949,14 @@ class _MushafScreenState extends State<MushafScreen> {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
       child: Scaffold(
-        // The keyboard of a dialog or of the search field must not squeeze
-        // the page: it stays laid out for the full screen behind it.
+        // A dialog's keyboard must not resize the reader behind it.
         resizeToAvoidBottomInset: false,
         backgroundColor: AppColors.of(context).mushafPaper,
         body: ValueListenableBuilder(
           valueListenable: _scope!.user.settingsRevision,
           builder: (context, _, _) => Column(
             children: [
-              _topBar(context),
-              Expanded(
-                child: SafeArea(
-                  top: false,
-                  bottom: _queue == null,
-                  child: LayoutBuilder(
-                    builder: (context, stageBox) => Stack(
-                      key: _stageKey,
-                      children: [
-                        NotificationListener<ScrollEndNotification>(
-                          onNotification: (notification) {
-                            final metrics = notification.metrics;
-                            if (notification.depth == 0 &&
-                                metrics is PageMetrics) {
-                              _settle(metrics.page!.round() + 1);
-                            }
-                            return false;
-                          },
-                          child: GestureDetector(
-                            behavior: HitTestBehavior.translucent,
-                            onTap: _onBlankTap,
-                            child: Column(
-                              children: [
-                                if (!_barVisible) _quietHeader(context),
-                                Expanded(
-                                  // Without the key, adding the quiet header
-                                  // rebuilds the PageView, which then opens at
-                                  // the first page again.
-                                  key: const ValueKey('mushaf-pages'),
-                                  child: PageView.builder(
-                                    controller: _controller,
-                                    itemCount: kMushafPageCount,
-                                    onPageChanged: (i) => setState(() {
-                                      _page = i + 1;
-                                      _selected = null;
-                                      _toolbarVisible = false;
-                                      _anchor = null;
-                                    }),
-                                    itemBuilder: (context, i) =>
-                                        _buildPage(context, i + 1),
-                                  ),
-                                ),
-                                if (!_barVisible) _quietFooter(context),
-                              ],
-                            ),
-                          ),
-                        ),
-                        if (_toolbarVisible &&
-                            _selected != null &&
-                            _anchor != null &&
-                            _surahs != null)
-                          AyahToolbar(
-                            anchor: _anchor!,
-                            bounds: stageBox.biggest,
-                            actions: _toolbarActions(_selected!),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
+              Expanded(child: _readingStage(context)),
               if (_queue case (:final request, :final files))
                 RecitationBar(
                   // A new choice starts a new player.
@@ -627,6 +977,148 @@ class _MushafScreenState extends State<MushafScreen> {
       ),
     );
   }
+}
+
+/// Lazy, index-addressable reading surface. A fresh state is created only
+/// when switching direction, with the current page as its starting point.
+class _MushafViewport extends StatefulWidget {
+  const _MushafViewport({
+    super.key,
+    required this.vertical,
+    required this.currentPage,
+    required this.onPageChanged,
+    required this.onSettled,
+    required this.onUserScrollStart,
+    required this.itemBuilder,
+  });
+
+  final bool vertical;
+  final int currentPage;
+  final ValueChanged<int> onPageChanged;
+  final ValueChanged<int> onSettled;
+  final VoidCallback onUserScrollStart;
+  final IndexedWidgetBuilder itemBuilder;
+
+  @override
+  State<_MushafViewport> createState() => _MushafViewportState();
+}
+
+class _MushafViewportState extends State<_MushafViewport> {
+  PageController? _horizontal;
+  ScrollController? _continuous;
+  double? _extent;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!widget.vertical) {
+      _horizontal = PageController(
+        initialPage: widget.currentPage - 1,
+        keepPage: false,
+      );
+    }
+  }
+
+  bool goToPage(int number) {
+    if (widget.vertical) {
+      final controller = _continuous;
+      if (controller == null ||
+          !controller.hasClients ||
+          !controller.position.hasContentDimensions ||
+          _extent == null) {
+        return false;
+      }
+      final position = controller.position;
+      controller.jumpTo(
+        ((number - 1) * _extent!)
+            .clamp(position.minScrollExtent, position.maxScrollExtent)
+            .toDouble(),
+      );
+    } else {
+      final controller = _horizontal;
+      if (controller == null || !controller.hasClients) return false;
+      controller.jumpToPage(number - 1);
+    }
+    return true;
+  }
+
+  int _verticalPage(ScrollMetrics metrics) =>
+      ((metrics.pixels + metrics.viewportDimension / 2) ~/ _extent! + 1)
+          .clamp(1, kMushafPageCount)
+          .toInt();
+
+  bool _onScroll(ScrollNotification notification) {
+    if (notification.depth != 0) return false;
+    if (notification is ScrollStartNotification &&
+        notification.dragDetails != null) {
+      widget.onUserScrollStart();
+    }
+    if (widget.vertical && _extent != null) {
+      if (notification is ScrollUpdateNotification ||
+          notification is ScrollEndNotification) {
+        final page = _verticalPage(notification.metrics);
+        widget.onPageChanged(page);
+        if (notification is ScrollEndNotification) widget.onSettled(page);
+      }
+    } else if (notification is ScrollEndNotification &&
+        notification.metrics is PageMetrics) {
+      final metrics = notification.metrics as PageMetrics;
+      final page = metrics.page;
+      if (page != null) widget.onSettled(page.round() + 1);
+    }
+    return false;
+  }
+
+  Widget _verticalList(BuildContext context, BoxConstraints box) {
+    // Enough height for a readable printed page even in landscape. Every
+    // item has the same extent, so distant slider jumps are O(1) in layout.
+    final extent = math.max(
+      box.maxHeight,
+      math.max(580.0, math.min(box.maxWidth, 600.0) * 1.62 + 80),
+    );
+    if (_continuous == null || _extent != extent) {
+      final previous = _continuous;
+      _extent = extent;
+      _continuous = ScrollController(
+        initialScrollOffset: (widget.currentPage - 1) * extent,
+        keepScrollOffset: false,
+      );
+      // The previous list detaches after this build.
+      if (previous != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => previous.dispose());
+      }
+    }
+    return ListView.builder(
+      key: ValueKey('mushaf-vertical-$extent'),
+      controller: _continuous,
+      padding: EdgeInsets.zero,
+      primary: false,
+      itemExtent: extent,
+      itemCount: kMushafPageCount,
+      itemBuilder: widget.itemBuilder,
+    );
+  }
+
+  @override
+  void dispose() {
+    _horizontal?.dispose();
+    _continuous?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      NotificationListener<ScrollNotification>(
+        onNotification: _onScroll,
+        child: widget.vertical
+            ? LayoutBuilder(builder: _verticalList)
+            : PageView.builder(
+                controller: _horizontal,
+                itemCount: kMushafPageCount,
+                onPageChanged: (i) => widget.onPageChanged(i + 1),
+                itemBuilder: widget.itemBuilder,
+              ),
+      );
 }
 
 /// One line of the bar, shrunk rather than cut when it does not fit.

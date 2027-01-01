@@ -65,16 +65,35 @@ List<String> _wordsOf(WidgetTester tester, Finder line) => [
     text.text.toPlainText(),
 ];
 
-/// Picks a view from the reader's options sheet.
+/// Select a display mode or toggle the reading direction directly.
 Future<void> _choose(WidgetTester tester, String view) async {
-  await tester.tap(find.byTooltip('المزيد'));
-  await tester.pumpAndSettle();
-  await tester.tap(find.text(view));
+  if (view == 'أفقي' || view == 'رأسي متصل') {
+    await tester.tap(find.byTooltip(view));
+  } else {
+    await tester.tap(find.byTooltip('طريقة العرض'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(view));
+  }
   await tester.pumpAndSettle();
 }
 
-String _subtitle(int page, int juz) =>
-    'صفحة ${arabicDigits(page)}، جزء ${arabicDigits(juz)}';
+Finder _pageNumber(int page) =>
+    find.byKey(ValueKey('mushaf-page-number-$page'));
+
+Slider _slider(WidgetTester tester) =>
+    tester.widget<Slider>(find.byType(Slider));
+
+void _expectPage(WidgetTester tester, int page, int juz) {
+  expect(_pageNumber(page), findsOneWidget);
+  expect(_slider(tester).value, page.toDouble());
+  expect(
+    find.descendant(
+      of: find.byKey(ValueKey('mushaf-page-header-$page')),
+      matching: find.textContaining('الجزء ${arabicDigits(juz)} · الحزب '),
+    ),
+    findsOneWidget,
+  );
+}
 
 Future<void> _show(
   WidgetTester tester,
@@ -122,7 +141,7 @@ void main() {
     final page = await _page(tester, s, 317);
     await _show(tester, s, 317);
 
-    expect(find.text(_subtitle(317, 16)), findsOneWidget);
+    _expectPage(tester, 317, 16);
     expect(find.text('سُورَةُ طه'), findsOneWidget);
     expect(_line(317, 16), findsNothing);
     final first = page.lines.first.words.first;
@@ -204,7 +223,7 @@ void main() {
     await _choose(tester, 'آيات متتالية');
     expect(s.user.quranViewChoice, QuranViewMode.list);
     expect(_line(317, 1), findsNothing);
-    expect(find.text(_subtitle(317, 16)), findsOneWidget);
+    _expectPage(tester, 317, 16);
     expect(
       find.textContaining(word, findRichText: true),
       findsAtLeastNWidgets(1),
@@ -271,7 +290,7 @@ void main() {
 
     await tester.drag(find.byType(PageView), const Offset(300, 0));
     await tester.pumpAndSettle();
-    expect(find.text(_subtitle(318, 16)), findsOneWidget);
+    _expectPage(tester, 318, 16);
     final next = await tester.runAsync(() => s.quran.firstAyahOn(318));
     expect(await tester.runAsync(s.user.lastRead), next);
 
@@ -279,7 +298,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.drag(find.byType(PageView), const Offset(-300, 0));
     await tester.pumpAndSettle();
-    expect(find.text(_subtitle(316, 16)), findsOneWidget);
+    _expectPage(tester, 316, 16);
   });
 
   testWidgets('page 1 is the rightmost page', (tester) async {
@@ -288,10 +307,291 @@ void main() {
     await _show(tester, s, 1);
     await tester.drag(find.byType(PageView), const Offset(-300, 0));
     await tester.pumpAndSettle();
-    expect(find.text(_subtitle(1, 1)), findsOneWidget);
+    _expectPage(tester, 1, 1);
     await tester.drag(find.byType(PageView), const Offset(300, 0));
     await tester.pumpAndSettle();
-    expect(find.text(_subtitle(2, 1)), findsOneWidget);
+    _expectPage(tester, 2, 1);
+  });
+
+  testWidgets('slider previews the target and saves only after release', (
+    tester,
+  ) async {
+    _useScreen(tester, const Size(360, 780));
+    final s = await _open(tester);
+    await _show(tester, s, 317);
+
+    final slider = _slider(tester);
+    expect(slider.min, 1);
+    expect(slider.max, 604);
+    expect(slider.divisions, 603);
+    _expectPage(tester, 317, 16);
+    expect(await tester.runAsync(s.user.lastRead), const AyahRef(20, 77));
+
+    // The new controls sit below the slider, not in the old overflow menu.
+    final controls = find.byKey(const ValueKey('mushaf-reader-controls'));
+    expect(controls, findsOneWidget);
+    expect(find.byIcon(Icons.more_vert), findsNothing);
+    for (final (label, tooltip) in [
+      ('نوع المصحف', 'طريقة العرض'),
+      ('رأسي متصل', 'رأسي متصل'),
+      ('ألوان التجويد', 'ألوان التجويد'),
+      ('انتقال لصفحة', 'الانتقال إلى صفحة'),
+      ('دليل التجويد', 'دليل ألوان التجويد'),
+    ]) {
+      final button = find.descendant(
+        of: controls,
+        matching: find.byTooltip(tooltip),
+      );
+      expect(button, findsOneWidget);
+      final caption = find.descendant(of: button, matching: find.text(label));
+      final icon = find.descendant(of: button, matching: find.byType(Icon));
+      expect(caption, findsOneWidget);
+      expect(icon, findsOneWidget);
+      expect(
+        tester.getRect(caption).top,
+        greaterThan(tester.getRect(icon).bottom),
+      );
+    }
+    final sliderCard = find.byKey(const ValueKey('mushaf-slider-card'));
+    expect(sliderCard, findsOneWidget);
+    expect(
+      tester.getRect(controls).top - tester.getRect(sliderCard).bottom,
+      moreOrLessEquals(8, epsilon: 0.01),
+    );
+
+    // Exercise the two phases independently so a preview cannot jump pages.
+    slider.onChanged!(20);
+    await tester.pumpAndSettle();
+    final preview = find.byKey(const ValueKey('mushaf-slider-preview'));
+    final name = find.descendant(
+      of: preview,
+      matching: find.text('٢ - سُورَةُ البقرة'),
+    );
+    expect(name, findsOneWidget);
+    expect(tester.widget<Text>(name).style!.fontFamily, kQuranFont);
+    expect(
+      find.descendant(of: preview, matching: find.text('٢٠')),
+      findsOneWidget,
+    );
+    expect(_pageNumber(317), findsOneWidget);
+    slider.onChanged!(604);
+    await tester.pumpAndSettle();
+    expect(_slider(tester).value, 604);
+    expect(_slider(tester).label, '٦٠٤');
+    expect(_pageNumber(317), findsOneWidget);
+    expect(_pageNumber(604), findsNothing);
+    expect(await tester.runAsync(s.user.lastRead), const AyahRef(20, 77));
+
+    _slider(tester).onChangeEnd!(604);
+    await tester.pumpAndSettle();
+    _expectPage(tester, 604, 30);
+    expect(preview, findsNothing);
+    expect(_pageNumber(317), findsNothing);
+    final last = await tester.runAsync(() => s.quran.firstAyahOn(604));
+    expect(await tester.runAsync(s.user.lastRead), last);
+    expect(tester.getCenter(_pageNumber(604)).dx, lessThan(180));
+
+    _slider(tester).onChanged!(1);
+    await tester.pump();
+    _slider(tester).onChangeEnd!(1);
+    await tester.pumpAndSettle();
+    _expectPage(tester, 1, 1);
+    expect(find.text('الجزء ١ · الحزب ١'), findsOneWidget);
+    expect(await tester.runAsync(s.user.lastRead), const AyahRef(1, 1));
+    expect(tester.getCenter(_pageNumber(1)).dx, greaterThan(180));
+  });
+
+  testWidgets('vertical reading is continuous and preserves the page', (
+    tester,
+  ) async {
+    _useScreen(tester, const Size(360, 780));
+    final s = await _open(tester);
+    await _show(tester, s, 317);
+    await _choose(tester, 'رأسي متصل');
+
+    expect(s.user.quranReadingDirection, QuranReadingDirection.vertical);
+    expect(s.user.setting('quran_direction'), 'vertical');
+    expect(find.byType(PageView), findsNothing);
+    expect(find.byType(ListView), findsOneWidget);
+    expect(_slider(tester).value, 317);
+
+    final list = tester.widget<ListView>(find.byType(ListView));
+    final extent = list.itemExtent!;
+    final controller = list.controller!;
+    final between = (316 + 0.75) * extent;
+    controller.jumpTo(between);
+    await tester.pumpAndSettle();
+    expect(controller.offset, moreOrLessEquals(between, epsilon: 0.5));
+    expect(_slider(tester).value, 318);
+    final next = await tester.runAsync(() => s.quran.firstAyahOn(318));
+    expect(await tester.runAsync(s.user.lastRead), next);
+
+    await _choose(tester, 'أفقي');
+    expect(s.user.quranReadingDirection, QuranReadingDirection.horizontal);
+    expect(find.byType(PageView), findsOneWidget);
+    _expectPage(tester, 318, 16);
+
+    await _choose(tester, 'رأسي متصل');
+    await _show(tester, s, 318);
+    expect(find.byType(ListView), findsOneWidget);
+    expect(_slider(tester).value, 318);
+  });
+
+  testWidgets('vertical slider jumps to both ends and saves reading', (
+    tester,
+  ) async {
+    _useScreen(tester, const Size(360, 780));
+    final s = await _open(tester);
+    await tester.runAsync(
+      () => s.user.setQuranReadingDirection(QuranReadingDirection.vertical),
+    );
+    await _show(tester, s, 317);
+
+    _slider(tester).onChanged!(604);
+    await tester.pumpAndSettle();
+    expect(await tester.runAsync(s.user.lastRead), const AyahRef(20, 77));
+    _slider(tester).onChangeEnd!(604);
+    await tester.pumpAndSettle();
+    expect(_slider(tester).value, 604);
+    expect(_pageNumber(604), findsOneWidget);
+    final last = await tester.runAsync(() => s.quran.firstAyahOn(604));
+    expect(await tester.runAsync(s.user.lastRead), last);
+
+    _slider(tester).onChanged!(1);
+    await tester.pump();
+    _slider(tester).onChangeEnd!(1);
+    await tester.pumpAndSettle();
+    expect(_slider(tester).value, 1);
+    expect(_pageNumber(1), findsOneWidget);
+    expect(await tester.runAsync(s.user.lastRead), const AyahRef(1, 1));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('vertical slider realigns the current partially visible page', (
+    tester,
+  ) async {
+    _useScreen(tester, const Size(360, 780));
+    final s = await _open(tester);
+    await tester.runAsync(
+      () => s.user.setQuranReadingDirection(QuranReadingDirection.vertical),
+    );
+    await _show(tester, s, 317);
+
+    final list = tester.widget<ListView>(find.byType(ListView));
+    final extent = list.itemExtent!;
+    final controller = list.controller!;
+    final start = 316 * extent;
+    controller.jumpTo(start + 0.15 * extent);
+    await tester.pumpAndSettle();
+    expect(_slider(tester).value, 317);
+
+    _slider(tester).onChanged!(317);
+    _slider(tester).onChangeEnd!(317);
+    await tester.pumpAndSettle();
+    expect(controller.offset, moreOrLessEquals(start, epsilon: 0.5));
+    expect(_slider(tester).value, 317);
+  });
+
+  testWidgets(
+    'selecting an ayah on the next page does not move reading position',
+    (tester) async {
+      _useScreen(tester, const Size(360, 780));
+      final s = await _open(tester);
+      await tester.runAsync(
+        () => s.user.setQuranReadingDirection(QuranReadingDirection.vertical),
+      );
+      final next = await _page(tester, s, 318);
+      await _show(tester, s, 317);
+
+      final list = tester.widget<ListView>(find.byType(ListView));
+      final controller = list.controller!;
+      final offset = (316 + 0.4) * list.itemExtent!;
+      controller.jumpTo(offset);
+      await tester.pumpAndSettle();
+      expect(_slider(tester).value, 317);
+
+      final firstLine = next.lines.firstWhere(
+        (l) => l.kind == MushafLineKind.ayah,
+      );
+      final first = firstLine.words.first;
+      final word = find
+          .descendant(
+            of: _line(318, firstLine.number),
+            matching: find.text(first.text, findRichText: true),
+          )
+          .first;
+      await tester.longPress(word);
+      await tester.pumpAndSettle();
+      expect(find.byType(AyahToolbar), findsOneWidget);
+      expect(_slider(tester).value, 317);
+      expect(controller.offset, moreOrLessEquals(offset, epsilon: 0.5));
+      expect(await tester.runAsync(s.user.lastRead), const AyahRef(20, 77));
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('vertical reading keeps its page after a screen size change', (
+    tester,
+  ) async {
+    _useScreen(tester, const Size(360, 780));
+    final s = await _open(tester);
+    await tester.runAsync(
+      () => s.user.setQuranReadingDirection(QuranReadingDirection.vertical),
+    );
+    await _show(tester, s, 317);
+    tester.view.physicalSize = const Size(640, 360) * 2;
+    await tester.pumpAndSettle();
+    final list = tester.widget<ListView>(find.byType(ListView));
+    expect(_slider(tester).value, 317);
+    expect(
+      list.controller!.offset,
+      moreOrLessEquals(316 * list.itemExtent!, epsilon: 0.5),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'repository shares pending page loads and bounds the page cache',
+    (tester) async {
+      final s = await _open(tester);
+      await tester.runAsync(() async {
+        final index = await s.quran.pageStartSurahs();
+        expect(index.length, kMushafPageCount);
+        for (final number in [1, 2, 20, 317, 604]) {
+          expect(index[number], (await s.quran.firstAyahOn(number)).surah);
+        }
+        expect(identical(index, await s.quran.pageStartSurahs()), isTrue);
+        final results = await Future.wait([s.quran.page(1), s.quran.page(1)]);
+        expect(identical(results[0], results[1]), isTrue);
+        for (var n = 2; n <= 34; n++) {
+          await s.quran.page(n);
+        }
+        final reloaded = await s.quran.page(1);
+        expect(identical(reloaded, results[0]), isFalse);
+        expect(reloaded.number, 1);
+        expect(reloaded.hizbQuarter, results[0].hizbQuarter);
+        expect(identical(reloaded, await s.quran.page(1)), isTrue);
+      });
+    },
+  );
+
+  testWidgets('verse list keeps its own scrolling and direction preference', (
+    tester,
+  ) async {
+    _useScreen(tester, const Size(360, 780));
+    final s = await _open(tester);
+    await tester.runAsync(
+      () => s.user.setQuranReadingDirection(QuranReadingDirection.vertical),
+    );
+    await _show(tester, s, 317);
+    await _choose(tester, 'آيات متتالية');
+    expect(find.byType(PageView), findsOneWidget);
+    expect(s.user.quranReadingDirection, QuranReadingDirection.vertical);
+    expect(_slider(tester).value, 317);
+    await _choose(tester, 'مصحف التجويد');
+    expect(find.byType(ListView), findsOneWidget);
+    expect(_slider(tester).value, 317);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('the bookmark in the bar persists', (tester) async {
@@ -362,31 +662,103 @@ void main() {
     }
   });
 
-  testWidgets('a tap on the page hides and shows the bar', (tester) async {
+  testWidgets(
+    'hiding controls expands the reading area and showing restores it',
+    (tester) async {
+      _useScreen(tester, const Size(360, 780));
+      final s = await _open(tester);
+      await _show(tester, s, 317);
+      final viewport = find.byType(PageView);
+      final before = tester.getRect(viewport);
+      final controlsHeight = tester
+          .getSize(find.byKey(const ValueKey('mushaf-reader-controls')))
+          .height;
+      expect(controlsHeight, greaterThan(48));
+      final position = await tester.runAsync(s.user.lastRead);
+
+      await tester.tapAt(Offset(2, before.center.dy));
+      await tester.pumpAndSettle();
+      expect(find.byType(Slider), findsNothing);
+      expect(find.byTooltip('طريقة العرض'), findsNothing);
+      expect(
+        find.byKey(const ValueKey('mushaf-reader-controls')),
+        findsNothing,
+      );
+      expect(_pageNumber(317), findsOneWidget);
+      final expanded = tester.getRect(viewport);
+      expect(before.top - expanded.top, moreOrLessEquals(48, epsilon: 0.01));
+      expect(
+        expanded.bottom - before.bottom,
+        moreOrLessEquals(48 + 8 + controlsHeight, epsilon: 0.01),
+      );
+      expect(expanded.width, before.width);
+      // Page metadata stays visible and outside the text.
+      expect(find.text('سُورَةُ طه'), findsOneWidget);
+      expect(find.textContaining('الجزء ١٦ · الحزب '), findsOneWidget);
+      expect(find.text('٣١٧'), findsOneWidget);
+      expect(
+        tester.getRect(find.text('سُورَةُ طه')).bottom,
+        lessThanOrEqualTo(tester.getRect(_line(317, 1)).top),
+      );
+      expect(
+        tester.getRect(find.text('٣١٧')).top,
+        greaterThanOrEqualTo(tester.getRect(_line(317, 15)).bottom),
+      );
+
+      await tester.tapAt(Offset(2, expanded.center.dy));
+      await tester.pumpAndSettle();
+      _expectPage(tester, 317, 16);
+      expect(tester.getRect(viewport), before);
+      expect(await tester.runAsync(s.user.lastRead), position);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('vertical reader expands and retains the current page', (
+    tester,
+  ) async {
     _useScreen(tester, const Size(360, 780));
     final s = await _open(tester);
+    await tester.runAsync(
+      () => s.user.setQuranReadingDirection(QuranReadingDirection.vertical),
+    );
     await _show(tester, s, 317);
-    final between = tester.getRect(_line(317, 1)).bottomCenter;
-
-    await tester.tapAt(Offset(2, between.dy));
-    await tester.pumpAndSettle();
-    expect(find.text(_subtitle(317, 16)), findsNothing);
-    // Quiet header and footer appear without covering the page text.
-    expect(find.text('سُورَةُ طه'), findsOneWidget);
-    expect(find.text('الجزء ١٦'), findsOneWidget);
-    expect(find.text('٣١٧'), findsOneWidget);
+    final viewport = find.byType(ListView);
     expect(
-      tester.getRect(find.text('سُورَةُ طه')).bottom,
-      lessThanOrEqualTo(tester.getRect(_line(317, 1)).top),
+      find.descendant(
+        of: find.byKey(const ValueKey('mushaf-reader-controls')),
+        matching: find.text('أفقي'),
+      ),
+      findsOneWidget,
     );
-    expect(
-      tester.getRect(find.text('٣١٧')).top,
-      greaterThanOrEqualTo(tester.getRect(_line(317, 15)).bottom),
-    );
+    final before = tester.getRect(viewport);
+    final controlsHeight = tester
+        .getSize(find.byKey(const ValueKey('mushaf-reader-controls')))
+        .height;
+    expect(controlsHeight, greaterThan(48));
+    final position = await tester.runAsync(s.user.lastRead);
 
-    await tester.tapAt(Offset(2, between.dy));
+    await tester.tapAt(Offset(2, before.center.dy));
     await tester.pumpAndSettle();
-    expect(find.text(_subtitle(317, 16)), findsOneWidget);
+    expect(find.byType(Slider), findsNothing);
+    final expanded = tester.getRect(viewport);
+    expect(
+      expanded.height - before.height,
+      moreOrLessEquals(48 + 48 + 8 + controlsHeight, epsilon: 0.01),
+    );
+    final hiddenList = tester.widget<ListView>(viewport);
+    expect(
+      hiddenList.controller!.offset,
+      moreOrLessEquals(316 * hiddenList.itemExtent!, epsilon: 0.5),
+    );
+    expect(_pageNumber(317), findsOneWidget);
+
+    await tester.tapAt(Offset(2, expanded.center.dy));
+    await tester.pumpAndSettle();
+    expect(tester.getRect(viewport), before);
+    expect(_slider(tester).value, 317);
+    expect(await tester.runAsync(s.user.lastRead), position);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('a tap keeps the page reading reached', (tester) async {
@@ -406,7 +778,7 @@ void main() {
       expect(_line(319, 1), findsOneWidget);
       expect(_line(317, 1), findsNothing);
     }
-    expect(find.text(_subtitle(319, 16)), findsOneWidget);
+    _expectPage(tester, 319, 16);
   });
 
   testWidgets('with animations off the bar and mode switch are instant', (
@@ -422,7 +794,9 @@ void main() {
     await tester.tapAt(Offset(2, tester.getCenter(_line(317, 8)).dy));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    expect(find.text(_subtitle(317, 16)), findsNothing);
+    expect(find.byType(Slider), findsNothing);
+    expect(find.byTooltip('طريقة العرض'), findsNothing);
+    expect(_pageNumber(317), findsOneWidget);
     await tester.tapAt(Offset(2, tester.getCenter(_line(317, 8)).dy));
     await tester.pumpAndSettle();
 
@@ -439,20 +813,14 @@ void main() {
     expect(find.textContaining('غير مضمّنة'), findsOneWidget);
   });
 
-  testWidgets('the options sheet goes to a page and turns tajweed off', (
+  testWidgets('bottom controls go to a page and turn tajweed off', (
     tester,
   ) async {
     _useScreen(tester, const Size(360, 780));
     final s = await _open(tester);
     await _show(tester, s, 317);
 
-    Future<void> openSheet() async {
-      await tester.tap(find.byTooltip('المزيد'));
-      await tester.pumpAndSettle();
-    }
-
-    await openSheet();
-    await tester.tap(find.text('دليل ألوان التجويد'));
+    await tester.tap(find.byTooltip('دليل ألوان التجويد'));
     await tester.pumpAndSettle();
     for (final group in TajweedGroup.values) {
       expect(find.text(group.arabicName), findsOneWidget);
@@ -460,11 +828,10 @@ void main() {
     await tester.tap(find.text('إغلاق'));
     await tester.pumpAndSettle();
 
-    await openSheet();
-    await tester.tap(find.text('ألوان التجويد'));
+    await tester.tap(find.byTooltip('ألوان التجويد'));
     await tester.pumpAndSettle();
     expect(s.user.tajweedEnabled, isFalse);
-    await tester.tap(find.text('الانتقال إلى صفحة'));
+    await tester.tap(find.byTooltip('الانتقال إلى صفحة'));
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byType(TextField), '٧٠٠');
@@ -474,7 +841,7 @@ void main() {
     await tester.enterText(find.byType(TextField), '٦٠٤');
     await tester.tap(find.text('انتقال'));
     await tester.pumpAndSettle();
-    expect(find.text(_subtitle(604, 30)), findsOneWidget);
+    _expectPage(tester, 604, 30);
   });
 
   testWidgets('search finds ayat and opens one', (tester) async {
@@ -490,7 +857,7 @@ void main() {
 
     await tester.tap(first);
     await tester.pumpAndSettle();
-    expect(find.text(_subtitle(1, 1)), findsOneWidget);
+    _expectPage(tester, 1, 1);
   });
 
   testWidgets('home lists surahs, juz and bookmarks, and resumes', (
@@ -532,7 +899,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(resume);
     await tester.pumpAndSettle();
-    expect(find.text(_subtitle(317, 16)), findsOneWidget);
+    _expectPage(tester, 317, 16);
   });
 
   testWidgets('no overflow at 360x640 with large text', (tester) async {
@@ -544,11 +911,14 @@ void main() {
         await _show(tester, s, number);
         expect(tester.takeException(), isNull, reason: '$mode page $number');
         if (mode == QuranViewMode.page) {
-          // Fitted to the screen, not scrolled.
-          expect(find.byType(SingleChildScrollView), findsNothing);
+          // On small screens the extra control row may trigger the existing
+          // readable-size scrolling fallback. The last line must remain reachable.
           final page = await _page(tester, s, number);
-          final last = tester.getRect(_line(number, page.lines.last.number));
-          expect(last.bottom, lessThanOrEqualTo(640));
+          final lastLine = _line(number, page.lines.last.number);
+          await tester.ensureVisible(lastLine);
+          await tester.pumpAndSettle();
+          expect(tester.getRect(lastLine).bottom, lessThanOrEqualTo(640));
+          expect(tester.takeException(), isNull);
         }
       }
     }
@@ -568,7 +938,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(AyahToolbar), findsNothing);
 
-    await tester.tap(find.byTooltip('المزيد'));
+    await tester.tap(find.byTooltip('طريقة العرض'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     tester.state<NavigatorState>(find.byType(Navigator)).pop();

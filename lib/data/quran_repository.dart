@@ -8,10 +8,10 @@ import 'quran_models.dart';
 export 'quran_models.dart';
 
 typedef _Letters = ({
-  String text,
-  List<int> starts,
-  List<({int surah, int ayah, int index})> words,
-  Map<(int, int), int> counts,
+String text,
+List<int> starts,
+List<({int surah, int ayah, int index})> words,
+Map<(int, int), int> counts,
 });
 
 /// Read access to the bundled mushaf.
@@ -22,7 +22,10 @@ class QuranRepository {
   final Database _db;
   List<Surah>? _surahs;
   List<JuzStart>? _juz;
+  Map<int, int>? _pageStartSurahs;
+  static const _pageCacheLimit = 32;
   final Map<int, MushafPage> _pages = {};
+  final Map<int, Future<MushafPage>> _pendingPages = {};
 
   Future<List<Surah>> surahs() async => _surahs ??= [
     for (final r in await _db.rawQuery('SELECT * FROM surahs ORDER BY number'))
@@ -37,22 +40,46 @@ class QuranRepository {
 
   static String _bare(String name) => name.replaceFirst('سورة ', '');
 
+  /// Small index for the slider: the first surah on every printed page.
+  /// No page text or images are loaded to build this index.
+  Future<Map<int, int>> pageStartSurahs() async =>
+      _pageStartSurahs ??= Map<int, int>.unmodifiable({
+        for (final row in await _db.rawQuery(
+          'SELECT page, MIN(surah) AS surah FROM ayat GROUP BY page',
+        ))
+          (row['page'] as int): row['surah'] as int,
+      });
+
   /// Page [number] in 1..[kMushafPageCount].
   Future<MushafPage> page(int number) async {
-    final cached = _pages[number];
-    if (cached != null) return cached;
+    final cached = _pages.remove(number);
+    if (cached != null) {
+      _pages[number] = cached;
+      return cached;
+    }
+    // A viewport and a reading-position save may request the same page.
+    return _pendingPages.putIfAbsent(number, () {
+      return _readPage(number).whenComplete(() {
+        _pendingPages.remove(number);
+      });
+    });
+  }
+
+  Future<MushafPage> _readPage(int number) async {
     final rows = await _db.rawQuery(
       'SELECT line, kind, surah, words FROM lines WHERE page = ? ORDER BY line',
       [number],
     );
     if (rows.isEmpty) throw RangeError.range(number, 1, kMushafPageCount);
-    final juz = await _db.rawQuery(
-      'SELECT MIN(juz) AS juz FROM ayat WHERE page = ?',
+    final metadata = await _db.rawQuery(
+      'SELECT juz, hizb_quarter FROM ayat '
+          'WHERE page = ? ORDER BY surah, ayah LIMIT 1',
       [number],
     );
-    return _pages[number] = MushafPage(
+    final page = MushafPage(
       number: number,
-      juz: juz.first['juz'] as int,
+      juz: metadata.first['juz'] as int,
+      hizbQuarter: metadata.first['hizb_quarter'] as int,
       lines: [
         for (final r in rows)
           MushafLine(
@@ -67,6 +94,11 @@ class QuranRepository {
           ),
       ],
     );
+    _pages[number] = page;
+    while (_pages.length > _pageCacheLimit) {
+      _pages.remove(_pages.keys.first);
+    }
+    return page;
   }
 
   static List<MushafWord> _words(String encoded) => [
@@ -107,7 +139,7 @@ class QuranRepository {
         : (null, null);
     final rows = await _db.rawQuery(
       'SELECT surah, ayah FROM ayat '
-      '${column == null ? '' : 'WHERE $column = ? '}ORDER BY surah, ayah',
+          '${column == null ? '' : 'WHERE $column = ? '}ORDER BY surah, ayah',
       [?value],
     );
     return [for (final r in rows) AyahRef(r['surah'] as int, r['ayah'] as int)];
@@ -124,7 +156,7 @@ class QuranRepository {
   Future<AyahRef> firstAyahOn(int page) async {
     final rows = await _db.rawQuery(
       'SELECT surah, ayah FROM ayat WHERE page = ? '
-      'ORDER BY surah, ayah LIMIT 1',
+          'ORDER BY surah, ayah LIMIT 1',
       [page],
     );
     return AyahRef(rows.first['surah'] as int, rows.first['ayah'] as int);
@@ -152,7 +184,7 @@ class QuranRepository {
     for (final r in await _db.rawQuery(
       // One pass: the lowest (surah, ayah) of each juz.
       'SELECT juz, page, surah, ayah FROM ayat WHERE surah * 1000 + ayah IN '
-      '(SELECT MIN(surah * 1000 + ayah) FROM ayat GROUP BY juz) ORDER BY juz',
+          '(SELECT MIN(surah * 1000 + ayah) FROM ayat GROUP BY juz) ORDER BY juz',
     ))
       JuzStart(
         r['juz'] as int,
@@ -197,10 +229,10 @@ class QuranRepository {
     }
     starts.add(text.length);
     return (
-      text: text.toString(),
-      starts: starts,
-      words: words,
-      counts: counts,
+    text: text.toString(),
+    starts: starts,
+    words: words,
+    counts: counts,
     );
   }
 
@@ -233,9 +265,9 @@ class QuranRepository {
   /// The mushaf's words for a run of search words, with the ayah medallions of
   /// the ayat it finishes.
   Future<List<MushafWord>?> _wordsOf(
-    _Letters quran,
-    List<({int surah, int ayah, int index})> run,
-  ) async {
+      _Letters quran,
+      List<({int surah, int ayah, int index})> run,
+      ) async {
     final found = <MushafWord>[];
     var start = 0;
     while (start < run.length) {
@@ -282,7 +314,7 @@ class QuranRepository {
     if (needle.isEmpty) return const [];
     final escaped = needle.replaceAllMapped(
       RegExp(r'[\\%_]'),
-      (m) => '\\${m[0]}',
+          (m) => '\\${m[0]}',
     );
     final rows = await _db.rawQuery(
       r"SELECT surah, ayah, page, text FROM ayat WHERE search LIKE ? ESCAPE '\' "

@@ -343,7 +343,11 @@ def juz_starts(metadata_path: Path) -> list:
     return [(int(j.get("sura")), int(j.get("aya")))
             for j in root.findall("./juzs/juz")]
 
-
+def hizb_quarter_starts(metadata_path: Path) -> list:
+    """[(surah, ayah)] where hizb quarters 1..240 begin."""
+    root = ET.parse(metadata_path).getroot()
+    return [(int(q.get("sura")), int(q.get("aya")))
+            for q in root.findall("./hizbs/quarter")]
 class Words:
     """The words of every ayah with their tajweed spans, handed out in order."""
 
@@ -439,7 +443,8 @@ CREATE TABLE surahs (
     start_page INTEGER NOT NULL, is_meccan INTEGER NOT NULL);
 CREATE TABLE ayat (
     surah INTEGER NOT NULL, ayah INTEGER NOT NULL, page INTEGER NOT NULL,
-    juz INTEGER NOT NULL, text TEXT NOT NULL, search TEXT NOT NULL,
+    juz INTEGER NOT NULL, hizb_quarter INTEGER NOT NULL,
+    text TEXT NOT NULL, search TEXT NOT NULL,
     PRIMARY KEY (surah, ayah)) WITHOUT ROWID;
 CREATE INDEX ayat_page ON ayat (page);
 CREATE TABLE lines (
@@ -573,14 +578,23 @@ def build(root: Path, out: Path) -> dict:
     starts = juz_starts(metadata_path)
     if len(starts) != 30:
         raise ValueError("expected 30 juz")
+    quarter_starts = hizb_quarter_starts(metadata_path)
+    if len(quarter_starts) != 240:
+        raise ValueError("expected 240 hizb quarters")
+
+    if quarter_starts != sorted(set(quarter_starts)):
+        raise ValueError("invalid hizb quarter order")
     basmala_plain = simple[(1, 1)]
     for surah, ayah in sorted(text):
         search = simple[(surah, ayah)]
         if ayah == 1 and surah not in (1, 9):
             search = search.removeprefix(basmala_plain + " ")
         juz = sum(1 for start in starts if start <= (surah, ayah))
-        db.execute("INSERT INTO ayat VALUES (?,?,?,?,?,?)",
-                   (surah, ayah, pages[(surah, ayah)], juz,
+        hizb_quarter = sum(
+            1 for start in quarter_starts if start <= (surah, ayah)
+        )
+        db.execute("INSERT INTO ayat VALUES (?,?,?,?,?,?,?)",
+                   (surah, ayah, pages[(surah, ayah)], juz, hizb_quarter,
                     without_basmala(surah, ayah, text[(surah, ayah)]),
                     normalize_search(search)))
 
