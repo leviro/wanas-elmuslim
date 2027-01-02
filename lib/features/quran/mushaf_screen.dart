@@ -11,6 +11,7 @@ import '../../app/app_scope.dart';
 import '../../app/device.dart';
 import '../../core/dates.dart';
 import '../../data/app_settings.dart';
+import '../../data/prayer/prayer_calculator.dart';
 import '../../data/quran_models.dart';
 import '../../data/recitations.dart';
 import '../../theme/app_theme.dart';
@@ -289,7 +290,7 @@ class _MushafScreenState extends State<MushafScreen> {
     if (number == _recorded) return _readingWrites;
     _recorded = number;
     final AppScope(:quran, :user, :clock) = _scope!;
-    final day = clock();
+    final day = logicalDay(user.prayerConfig, clock());
     final highlight = widget.highlight;
     // Preserve the order of saves, even when the user jumps again before
     // the previous page has finished loading.

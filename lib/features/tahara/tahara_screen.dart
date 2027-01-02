@@ -68,14 +68,17 @@ class _TaharaScreenState extends State<TaharaScreen> {
     final at = await _askTime();
     if (at == null || !mounted) return;
     final scope = AppScope.of(context);
-    await scope.user.setExcused(false, at);
+    await scope.user.setExcused(false, logicalDay(scope.user.prayerConfig, at));
     await scope.notifications?.reschedule();
     if (mounted) setState(() => _pureAt = at);
   }
 
   Future<void> _start() async {
     final scope = AppScope.of(context);
-    await scope.user.setExcused(true, scope.clock());
+    await scope.user.setExcused(
+      true,
+      logicalDay(scope.user.prayerConfig, scope.clock()),
+    );
     await scope.notifications?.reschedule();
     if (mounted) setState(() => _pureAt = null);
   }
@@ -109,10 +112,10 @@ class _TaharaScreenState extends State<TaharaScreen> {
     final theme = Theme.of(context);
     final started = scope.user.excuseStarted;
     final days = scope.user.excuseDays;
-    final now = scope.clock();
+    final today = logicalDay(scope.user.prayerConfig, scope.clock());
     final day = started == null
         ? 0
-        : DateTime.utc(now.year, now.month, now.day)
+        : DateTime.utc(today.year, today.month, today.day)
                   .difference(
                     DateTime.utc(started.year, started.month, started.day),
                   )

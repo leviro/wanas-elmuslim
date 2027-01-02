@@ -7,6 +7,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/app_scope.dart';
 import '../../core/dates.dart';
 import '../../data/adhkar_repository.dart';
+import '../../data/app_settings.dart';
+import '../../data/prayer/prayer_calculator.dart';
 import '../../theme/app_theme.dart';
 import 'hadith_screen.dart';
 import 'memorize.dart';
@@ -63,7 +65,7 @@ class _NawawiScreenState extends State<NawawiScreen> {
               final progress = decodeProgress(
                 scope.user.setting(kNawawiSettingKey),
               );
-              final today = scope.clock();
+              final today = logicalDay(scope.user.prayerConfig, scope.clock());
               final memorised = progress.values
                   .where((p) => p.memorised)
                   .length;

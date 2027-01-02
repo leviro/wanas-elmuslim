@@ -68,6 +68,8 @@ void main() {
     expect((week['2026-12-25']! as List).first, {
       'id': 'prayer:fajr',
       'title': 'صلاة الفجر',
+      'availableAt': isA<int>(),
+      'availableTime': isA<String>(),
     });
   });
 }

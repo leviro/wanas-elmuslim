@@ -28,6 +28,7 @@ import 'package:wanasmuslim/features/support/support_screen.dart';
 import 'package:wanasmuslim/theme/brand.dart';
 
 import 'support.dart';
+import 'package:wanasmuslim/features/companion/follow_up_screen.dart';
 import 'package:wanasmuslim/features/home/prayer_follow_up_card.dart';
 
 class _DisabledGeolocator extends GeolocatorPlatform {
@@ -479,7 +480,7 @@ void main() {
   });
 
   testWidgets(
-    'prayer follow-up reveals prayers as their times arrive and resets daily',
+    'prayer follow-up locks prayers before their time and rolls over at Fajr',
     (tester) async {
       const config = PrayerConfig();
       final date = DateTime(2026, 12, 25);
@@ -519,37 +520,123 @@ void main() {
 
       await settle();
 
-      expect(find.text('لم يدخل وقت صلاة الفجر بعد'), findsOneWidget);
-
+      // One second before Dec 25 Fajr is still Dec 24: all 5 prayers are open.
       for (final prayer in prayers) {
-        expect(find.text(prayer.arabicName), findsNothing);
+        expect(find.text(prayer.arabicName), findsOneWidget);
       }
+      expect(find.byIcon(Icons.lock_outline_rounded), findsNothing);
 
+      // As each Dec 25 prayer time arrives, it unlocks while later prayers stay
+      // visible and locked with their time hints.
       for (var i = 0; i < prayers.length; i++) {
         now = day.times[prayers[i]]!;
         await settle();
 
-        for (var j = 0; j < prayers.length; j++) {
+        for (final prayer in prayers) {
+          expect(find.text(prayer.arabicName), findsOneWidget);
+        }
+        expect(
+          find.byIcon(Icons.lock_outline_rounded),
+          findsNWidgets(prayers.length - 1 - i),
+        );
+        for (var j = i + 1; j < prayers.length; j++) {
           expect(
-            find.text(prayers[j].arabicName),
-            j <= i ? findsOneWidget : findsNothing,
+            find.text('عند ${formatPrayerTime(day.times[prayers[j]]!)}'),
+            findsOneWidget,
           );
         }
       }
 
+      // After midnight, 1 second before Dec 26 Fajr: still Dec 25 logical day,
+      // so Dec 25's Isha remains open to log.
       final tomorrow = prayerDayFor(config, DateTime(2026, 12, 26));
-
       now = tomorrow.times[PrayerKind.fajr]!.subtract(
         const Duration(seconds: 1),
       );
-
       await settle();
+      expect(find.byIcon(Icons.lock_outline_rounded), findsNothing);
 
-      for (final prayer in prayers) {
-        expect(find.text(prayer.arabicName), findsNothing);
+      // Exactly at Dec 26 Fajr: logical day rolls over to Dec 26; Fajr is open
+      // and the remaining four prayers are locked.
+      now = tomorrow.times[PrayerKind.fajr]!;
+      await settle();
+      expect(find.byIcon(Icons.lock_outline_rounded), findsNWidgets(4));
+
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
+    'prayer follow-up allows logging yesterday\'s Isha when Isha falls after midnight',
+    (tester) async {
+      final date = DateTime(2026, 12, 25);
+      const base = PrayerConfig();
+      final baseIsha = prayerDayFor(base, date).times[PrayerKind.isha]!;
+      final minsToMidnight = DateTime(
+        date.year,
+        date.month,
+        date.day + 1,
+      ).difference(baseIsha).inMinutes;
+      // Place west enough that Dec 25's Isha lands at ~00:25 on Dec 26 local.
+      final config = PrayerConfig(
+        place: PrayerPlace(
+          name: 'غرب',
+          latitude: 30.0,
+          longitude: base.place.longitude - (minsToMidnight + 25) / 4.0,
+        ),
+        method: PrayerMethod.egyptian,
+      );
+      final ishaTime = prayerDayFor(config, date).times[PrayerKind.isha]!;
+      expect(ishaTime.day, 26);
+
+      // 1 minute before post-midnight Isha: still Dec 25, Isha is locked.
+      var now = ishaTime.subtract(const Duration(minutes: 1));
+      final services = (await tester.runAsync(
+        () => openTestServices(clock: () => now),
+      ))!;
+      addTearDown(() => tester.runAsync(services.user.close));
+      await tester.runAsync(() => services.user.setPrayerConfig(config));
+
+      await pumpScreen(
+        tester,
+        services,
+        const Scaffold(body: PrayerFollowUpCard()),
+      );
+
+      Future<void> settle() async {
+        await tester.pump(const Duration(seconds: 1));
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 100)),
+        );
+        await tester.pumpAndSettle();
       }
 
-      expect(find.text('لم يدخل وقت صلاة الفجر بعد'), findsOneWidget);
+      await settle();
+      expect(find.byIcon(Icons.lock_outline_rounded), findsOneWidget);
+      expect(find.text('عند ${formatPrayerTime(ishaTime)}'), findsOneWidget);
+
+      // 5 minutes after post-midnight Isha (before Dec 26 Fajr): unlocks and
+      // logs under Dec 25 (not Dec 26).
+      now = ishaTime.add(const Duration(minutes: 5));
+      await settle();
+      expect(find.byIcon(Icons.lock_outline_rounded), findsNothing);
+
+      await tester.tap(find.text(PrayerKind.isha.arabicName));
+      await settle();
+      expect(find.byType(FollowUpScreen), findsOneWidget);
+      await tester.tap(find.text('صليت'));
+      await settle();
+
+      expect(
+        (await tester.runAsync(() => services.user.checkedItems(date)))!,
+        contains('prayer:isha'),
+      );
+      expect(
+        (await tester.runAsync(
+          () => services.user.checkedItems(DateTime(2026, 12, 26)),
+        ))!,
+        isNot(contains('prayer:isha')),
+      );
 
       await tester.pumpWidget(const SizedBox());
     },

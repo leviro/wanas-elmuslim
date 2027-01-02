@@ -304,6 +304,7 @@ class _HomeDynamicSections extends StatelessWidget {
 
   Future<_HomeData> _load() async {
     final DateTime now = scope.clock();
+    final DateTime today = logicalDay(scope.user.prayerConfig, now);
     final AyahRef? last = await scope.user.lastRead();
     final List<Surah> surahs = await scope.quran.surahs();
     final int page = last == null ? 1 : await scope.quran.pageOf(last);
@@ -315,7 +316,7 @@ class _HomeDynamicSections extends StatelessWidget {
           );
 
     final categories = await scope.adhkar.categories();
-    final counts = await scope.user.dhikrCounts(now);
+    final counts = await scope.user.dhikrCounts(today);
     final adhkarToday = <({AdhkarCategory category, int done})>[];
     final currentSeed = switch (currentPeriod(scope.user.prayerConfig, now)) {
       PrayerKind.fajr || PrayerKind.sunrise => 'morning',
@@ -333,8 +334,12 @@ class _HomeDynamicSections extends StatelessWidget {
       adhkarToday.add((category: category, done: done));
     }
 
-    final List<Wird> wirds = await scope.user.wirds(now);
-    final DateTime sevenStart = DateTime(now.year, now.month, now.day - 6);
+    final List<Wird> wirds = await scope.user.wirds(today);
+    final DateTime sevenStart = DateTime(
+      today.year,
+      today.month,
+      today.day - 6,
+    );
     final List<JourneyDay> lastSevenDays = await scope.user.journey(sevenStart);
 
     return _HomeData(
@@ -346,8 +351,8 @@ class _HomeDynamicSections extends StatelessWidget {
       lastSevenDays: lastSevenDays,
       challengeDone: await challengeProgress(
         scope.user,
-        challengeFor(now),
-        now,
+        challengeFor(today),
+        today,
       ),
     );
   }
@@ -376,13 +381,17 @@ class _HomeDynamicSections extends StatelessWidget {
                 child: LoadingState(),
               );
             }
+            final DateTime today = logicalDay(
+              scope.user.prayerConfig,
+              scope.clock(),
+            );
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _NowRow(data: data),
                 const SizedBox(height: 10),
                 // The checklist card below already says an excuse is on.
-                if (!scope.user.excused(scope.clock())) ...[
+                if (!scope.user.excused(today)) ...[
                   const PrayerFollowUpCard(),
                   const SizedBox(height: 10),
                 ],
@@ -391,17 +400,14 @@ class _HomeDynamicSections extends StatelessWidget {
                 const DailyCard(),
                 const SizedBox(height: 10),
                 _ChallengeCard(
-                  challenge: challengeFor(scope.clock()),
+                  challenge: challengeFor(today),
                   done: data.challengeDone,
                   lastPage: data.page,
                 ),
                 const SizedBox(height: 14),
                 _WirdSection(wirds: data.wirds),
                 const SizedBox(height: 4),
-                _LastSevenDaysSection(
-                  days: data.lastSevenDays,
-                  now: scope.clock(),
-                ),
+                _LastSevenDaysSection(days: data.lastSevenDays, now: today),
               ],
             );
           },
@@ -706,8 +712,10 @@ class _WirdCard extends StatelessWidget {
                         minimumSize: const Size(48, 48),
                         padding: const EdgeInsets.symmetric(horizontal: 12),
                       ),
-                      onPressed: () =>
-                          scope.user.tickWird(wird.id, scope.clock()),
+                      onPressed: () => scope.user.tickWird(
+                        wird.id,
+                        logicalDay(scope.user.prayerConfig, scope.clock()),
+                      ),
                       child: Text('+${arabicDigits(1)}'),
                     ),
                   ],

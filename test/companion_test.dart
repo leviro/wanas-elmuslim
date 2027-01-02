@@ -9,6 +9,7 @@ import 'package:wanasmuslim/data/reminders/reminder_plan.dart';
 import 'package:wanasmuslim/data/reminders/reminder_settings.dart';
 import 'package:wanasmuslim/data/tasks.dart';
 import 'package:wanasmuslim/features/companion/follow_up_screen.dart';
+import 'package:wanasmuslim/features/prayer/prayer_format.dart';
 
 import 'support.dart';
 
@@ -188,11 +189,15 @@ void main() {
 
     await settle();
 
-    // Attempt to complete Asr before its time.
+    // Before Asr time: hint is visible, button is disabled, and tapping does nothing.
+    expect(find.text('متاح عند ${formatPrayerTime(asrTime)}'), findsOneWidget);
+    final buttonBefore = tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, 'صليت'),
+    );
+    expect(buttonBefore.onPressed, isNull);
+
     await tester.tap(find.text('صليت'));
     await settle();
-
-    expect(find.text('لم يدخل وقت الصلاة بعد'), findsOneWidget);
 
     final before = (await tester.runAsync(
       () => services.user.checkedItems(day),
@@ -200,9 +205,12 @@ void main() {
 
     expect(before, isNot(contains('prayer:asr')));
 
-    // Asr has now started.
+    // Asr has now started: timer unlocks the button.
     now = asrTime;
+    await tester.pump(const Duration(seconds: 1));
+    await settle();
 
+    expect(find.text('متاح عند ${formatPrayerTime(asrTime)}'), findsNothing);
     await tester.tap(find.text('صليت'));
     await settle();
 

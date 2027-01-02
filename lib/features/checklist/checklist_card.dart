@@ -16,6 +16,7 @@ import '../../data/tasks.dart';
 import '../../theme/app_theme.dart';
 import '../adhkar/adhkar_category_screen.dart';
 import '../companion/follow_up_screen.dart';
+import '../prayer/prayer_format.dart';
 import '../tasks/task_history_screen.dart';
 import '../tahara/tahara_screen.dart';
 import '../tasks/task_setup_screen.dart';
@@ -52,8 +53,20 @@ class _ChecklistCardState extends State<ChecklistCard> {
   bool _all = false;
   int _request = 0;
   Timer? _next;
+  Timer? _tickTimer;
+  DateTime? _lastDay;
+  Set<String> _lastLocked = const {};
   int _streak = 0;
   int _mosque = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _tickTimer = Timer.periodic(
+      const Duration(seconds: 1),
+      (_) => _checkTime(),
+    );
+  }
 
   @override
   void didChangeDependencies() {
@@ -70,14 +83,38 @@ class _ChecklistCardState extends State<ChecklistCard> {
   @override
   void dispose() {
     _next?.cancel();
+    _tickTimer?.cancel();
     _scope?.user.removeListener(_load);
     super.dispose();
+  }
+
+  void _checkTime() {
+    if (!mounted || _scope == null) return;
+    final scope = _scope!;
+    final now = scope.clock();
+    final config = scope.user.prayerConfig;
+    final today = logicalDay(config, now);
+    if (_lastDay != null && _lastDay != today) {
+      _load();
+      return;
+    }
+    final prayerDay = prayerDayFor(config, today);
+    final locked = {
+      for (final item in _items)
+        if (!isTaskAvailableForDay(item.id, prayerDay, now)) item.id,
+    };
+    if (locked.length != _lastLocked.length ||
+        !locked.every(_lastLocked.contains)) {
+      setState(() => _lastLocked = locked);
+    }
   }
 
   Future<void> _load() async {
     final scope = _scope!;
     final request = ++_request;
-    final today = scope.clock();
+    final now = scope.clock();
+    final config = scope.user.prayerConfig;
+    final today = logicalDay(config, now);
     final wirds = await scope.user.wirds(today);
     final items = dailyChecklist(
       tasks: scope.user.tasks,
@@ -102,7 +139,13 @@ class _ChecklistCardState extends State<ChecklistCard> {
       DateTime(today.year, today.month, today.day - 6),
     );
     if (!mounted || request != _request) return;
+    final prayerDay = prayerDayFor(config, today);
     setState(() {
+      _lastDay = today;
+      _lastLocked = {
+        for (final item in items)
+          if (!isTaskAvailableForDay(item.id, prayerDay, now)) item.id,
+      };
       _streak = streak;
       _mosque = mosque;
       _items = items;
@@ -136,23 +179,18 @@ class _ChecklistCardState extends State<ChecklistCard> {
   Future<void> _toggle(ChecklistItem item) async {
     final scope = _scope!;
     final on = !_done.contains(item.id);
-    final today = scope.clock();
+    final now = scope.clock();
+    final today = logicalDay(scope.user.prayerConfig, now);
     final prayer = item.task?.prayer;
 
-    if (on &&
-        item.task?.kind == TaskKind.prayer &&
-        prayer != null &&
-        !hasPrayerStarted(scope.user.prayerConfig, prayer, today, today)) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('لم يدخل وقت الصلاة بعد')));
+    if (!isTaskAvailable(item.id, scope.user.prayerConfig, today, now)) {
       return;
     }
     setState(
       () => _done = on ? {..._done, item.id} : ({..._done}..remove(item.id)),
     );
     if (on) await playTick();
-    await scope.user.setChecked(item.id, today, on);
+    if (!await setTaskChecked(scope.user, item.id, today, on, now)) return;
     // A man who ticks a prayer is asked where he prayed it.
     if (on &&
         mounted &&
@@ -209,10 +247,10 @@ class _ChecklistCardState extends State<ChecklistCard> {
         ),
       );
     } else if (item.task case final task? when task.kind == TaskKind.prayer) {
+      final today = logicalDay(_scope!.user.prayerConfig, _scope!.clock());
       await navigator.push(
         MaterialPageRoute<void>(
-          builder: (_) =>
-              FollowUpScreen(prayer: task.prayer!, day: _scope!.clock()),
+          builder: (_) => FollowUpScreen(prayer: task.prayer!, day: today),
         ),
       );
       await _load();
@@ -230,8 +268,12 @@ class _ChecklistCardState extends State<ChecklistCard> {
         : const Duration(milliseconds: 320);
     final done = _items.where((i) => _done.contains(i.id)).length;
     final complete = _items.isNotEmpty && done == _items.length;
-    final user = AppScope.of(context).user;
-    final excused = user.excused(AppScope.of(context).clock());
+    final scope = AppScope.of(context);
+    final user = scope.user;
+    final now = scope.clock();
+    final today = logicalDay(user.prayerConfig, now);
+    final prayerDay = prayerDayFor(user.prayerConfig, today);
+    final excused = user.excused(today);
     final standing = [
       if (_streak > 0) '🔥 ${arabicDigits(_streak)} يوم على فرائضك',
       if (user.gender == Gender.man && _mosque > 0)
@@ -347,7 +389,10 @@ class _ChecklistCardState extends State<ChecklistCard> {
                           await openTahara(context);
                         } else {
                           final scope = AppScope.of(context);
-                          await user.setExcused(true, scope.clock());
+                          await user.setExcused(
+                            true,
+                            logicalDay(user.prayerConfig, scope.clock()),
+                          );
                           await scope.notifications?.reschedule();
                         }
                       },
@@ -361,6 +406,8 @@ class _ChecklistCardState extends State<ChecklistCard> {
                   key: ValueKey(item.id),
                   item: item,
                   done: _done.contains(item.id),
+                  available: isTaskAvailableForDay(item.id, prayerDay, now),
+                  availableAt: taskAvailableAtForDay(item.id, prayerDay),
                   duration: motion,
                   onToggle: () => _toggle(item),
                   onOpen:
@@ -446,6 +493,8 @@ class _Row extends StatelessWidget {
     super.key,
     required this.item,
     required this.done,
+    required this.available,
+    required this.availableAt,
     required this.duration,
     required this.onToggle,
     required this.onOpen,
@@ -453,6 +502,8 @@ class _Row extends StatelessWidget {
 
   final ChecklistItem item;
   final bool done;
+  final bool available;
+  final DateTime? availableAt;
   final Duration duration;
   final VoidCallback onToggle;
   final VoidCallback? onOpen;
@@ -461,16 +512,21 @@ class _Row extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = AppColors.of(context);
+    final locked = !done && !available;
+    final hint = locked && availableAt != null
+        ? 'متاح عند ${formatPrayerTime(availableAt!)}'
+        : null;
     return Row(
       children: [
         Semantics(
           checked: done,
-          label: item.title,
+          enabled: !locked,
+          label: hint == null ? item.title : '${item.title}، $hint',
           button: true,
           excludeSemantics: true,
-          onTap: onToggle,
+          onTap: locked ? null : onToggle,
           child: InkResponse(
-            onTap: onToggle,
+            onTap: locked ? null : onToggle,
             radius: 24,
             child: SizedBox.square(
               dimension: 48,
@@ -484,20 +540,30 @@ class _Row extends StatelessWidget {
                     shape: BoxShape.circle,
                     color: done ? colors.accent : Colors.transparent,
                     border: Border.all(
-                      color: done ? colors.accent : colors.muted,
+                      color: done
+                          ? colors.accent
+                          : locked
+                          ? theme.colorScheme.outlineVariant
+                          : colors.muted,
                       width: 2,
                     ),
                   ),
-                  child: AnimatedScale(
-                    scale: done ? 1 : 0,
-                    duration: duration,
-                    curve: Curves.elasticOut,
-                    child: Icon(
-                      Icons.check_rounded,
-                      size: 15,
-                      color: theme.colorScheme.surface,
-                    ),
-                  ),
+                  child: locked
+                      ? Icon(
+                          Icons.lock_outline_rounded,
+                          size: 13,
+                          color: colors.muted,
+                        )
+                      : AnimatedScale(
+                          scale: done ? 1 : 0,
+                          duration: duration,
+                          curve: Curves.elasticOut,
+                          child: Icon(
+                            Icons.check_rounded,
+                            size: 15,
+                            color: theme.colorScheme.surface,
+                          ),
+                        ),
                 ),
               ),
             ),
@@ -506,19 +572,33 @@ class _Row extends StatelessWidget {
         Expanded(
           child: InkWell(
             borderRadius: BorderRadius.circular(12),
-            onTap: onOpen ?? onToggle,
+            onTap: locked ? null : (onOpen ?? onToggle),
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
-              child: AnimatedDefaultTextStyle(
-                duration: duration,
-                style: theme.textTheme.bodyMedium!.copyWith(
-                  color: done ? colors.muted : theme.colorScheme.onSurface,
-                  decoration: done
-                      ? TextDecoration.lineThrough
-                      : TextDecoration.none,
-                  decorationColor: colors.muted,
-                ),
-                child: Text(item.title),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  AnimatedDefaultTextStyle(
+                    duration: duration,
+                    style: theme.textTheme.bodyMedium!.copyWith(
+                      color: done || locked
+                          ? colors.muted
+                          : theme.colorScheme.onSurface,
+                      decoration: done
+                          ? TextDecoration.lineThrough
+                          : TextDecoration.none,
+                      decorationColor: colors.muted,
+                    ),
+                    child: Text(item.title),
+                  ),
+                  if (hint != null)
+                    Text(
+                      hint,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colors.muted,
+                      ),
+                    ),
+                ],
               ),
             ),
           ),

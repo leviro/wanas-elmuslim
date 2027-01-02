@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:wanasmuslim/data/checklist.dart';
 import 'package:wanasmuslim/data/prayer/cities.dart';
 import 'package:wanasmuslim/data/prayer/prayer_calculator.dart';
 import 'package:wanasmuslim/data/prayer/prayer_config.dart';
@@ -363,6 +364,140 @@ void main() {
       );
 
       expect(startedPrayersForDay(tomorrow, now), isEmpty);
+    });
+  });
+
+  group('logicalDay (Fajr-to-Fajr)', () {
+    const config = PrayerConfig(place: cairo, method: PrayerMethod.egyptian);
+    final date = DateTime(2026, 12, 25);
+    final day = prayerDayFor(config, date);
+    final fajr = day.times[PrayerKind.fajr]!;
+
+    test('between midnight and Fajr maps to the previous calendar day', () {
+      expect(
+        logicalDay(config, DateTime(2026, 12, 25, 0, 1)),
+        DateTime(2026, 12, 24),
+      );
+      expect(
+        logicalDay(config, fajr.subtract(const Duration(seconds: 1))),
+        DateTime(2026, 12, 24),
+      );
+    });
+
+    test('at Fajr and through 23:59 maps to the current calendar day', () {
+      expect(logicalDay(config, fajr), date);
+      expect(logicalDay(config, DateTime(2026, 12, 25, 12)), date);
+      expect(logicalDay(config, DateTime(2026, 12, 25, 23, 59)), date);
+    });
+
+    test('honours manual Fajr offset', () {
+      final shifted = config.withOffset(PrayerKind.fajr, 30);
+      expect(
+        logicalDay(shifted, fajr.add(const Duration(minutes: 15))),
+        DateTime(2026, 12, 24),
+      );
+      expect(logicalDay(shifted, fajr.add(const Duration(minutes: 30))), date);
+    });
+
+    test('Isha falling after midnight stays on the previous logical day', () {
+      // High-latitude summer: Stockholm on 2026-06-21 has Isha after 00:00.
+      const stockholm = PrayerConfig(
+        place: PrayerPlace(
+          name: 'ستوكهولم',
+          latitude: 59.3293,
+          longitude: 18.0686,
+        ),
+        method: PrayerMethod.muslimWorldLeague,
+      );
+      final june21 = DateTime(2026, 6, 21);
+      final june22 = DateTime(2026, 6, 22);
+      final isha = prayerDayFor(stockholm, june21).times[PrayerKind.isha]!;
+      final nextFajr = prayerDayFor(stockholm, june22).times[PrayerKind.fajr]!;
+
+      // Ensure our test fixture genuinely puts Isha after local midnight
+      // (or use an offset if host timezone shifts it onto June 21).
+      final PrayerConfig effectiveConfig;
+      final DateTime effectiveIsha;
+      final DateTime effectiveNextFajr;
+      if (isha.day == june22.day && isha.isBefore(nextFajr)) {
+        effectiveConfig = stockholm;
+        effectiveIsha = isha;
+        effectiveNextFajr = nextFajr;
+      } else {
+        // Construct a place where Isha is strictly after host local midnight
+        // and before next day's Fajr, independent of the host timezone.
+        final baseIsha = prayerDayFor(config, date).times[PrayerKind.isha]!;
+        final minsToMidnight = DateTime(
+          date.year,
+          date.month,
+          date.day + 1,
+        ).difference(baseIsha).inMinutes;
+        // Shift longitude west so Isha lands ~00:25 host local time.
+        final westLon = cairo.longitude - (minsToMidnight + 25) / 4.0;
+        effectiveConfig = PrayerConfig(
+          place: PrayerPlace(name: 'غرب', latitude: 30.0, longitude: westLon),
+          method: PrayerMethod.egyptian,
+        );
+        effectiveIsha = prayerDayFor(
+          effectiveConfig,
+          date,
+        ).times[PrayerKind.isha]!;
+        effectiveNextFajr = prayerDayFor(
+          effectiveConfig,
+          DateTime(2026, 12, 26),
+        ).times[PrayerKind.fajr]!;
+      }
+
+      final expectedDay = effectiveConfig == stockholm ? june21 : date;
+      final expectedNext = effectiveConfig == stockholm
+          ? june22
+          : DateTime(2026, 12, 26);
+
+      expect(effectiveIsha.day, expectedNext.day);
+      expect(effectiveIsha.isBefore(effectiveNextFajr), isTrue);
+
+      // After midnight, 1 minute before Isha: logical day is still yesterday,
+      // and Isha + after:isha are still locked.
+      final beforeIsha = effectiveIsha.subtract(const Duration(minutes: 1));
+      expect(logicalDay(effectiveConfig, beforeIsha), expectedDay);
+      expect(
+        isTaskAvailable(
+          'prayer:isha',
+          effectiveConfig,
+          expectedDay,
+          beforeIsha,
+        ),
+        isFalse,
+      );
+      expect(
+        isTaskAvailable('after:isha', effectiveConfig, expectedDay, beforeIsha),
+        isFalse,
+      );
+
+      // After Isha and before next Fajr: logical day is still yesterday,
+      // and Isha + after:isha are open!
+      final afterIsha = effectiveIsha.add(const Duration(minutes: 5));
+      expect(logicalDay(effectiveConfig, afterIsha), expectedDay);
+      expect(
+        isTaskAvailable('prayer:isha', effectiveConfig, expectedDay, afterIsha),
+        isTrue,
+      );
+      expect(
+        isTaskAvailable('after:isha', effectiveConfig, expectedDay, afterIsha),
+        isTrue,
+      );
+
+      // At next day's Fajr: logical day advances and next day's Isha is locked.
+      expect(logicalDay(effectiveConfig, effectiveNextFajr), expectedNext);
+      expect(
+        isTaskAvailable(
+          'prayer:isha',
+          effectiveConfig,
+          expectedNext,
+          effectiveNextFajr,
+        ),
+        isFalse,
+      );
     });
   });
 }

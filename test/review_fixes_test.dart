@@ -9,9 +9,7 @@ import 'package:wanasmuslim/features/home/daily_card.dart';
 import 'support.dart';
 
 void main() {
-  testWidgets('the daily card moves to the new day after midnight', (
-    tester,
-  ) async {
+  testWidgets('the daily card moves to the new day at Fajr', (tester) async {
     var now = DateTime(2026, 12, 25, 23, 50);
     final services = (await tester.runAsync(
       () => openTestServices(clock: () => now),
@@ -34,8 +32,13 @@ void main() {
     await settle();
     expect(find.text(await ayah(now)), findsOneWidget);
 
+    // Still the same day: a day starts at Fajr.
     now = DateTime(2026, 12, 26, 0, 10);
-    // What resuming the app does.
+    services.user.refresh(); // What resuming the app does.
+    await settle();
+    expect(find.text(await ayah(DateTime(2026, 12, 25))), findsOneWidget);
+
+    now = DateTime(2026, 12, 26, 7);
     services.user.refresh();
     await settle();
     expect(find.text(await ayah(now)), findsOneWidget);

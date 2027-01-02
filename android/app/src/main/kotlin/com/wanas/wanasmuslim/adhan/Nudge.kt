@@ -18,7 +18,7 @@ object Nudge {
 
     fun show(context: Context, item: AdhanItem) {
         val task = item.unless ?: return
-        if (task in UserDb.ticked(context, UserDb.day(item.at))) return
+        if (task in UserDb.ticked(context, UserDb.day(context, item.at))) return
         val manager = context.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(
             NotificationChannel(

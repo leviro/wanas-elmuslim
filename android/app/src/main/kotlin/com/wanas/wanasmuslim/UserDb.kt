@@ -3,6 +3,7 @@ package com.wanas.wanasmuslim
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteException
+import com.wanas.wanasmuslim.widgets.Schedule
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -14,6 +15,11 @@ import java.util.Locale
 object UserDb {
     fun day(at: Long = System.currentTimeMillis()): String =
         SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(at))
+
+    /** The user's logical day at [at] (starting at Fajr), falling back to the
+     *  calendar date when no saved schedule covers [at]. */
+    fun day(context: Context, at: Long = System.currentTimeMillis()): String =
+        Schedule.load(context)?.logicalDay(at) ?: day(at)
 
     fun <T> use(context: Context, block: (SQLiteDatabase) -> T): T? {
         val file = context.getDatabasePath("user.db")

@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/app_scope.dart';
 import '../../core/dates.dart';
+import '../../data/app_settings.dart';
+import '../../data/prayer/prayer_calculator.dart';
 import '../../data/user_store.dart';
 import '../../theme/app_theme.dart';
 import '../wird/wird_detail_screen.dart';
@@ -20,17 +22,17 @@ class JourneyScreen extends StatelessWidget {
   const JourneyScreen({super.key});
 
   Future<_Journey> _load(AppScope scope) async {
-    final now = scope.clock();
+    final today = logicalDay(scope.user.prayerConfig, scope.clock());
     final days = await scope.user.journey(
-      now.subtract(const Duration(days: 13)),
+      DateTime(today.year, today.month, today.day - 13),
     );
-    final wirds = await scope.user.wirds(now);
-    final won = await wonWeeks(scope.user, now);
+    final wirds = await scope.user.wirds(today);
+    final won = await wonWeeks(scope.user, today);
     return (
       days: days,
       wirds: wirds,
       won: won,
-      achievements: await achievements(scope.user, now, weeksWon: won.length),
+      achievements: await achievements(scope.user, today, weeksWon: won.length),
     );
   }
 
@@ -58,11 +60,11 @@ class JourneyScreen extends StatelessWidget {
             if (data == null) {
               return const LoadingState();
             }
-            final now = scope.clock();
+            final today = logicalDay(scope.user.prayerConfig, scope.clock());
             final byDay = {for (final d in data.days) d.day: d};
             final dates = [
               for (var offset = 13; offset >= 0; offset--)
-                DateTime(now.year, now.month, now.day - offset),
+                DateTime(today.year, today.month, today.day - offset),
             ];
             final totalPages = data.days.fold(0, (sum, d) => sum + d.pages);
             final totalAdhkar = data.days.fold(0, (sum, d) => sum + d.adhkar);
