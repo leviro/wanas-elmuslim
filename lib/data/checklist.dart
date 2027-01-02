@@ -3,6 +3,10 @@
 library;
 
 import '../core/dates.dart';
+import 'app_settings.dart';
+import 'prayer/prayer_calculator.dart';
+import 'prayer/prayer_config.dart';
+import 'prayer/prayer_kind.dart';
 import 'reminders/reminder_settings.dart';
 import 'tasbih.dart';
 import 'tasks.dart';
@@ -38,6 +42,70 @@ class ChecklistItem {
 
 /// Ticked from the home card once the ayah of the day has been read.
 const String kDailyAyahCheck = 'daily_ayah';
+
+/// The prayer [itemId] is gated on, or null if it has no start-time gate.
+///
+/// Prayers (`prayer:<name>`) and after-prayer adhkar (`after:<name>`) cannot
+/// be marked before that prayer's time on the logical day.
+PrayerKind? gatedPrayerForItem(String itemId) {
+  final String name;
+  if (itemId.startsWith('prayer:')) {
+    name = itemId.substring('prayer:'.length);
+  } else if (itemId.startsWith('after:')) {
+    name = itemId.substring('after:'.length);
+  } else {
+    return null;
+  }
+  final PrayerKind? kind = PrayerKind.values.asNameMap()[name];
+  return kind == PrayerKind.sunrise ? null : kind;
+}
+
+/// The instant [itemId] becomes available on [prayerDay], or null if it can be
+/// marked at any time of the day.
+DateTime? taskAvailableAtForDay(String itemId, PrayerDay prayerDay) {
+  final PrayerKind? prayer = gatedPrayerForItem(itemId);
+  return prayer == null ? null : prayerDay.times[prayer];
+}
+
+/// The instant [itemId] becomes available on logical [day], or null if it can
+/// be marked at any time of the day.
+DateTime? taskAvailableAt(String itemId, PrayerConfig config, DateTime day) {
+  final PrayerKind? prayer = gatedPrayerForItem(itemId);
+  if (prayer == null) return null;
+  return prayerDayFor(config, day).times[prayer];
+}
+
+/// Whether [itemId] can be toggled on [prayerDay] at [now].
+bool isTaskAvailableForDay(String itemId, PrayerDay prayerDay, DateTime now) {
+  final DateTime? at = taskAvailableAtForDay(itemId, prayerDay);
+  return at == null || !at.isAfter(now);
+}
+
+/// Whether [itemId] can be toggled on logical [day] at [now].
+bool isTaskAvailable(
+  String itemId,
+  PrayerConfig config,
+  DateTime day,
+  DateTime now,
+) {
+  final PrayerKind? prayer = gatedPrayerForItem(itemId);
+  if (prayer == null) return true;
+  return hasPrayerStarted(config, prayer, day, now);
+}
+
+/// Sets [itemId] on logical [day] only when it is available at [now].
+/// Returns true if the write took place, false when the task is still locked.
+Future<bool> setTaskChecked(
+  UserStore user,
+  String itemId,
+  DateTime day,
+  bool on,
+  DateTime now,
+) async {
+  if (!isTaskAvailable(itemId, user.prayerConfig, day, now)) return false;
+  await user.setChecked(itemId, day, on);
+  return true;
+}
 
 /// In the order the user keeps them.
 List<ChecklistItem> dailyChecklist({

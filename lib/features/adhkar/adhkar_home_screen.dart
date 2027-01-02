@@ -63,7 +63,7 @@ class _AdhkarHomeScreenState extends State<AdhkarHomeScreen> {
     final request = ++_request;
     try {
       final categories = _categories ??= await scope.adhkar.categories();
-      final today = scope.clock();
+      final today = logicalDay(scope.user.prayerConfig, scope.clock());
       final counts = await scope.user.dhikrCounts(today);
       final countedItems = await scope.adhkar.itemsByIds(counts.keys);
       final favIds = await scope.user.favoriteDhikr();

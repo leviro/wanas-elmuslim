@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/app_scope.dart';
 import '../../core/dates.dart';
 import '../../data/app_settings.dart';
+import '../../data/checklist.dart';
 import '../../data/companion.dart';
 import '../../data/prayer/prayer_calculator.dart';
 import '../../data/prayer/prayer_config.dart';
@@ -13,6 +14,15 @@ import '../../data/prayer/prayer_kind.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/async_states.dart';
 import '../companion/follow_up_screen.dart';
+import '../prayer/prayer_format.dart';
+
+const List<PrayerKind> _fivePrayers = <PrayerKind>[
+  PrayerKind.fajr,
+  PrayerKind.dhuhr,
+  PrayerKind.asr,
+  PrayerKind.maghrib,
+  PrayerKind.isha,
+];
 
 class PrayerFollowUpCard extends StatefulWidget {
   const PrayerFollowUpCard({super.key});
@@ -24,7 +34,7 @@ class PrayerFollowUpCard extends StatefulWidget {
 class _PrayerFollowUpCardState extends State<PrayerFollowUpCard> {
   Timer? _timer;
   DateTime? _lastDay;
-  List<PrayerKind> _lastVisiblePrayers = [];
+  List<PrayerKind> _lastStartedPrayers = [];
   PrayerDay? _cachedPrayerDay;
   String? _cachedConfig;
   Duration? _cachedTimeZoneOffset;
@@ -51,20 +61,24 @@ class _PrayerFollowUpCardState extends State<PrayerFollowUpCard> {
     return ListenableBuilder(
       listenable: scope.user,
       builder: (context, _) {
-        // Read here, so resuming after midnight moves on to the new day.
-        final day = scope.clock();
-        _lastDay = DateTime(day.year, day.month, day.day);
-
-        _lastVisiblePrayers = startedPrayersForDay(
-          _getPrayerDay(scope.user.prayerConfig, day),
-          day,
-        );
+        // Read here, so resuming after Fajr moves on to the new logical day.
+        final now = scope.clock();
+        final config = scope.user.prayerConfig;
+        final day = logicalDay(config, now);
+        final prayerDay = _getPrayerDay(config, day, now.timeZoneOffset);
+        _lastDay = day;
+        _lastStartedPrayers = [
+          for (final prayer in _fivePrayers)
+            if (isTaskAvailableForDay('prayer:${prayer.name}', prayerDay, now))
+              prayer,
+        ];
         if (scope.user.excused(day)) return const _Excused();
         return FutureBuilder<Set<String>>(
           // Yesterday's answers must not show while today's load.
           key: ValueKey(formatLocalDay(day)),
           future: scope.user.checkedItems(day),
-          builder: (context, snapshot) => _card(context, snapshot, day),
+          builder: (context, snapshot) =>
+              _card(context, snapshot, day, prayerDay, now),
         );
       },
     );
@@ -74,14 +88,16 @@ class _PrayerFollowUpCardState extends State<PrayerFollowUpCard> {
     BuildContext context,
     AsyncSnapshot<Set<String>> snapshot,
     DateTime day,
+    PrayerDay prayerDay,
+    DateTime now,
   ) {
-    final visiblePrayers = _lastVisiblePrayers;
     final theme = Theme.of(context);
-    final accent = AppColors.of(context).accent;
+    final colors = AppColors.of(context);
+    final accent = colors.accent;
     final answers = snapshot.data;
     final completed = answers == null
         ? null
-        : visiblePrayers
+        : _fivePrayers
               .where((p) => answers.contains('prayer:${p.name}'))
               .length;
     return Card(
@@ -108,53 +124,25 @@ class _PrayerFollowUpCardState extends State<PrayerFollowUpCard> {
             const SizedBox(height: 4),
             const Text('هل صليت اليوم؟'),
             const SizedBox(height: 12),
-
             if (snapshot.hasError &&
                 snapshot.connectionState == ConnectionState.done)
               const ErrorState(message: 'تعذّر تحميل سجل الصلاة.')
             else if (answers == null)
               const LinearProgressIndicator()
-            else if (visiblePrayers.isEmpty)
-              const Text('لم يدخل وقت صلاة الفجر بعد')
             else
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
                 alignment: WrapAlignment.spaceBetween,
                 children: [
-                  for (final prayer in visiblePrayers)
-                    InkWell(
-                      borderRadius: BorderRadius.circular(12),
-                      onTap: () => Navigator.of(context).push<void>(
-                        MaterialPageRoute(
-                          builder: (_) =>
-                              FollowUpScreen(prayer: prayer, day: day),
-                        ),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          vertical: 8,
-                          horizontal: 5,
-                        ),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              prayer.arabicName,
-                              style: theme.textTheme.labelMedium,
-                            ),
-                            const SizedBox(height: 6),
-                            Icon(
-                              answers.contains('prayer:${prayer.name}')
-                                  ? Icons.check_circle_outline
-                                  : Icons.radio_button_unchecked,
-                              color: answers.contains('prayer:${prayer.name}')
-                                  ? accent
-                                  : theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ],
-                        ),
-                      ),
+                  for (final prayer in _fivePrayers)
+                    _prayerButton(
+                      context,
+                      prayer: prayer,
+                      day: day,
+                      prayerDay: prayerDay,
+                      now: now,
+                      prayed: answers.contains('prayer:${prayer.name}'),
                     ),
                 ],
               ),
@@ -164,37 +152,118 @@ class _PrayerFollowUpCardState extends State<PrayerFollowUpCard> {
     );
   }
 
+  Widget _prayerButton(
+    BuildContext context, {
+    required PrayerKind prayer,
+    required DateTime day,
+    required PrayerDay prayerDay,
+    required DateTime now,
+    required bool prayed,
+  }) {
+    final theme = Theme.of(context);
+    final colors = AppColors.of(context);
+    final id = 'prayer:${prayer.name}';
+    final available = isTaskAvailableForDay(id, prayerDay, now);
+    final availableAt = taskAvailableAtForDay(id, prayerDay);
+    final locked = !prayed && !available;
+    final hint = locked && availableAt != null
+        ? 'عند ${formatPrayerTime(availableAt)}'
+        : null;
+
+    final content = Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 5),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            prayer.arabicName,
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: locked ? colors.muted : null,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Icon(
+            prayed
+                ? Icons.check_circle_outline
+                : locked
+                ? Icons.lock_outline_rounded
+                : Icons.radio_button_unchecked,
+            color: prayed
+                ? colors.accent
+                : locked
+                ? colors.muted
+                : theme.colorScheme.onSurfaceVariant,
+          ),
+          if (hint != null) ...[
+            const SizedBox(height: 2),
+            Text(
+              hint,
+              style: theme.textTheme.labelSmall?.copyWith(color: colors.muted),
+            ),
+          ],
+        ],
+      ),
+    );
+
+    if (locked) {
+      return Semantics(
+        enabled: false,
+        label: hint == null
+            ? prayer.arabicName
+            : '${prayer.arabicName}، متاح عند $hint',
+        excludeSemantics: true,
+        child: content,
+      );
+    }
+
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: () => Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (_) => FollowUpScreen(prayer: prayer, day: day),
+        ),
+      ),
+      child: content,
+    );
+  }
+
   void _checkPrayerTimes() {
     if (!mounted) return;
 
     final scope = AppScope.of(context);
     final now = scope.clock();
-    final today = DateTime(now.year, now.month, now.day);
+    final config = scope.user.prayerConfig;
+    final today = logicalDay(config, now);
+    final prayerDay = _getPrayerDay(config, today, now.timeZoneOffset);
 
-    final visiblePrayers = startedPrayersForDay(
-      _getPrayerDay(scope.user.prayerConfig, now),
-      now,
-    );
-    if (_lastDay != today || !listEquals(_lastVisiblePrayers, visiblePrayers)) {
+    final startedPrayers = [
+      for (final prayer in _fivePrayers)
+        if (isTaskAvailableForDay('prayer:${prayer.name}', prayerDay, now))
+          prayer,
+    ];
+    if (_lastDay != today || !listEquals(_lastStartedPrayers, startedPrayers)) {
       setState(() {
         _lastDay = today;
-        _lastVisiblePrayers = visiblePrayers;
+        _lastStartedPrayers = startedPrayers;
       });
     }
   }
 
-  PrayerDay _getPrayerDay(PrayerConfig config, DateTime now) {
-    final today = DateTime(now.year, now.month, now.day);
-
+  PrayerDay _getPrayerDay(
+    PrayerConfig config,
+    DateTime day,
+    Duration timeZoneOffset,
+  ) {
+    final normalized = DateTime(day.year, day.month, day.day);
     final encoded = config.encode();
 
     if (_cachedPrayerDay == null ||
-        _cachedPrayerDay!.date != today ||
+        _cachedPrayerDay!.date != normalized ||
         _cachedConfig != encoded ||
-        _cachedTimeZoneOffset != now.timeZoneOffset) {
-      _cachedPrayerDay = prayerDayFor(config, now);
+        _cachedTimeZoneOffset != timeZoneOffset) {
+      _cachedPrayerDay = prayerDayFor(config, normalized);
       _cachedConfig = encoded;
-      _cachedTimeZoneOffset = now.timeZoneOffset;
+      _cachedTimeZoneOffset = timeZoneOffset;
     }
 
     return _cachedPrayerDay!;

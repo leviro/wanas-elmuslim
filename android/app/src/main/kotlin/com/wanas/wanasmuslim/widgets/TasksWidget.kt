@@ -41,10 +41,21 @@ object Tasks {
     const val EXTRA_ID = "task"
     private const val SHOWN = 6
 
-    private data class Task(val id: String, val title: String, val done: Boolean)
+    private data class Task(
+        val id: String,
+        val title: String,
+        val done: Boolean,
+        val availableAt: Long? = null,
+        val availableTime: String? = null,
+    ) {
+        fun isAvailable(now: Long): Boolean = availableAt == null || now >= availableAt
+    }
 
     fun toggle(context: Context, id: String) {
-        val day = UserDb.day()
+        val now = System.currentTimeMillis()
+        val task = tasks(context, now)?.firstOrNull { it.id == id }
+        if (task != null && !task.isAvailable(now)) return
+        val day = UserDb.day(context, now)
         UserDb.use(context) { db ->
             val removed = db.delete("checks", "day = ? AND item = ?", arrayOf(day, id))
             if (removed == 0) {
@@ -62,9 +73,9 @@ object Tasks {
     }
 
     /** Today's list as the app sent it, marked with what has been ticked since. */
-    private fun tasks(context: Context): List<Task>? {
+    private fun tasks(context: Context, now: Long): List<Task>? {
         val json = Schedule.raw(context) ?: return null
-        val day = UserDb.day()
+        val day = UserDb.day(context, now)
         val list = try {
             JSONObject(json).optJSONObject("tasks")?.optJSONArray(day)
         } catch (_: JSONException) {
@@ -74,7 +85,20 @@ object Tasks {
         return (0 until list.length()).map {
             val task = list.getJSONObject(it)
             val id = task.getString("id")
-            Task(id, task.getString("title"), id in done || task.optBoolean("done"))
+            val availableAt =
+                if (task.has("availableAt") && !task.isNull("availableAt")) {
+                    task.optLong("availableAt")
+                } else {
+                    null
+                }
+            val availableTime = task.optString("availableTime").ifEmpty { null }
+            Task(
+                id = id,
+                title = task.getString("title"),
+                done = id in done || task.optBoolean("done"),
+                availableAt = availableAt,
+                availableTime = availableTime,
+            )
         }
     }
 
@@ -85,11 +109,13 @@ object Tasks {
         val manager = AppWidgetManager.getInstance(context)
         val ids = manager.getAppWidgetIds(ComponentName(context, TasksWidget::class.java))
         if (ids.isEmpty()) return
-        manager.updateAppWidget(ids, render(context, tasks(context)))
-        refreshAtMidnight(context)
+        val now = System.currentTimeMillis()
+        val list = tasks(context, now)
+        manager.updateAppWidget(ids, render(context, list, now))
+        scheduleRefresh(context, list, now)
     }
 
-    private fun render(context: Context, tasks: List<Task>?): RemoteViews {
+    private fun render(context: Context, tasks: List<Task>?, now: Long): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.widget_tasks)
         views.setOnClickPendingIntent(R.id.header, Links.pending(context, "tasks"))
         views.removeAllViews(R.id.rows)
@@ -110,11 +136,31 @@ object Tasks {
         }
         // What is left comes first; a ticked row stays when there is room.
         for (task in tasks.orEmpty().sortedBy { it.done }.take(SHOWN)) {
+            val locked = !task.done && !task.isAvailable(now)
             val row = RemoteViews(context.packageName, R.layout.widget_task_row)
-            row.setImageViewResource(R.id.check, if (task.done) R.drawable.ic_task_done else R.drawable.ic_task_open)
-            row.setTextViewText(R.id.task, task.title)
-            row.setTextColor(R.id.task, (if (task.done) 0xFF9FB0C4 else 0xFFF5F2EA).toInt())
-            row.setContentDescription(R.id.row, task.title)
+            row.setImageViewResource(
+                R.id.check,
+                when {
+                    task.done -> R.drawable.ic_task_done
+                    locked -> R.drawable.ic_task_locked
+                    else -> R.drawable.ic_task_open
+                },
+            )
+            val label = if (locked && task.availableTime != null) {
+                "${task.title} · ${task.availableTime}"
+            } else {
+                task.title
+            }
+            row.setTextViewText(R.id.task, label)
+            row.setTextColor(
+                R.id.task,
+                when {
+                    task.done -> 0xFF9FB0C4
+                    locked -> 0xFF6E7F94
+                    else -> 0xFFF5F2EA
+                }.toInt(),
+            )
+            row.setContentDescription(R.id.row, label)
             row.setOnClickPendingIntent(
                 R.id.row,
                 PendingIntent.getBroadcast(
@@ -131,16 +177,23 @@ object Tasks {
         return views
     }
 
-    private fun refreshAtMidnight(context: Context) {
-        val midnight = Calendar.getInstance().apply {
-            add(Calendar.DAY_OF_MONTH, 1)
-            set(Calendar.HOUR_OF_DAY, 0)
-            set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 5)
-        }
+    private fun scheduleRefresh(context: Context, tasks: List<Task>?, now: Long) {
+        val nextFajr = Schedule.load(context)?.nextFajr(now)
+        val nextUnlock = tasks.orEmpty()
+            .mapNotNull { it.availableAt }
+            .filter { it > now }
+            .minOrNull()
+        val nextAt = listOfNotNull(nextFajr, nextUnlock).minOrNull()?.plus(5_000L)
+            ?: Calendar.getInstance().apply {
+                timeInMillis = now
+                add(Calendar.DAY_OF_MONTH, 1)
+                set(Calendar.HOUR_OF_DAY, 0)
+                set(Calendar.MINUTE, 0)
+                set(Calendar.SECOND, 5)
+            }.timeInMillis
         context.getSystemService(AlarmManager::class.java).set(
             AlarmManager.RTC,
-            midnight.timeInMillis,
+            nextAt,
             PendingIntent.getBroadcast(
                 context,
                 0,

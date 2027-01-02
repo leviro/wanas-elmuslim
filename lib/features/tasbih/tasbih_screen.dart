@@ -12,6 +12,8 @@ import '../../app/app_scope.dart';
 import '../../app/device.dart';
 import '../../core/dates.dart';
 import '../../core/tick.dart';
+import '../../data/app_settings.dart';
+import '../../data/prayer/prayer_calculator.dart';
 import '../../data/user_store.dart';
 import '../../theme/app_theme.dart';
 import '../adhkar/adhkar_ring.dart';
@@ -87,7 +89,9 @@ class _TasbihScreenState extends State<TasbihScreen> {
     final scope = _scope;
     if (scope == null) return;
     final request = ++_request;
-    final counts = await scope.user.dhikrCounts(scope.clock());
+    final counts = await scope.user.dhikrCounts(
+      logicalDay(scope.user.prayerConfig, scope.clock()),
+    );
     final target = TasbihTarget.parse(
       scope.user.setting(kTasbihTargetSettingKey),
     );
@@ -117,7 +121,7 @@ class _TasbihScreenState extends State<TasbihScreen> {
     final id = _phrase!.id;
     final next = await scope.user.tickDhikr(
       id,
-      scope.clock(),
+      logicalDay(scope.user.prayerConfig, scope.clock()),
       kTasbihMaxTarget,
     );
     if (!mounted) return false;
@@ -348,7 +352,10 @@ class _TasbihScreenState extends State<TasbihScreen> {
       ),
     );
     if (confirmed != true || !mounted) return;
-    await scope.user.resetDhikr(phrase.id, scope.clock());
+    await scope.user.resetDhikr(
+      phrase.id,
+      logicalDay(scope.user.prayerConfig, scope.clock()),
+    );
     if (!mounted) return;
     _stopClock();
     setState(() {

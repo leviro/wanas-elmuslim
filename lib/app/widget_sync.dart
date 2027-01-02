@@ -50,6 +50,7 @@ String widgetSchedule(
     final hijri = HijriDate.of(day.date, offset: user.hijriOffset);
     final weekday = formatArabicDate(day.date).split('،').first;
     days.add({
+      'day': formatLocalDay(day.date),
       'date': '$weekday ${arabicDigits(hijri.day)} ${hijri.monthName}',
       'prayers': [
         for (final kind in PrayerKind.values)
@@ -90,11 +91,14 @@ String widgetSchedule(
 /// A week of to-do lists for the tasks widget, by `yyyy-mm-dd`. [done] is what
 /// the app already knows about today; the widget adds later ticks itself.
 Future<Map<String, Object>> widgetTasks(UserStore user, DateTime now) async {
+  final config = user.prayerConfig;
+  final today = logicalDay(config, now);
   final days = <String, Object>{};
   // The hadith moves on only as days are ticked, so the week shows today's.
-  final nawawi = await user.dueNawawi(now);
+  final nawawi = await user.dueNawawi(today);
   for (var offset = 0; offset < 7; offset++) {
-    final day = DateTime(now.year, now.month, now.day + offset);
+    final day = DateTime(today.year, today.month, today.day + offset);
+    final prayerDay = prayerDayFor(config, day);
     final wirds = await user.wirds(day);
     final items = dailyChecklist(
       tasks: user.tasks,
@@ -112,6 +116,10 @@ Future<Map<String, Object>> widgetTasks(UserStore user, DateTime now) async {
         {
           'id': item.id,
           'title': item.title,
+          if (taskAvailableAtForDay(item.id, prayerDay) case final at?) ...{
+            'availableAt': at.millisecondsSinceEpoch,
+            'availableTime': formatPrayerTime(at),
+          },
           // A tick can be undone on the widget; a reached goal cannot.
           if (item.wirdId != null && done.contains(item.id)) 'done': true,
         },

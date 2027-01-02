@@ -147,6 +147,27 @@ PrayerKind currentPeriod(PrayerConfig config, DateTime now) {
   return period ?? PrayerKind.isha;
 }
 
+/// The user's logical day at [now], as local midnight.
+///
+/// A day starts at Fajr, not at 00:00: between midnight and Fajr, [now] still
+/// belongs to the previous calendar day. Call this only on a wall-clock instant
+/// (`now`), never on an already-computed calendar date.
+DateTime logicalDay(PrayerConfig config, DateTime now) {
+  final DateTime local = now.toLocal();
+  PrayerDay? latest;
+  DateTime? latestFajr;
+  for (final PrayerDay day in _daysAround(config, local)) {
+    final DateTime fajr = day.times[PrayerKind.fajr]!;
+    if (!fajr.isAfter(local) &&
+        (latestFajr == null || fajr.isAfter(latestFajr))) {
+      latest = day;
+      latestFajr = fajr;
+    }
+  }
+  if (latest != null) return latest.date;
+  return DateTime(local.year, local.month, local.day - 1);
+}
+
 /// The five prayers of [day] whose time has come by [now].
 List<PrayerKind> startedPrayersForDay(PrayerDay day, DateTime now) {
   return _fivePrayers

@@ -14,6 +14,7 @@ import '../../core/dates.dart';
 import '../../core/tick.dart';
 import '../../data/adhkar_repository.dart';
 import '../../data/app_settings.dart';
+import '../../data/checklist.dart';
 import '../../data/prayer/prayer_calculator.dart';
 import '../../theme/app_theme.dart';
 import 'adhkar_logic.dart';
@@ -98,7 +99,9 @@ class _AdhkarCategoryScreenState extends State<AdhkarCategoryScreen> {
     try {
       final defaults = await scope.adhkar.items(widget.category.id);
       final items = savedOrder(scope.user, widget.category.id, defaults);
-      final counts = await scope.user.dhikrCounts(scope.clock());
+      final counts = await scope.user.dhikrCounts(
+        logicalDay(scope.user.prayerConfig, scope.clock()),
+      );
       final favourites = await scope.user.favoriteDhikr();
       if (!mounted || request != _request) return;
       final startIndex = initialReaderIndex(
@@ -132,7 +135,9 @@ class _AdhkarCategoryScreenState extends State<AdhkarCategoryScreen> {
     final scope = _scope;
     if (scope == null || !_loaded) return;
     final request = ++_request;
-    final counts = await scope.user.dhikrCounts(scope.clock());
+    final counts = await scope.user.dhikrCounts(
+      logicalDay(scope.user.prayerConfig, scope.clock()),
+    );
     final favourites = await scope.user.favoriteDhikr();
     if (!mounted || request != _request) return;
     final current = _items.isEmpty
@@ -161,7 +166,8 @@ class _AdhkarCategoryScreenState extends State<AdhkarCategoryScreen> {
     final scope = _scope;
     if (scope == null) return;
     final disableAnimations = MediaQuery.disableAnimationsOf(context);
-    final today = scope.clock();
+    final now = scope.clock();
+    final today = logicalDay(scope.user.prayerConfig, now);
     final target = item.count <= 0 ? 1 : item.count;
     final previousCount = _counts[item.id] ?? 0;
 
@@ -179,14 +185,14 @@ class _AdhkarCategoryScreenState extends State<AdhkarCategoryScreen> {
 
     final progress = computeSetProgress(_items, updatedCounts);
     if (progress.isComplete) {
-      final period = currentPeriod(scope.user.prayerConfig, today);
+      final period = currentPeriod(scope.user.prayerConfig, now);
       final checklistId = checklistIdForCompletedSeed(
         widget.category.seed,
-        now: today,
+        now: now,
         period: period,
       );
-      if (checklistId != null) {
-        await scope.user.setChecked(checklistId, today, true);
+      if (checklistId != null &&
+          await setTaskChecked(scope.user, checklistId, today, true, now)) {
         if (mounted) setState(() => _markedChecklist = true);
       }
       // A task the user added for this very section.
@@ -240,7 +246,10 @@ class _AdhkarCategoryScreenState extends State<AdhkarCategoryScreen> {
     final scope = _scope;
     if (scope == null) return;
     _advanceTimer?.cancel();
-    await scope.user.resetDhikr(item.id, scope.clock());
+    await scope.user.resetDhikr(
+      item.id,
+      logicalDay(scope.user.prayerConfig, scope.clock()),
+    );
     if (!mounted) return;
     setState(() {
       _counts = Map<String, int>.of(_counts)..remove(item.id);
@@ -251,7 +260,7 @@ class _AdhkarCategoryScreenState extends State<AdhkarCategoryScreen> {
     final scope = _scope;
     if (scope == null) return;
     _advanceTimer?.cancel();
-    final today = scope.clock();
+    final today = logicalDay(scope.user.prayerConfig, scope.clock());
     for (final item in _items) {
       await scope.user.resetDhikr(item.id, today);
     }

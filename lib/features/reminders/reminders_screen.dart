@@ -7,6 +7,7 @@ import '../../core/dates.dart';
 import '../../core/platform.dart';
 import '../../data/app_settings.dart';
 import '../../data/companion.dart';
+import '../../data/prayer/prayer_calculator.dart';
 import '../../data/prayer/prayer_kind.dart';
 import '../../data/reminders/adhan_voices.dart';
 import '../../data/reminders/notification_service.dart';
@@ -412,7 +413,7 @@ class _RemindersScreenState extends State<RemindersScreen>
         builder: (BuildContext context, _) {
           final ReminderSettings settings = user.reminders;
           return FutureBuilder<List<Wird>>(
-            future: user.wirds(scope.clock()),
+            future: user.wirds(logicalDay(user.prayerConfig, scope.clock())),
             builder: (BuildContext context, AsyncSnapshot<List<Wird>> snap) {
               final List<Wird> wirds = snap.data ?? const <Wird>[];
               final bool wirdsReady = snap.hasData;
