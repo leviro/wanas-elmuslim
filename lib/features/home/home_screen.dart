@@ -18,11 +18,13 @@ import '../../data/weekly_challenge.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/brand.dart';
 import '../adhkar/adhkar_category_screen.dart';
+import '../adhkar/adhkar_home_screen.dart';
 import '../calendar/hijri_calendar_screen.dart';
 import '../calendar/hijri_date_line.dart';
 import '../checklist/checklist_card.dart';
 import '../journey/journey_screen.dart';
 import '../notifications/notifications_screen.dart';
+import '../qibla/qibla_screen.dart';
 import '../quran/open_mushaf.dart';
 import '../settings/settings_screen.dart';
 import '../tasbih/tasbih_screen.dart';
@@ -53,6 +55,8 @@ class HomeScreen extends StatelessWidget {
             ],
             const SizedBox(height: 10),
             const RevealIn(order: 1, child: PrayerHeroCard()),
+            const SizedBox(height: 10),
+            const RevealIn(order: 2, child: _QuickWorshipRow()),
             // Clear of the sky's glow and clouds.
             const SizedBox(height: 18),
             _HomeDynamicSections(scope: scope),
@@ -218,6 +222,11 @@ class _HomeHeader extends StatelessWidget {
                   ),
                 ),
               ),
+            ),
+            IconButton(
+              tooltip: 'القبلة',
+              onPressed: () => _push(context, const QiblaScreen()),
+              icon: const Icon(Icons.explore_outlined),
             ),
             FutureBuilder<int>(
               future: scope.user.unreadNotifications(now),
@@ -388,6 +397,8 @@ class _HomeDynamicSections extends StatelessWidget {
                 ],
                 const ChecklistCard(preview: 3, prayersElsewhere: true),
                 const SizedBox(height: 10),
+                _WirdSection(wirds: data.wirds),
+                const SizedBox(height: 10),
                 const DailyCard(),
                 const SizedBox(height: 10),
                 _ChallengeCard(
@@ -396,8 +407,6 @@ class _HomeDynamicSections extends StatelessWidget {
                   lastPage: data.page,
                 ),
                 const SizedBox(height: 14),
-                _WirdSection(wirds: data.wirds),
-                const SizedBox(height: 4),
                 _LastSevenDaysSection(
                   days: data.lastSevenDays,
                   now: scope.clock(),
@@ -407,6 +416,93 @@ class _HomeDynamicSections extends StatelessWidget {
           },
         );
       },
+    );
+  }
+}
+
+/// Two short ways into the most used worship screens, right under the prayer
+/// card.
+class _QuickWorshipRow extends StatelessWidget {
+  const _QuickWorshipRow();
+
+  @override
+  Widget build(BuildContext context) {
+    void open(Widget screen) => Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => screen));
+
+    return Row(
+      children: [
+        Expanded(
+          child: _QuickWorshipEntry(
+            icon: Icons.auto_awesome_rounded,
+            label: 'الأذكار',
+            onTap: () => open(const AdhkarHomeScreen()),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: _QuickWorshipEntry(
+            icon: Icons.touch_app_rounded,
+            label: 'التسبيح',
+            onTap: () => open(const TasbihScreen()),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _QuickWorshipEntry extends StatelessWidget {
+  const _QuickWorshipEntry({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final AppColors extra = AppColors.of(context);
+    return Semantics(
+      button: true,
+      label: label,
+      child: TactilePress(
+        child: Card(
+          margin: EdgeInsets.zero,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(AppRadii.card),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                child: Row(
+                  children: [
+                    Icon(icon, size: 20, color: extra.accent),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleSmall,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -613,17 +709,77 @@ class _WirdSection extends StatelessWidget {
         SectionHeader(
           title: 'وِردك',
           icon: Icons.track_changes_rounded,
-          action: TextButton.icon(
-            onPressed: () => showWirdForm(context),
-            icon: const Icon(Icons.add_outlined, size: 18),
-            label: const Text('إضافة'),
+          action: Tooltip(
+            message: 'إضافة هدف',
+            child: TextButton.icon(
+              onPressed: () => showWirdForm(context),
+              icon: const Icon(Icons.add_outlined, size: 18),
+              label: const Text('إضافة'),
+            ),
           ),
         ),
+        if (wirds.isEmpty) const _EmptyWirdCard(),
         for (int i = 0; i < wirds.length; i++) ...[
           if (i > 0) const SizedBox(height: 8),
           _WirdCard(wird: wirds[i]),
         ],
       ],
+    );
+  }
+}
+
+/// Shown before the first goal: says what a wird is and opens the form.
+class _EmptyWirdCard extends StatelessWidget {
+  const _EmptyWirdCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final AppColors extra = AppColors.of(context);
+    return Card(
+      key: const ValueKey('wird-empty-card'),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.flag_outlined, size: 20, color: extra.accent),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'ابدأ وِردك الخاص',
+                        style: theme.textTheme.titleSmall,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'اختر هدفًا يناسبك: قراءة أو ذكر أو حفظ، بحجمٍ يساعدك على الاستمرار. وتابع تقدّمك بهدوء.',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: extra.muted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: FilledButton.tonalIcon(
+                onPressed: () => showWirdForm(context),
+                icon: const Icon(Icons.add_outlined, size: 18),
+                label: const Text('إضافة هدف'),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
