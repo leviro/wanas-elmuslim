@@ -4,6 +4,7 @@ library;
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/dates.dart';
+import '../../core/platform.dart';
 import '../../data/app_settings.dart';
 import '../../data/quran_models.dart';
 import '../../data/user_store.dart';
@@ -226,6 +227,253 @@ class _ViewModeCard extends StatelessWidget {
                   ],
                 ),
               ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Reader settings bottom sheet: hide control bars, volume key paging
+/// (Android only), and the 3 saved reading position slots ("علامات الموضع").
+///
+/// Returns a page number when the user taps a saved marker to jump to it.
+Future<int?> showReaderSettingsSheet(
+  BuildContext context, {
+  required UserStore user,
+  required int currentPage,
+  required int? currentSurah,
+  required String currentSurahName,
+  required String Function(ReadingMarker marker) markerSurahName,
+}) => showModalBottomSheet<int>(
+  context: context,
+  isScrollControlled: true,
+  showDragHandle: true,
+  builder: (sheet) => ValueListenableBuilder(
+    valueListenable: user.settingsRevision,
+    builder: (context, _, _) {
+      final theme = Theme.of(context);
+      final scheme = theme.colorScheme;
+      final extra = AppColors.of(context);
+      final markers = user.readingMarkers;
+
+      Future<void> saveSlot(int slot) => user.setReadingMarker(
+        slot,
+        ReadingMarker(
+          slot: slot,
+          page: currentPage,
+          surah: currentSurah,
+          surahName: currentSurahName,
+        ),
+      );
+
+      return SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(
+                  'إعدادات المصحف',
+                  style: theme.textTheme.titleLarge,
+                ),
+              ),
+              SwitchListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                secondary: Icon(
+                  Icons.visibility_off_outlined,
+                  color: scheme.primary,
+                ),
+                title: const Text('إخفاء شريط التحكم'),
+                subtitle: const Text('اضغط على الصفحة لإظهاره مرة أخرى'),
+                value: user.readerControlsHidden,
+                onChanged: user.setReaderControlsHidden,
+              ),
+              if (!isIos)
+                SwitchListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                  secondary: Icon(
+                    Icons.volume_up_outlined,
+                    color: scheme.primary,
+                  ),
+                  title: const Text('التصفح بمفاتيح الصوت'),
+                  subtitle: const Text('خفض الصوت للتالية، ورفعه للسابقة'),
+                  value: user.volumeKeyPaging,
+                  onChanged: user.setVolumeKeyPaging,
+                ),
+              const SizedBox(height: 8),
+              const Divider(height: 1),
+              const SizedBox(height: 12),
+              Text(
+                'علامات الموضع',
+                style: theme.textTheme.titleSmall?.copyWith(color: extra.muted),
+              ),
+              const SizedBox(height: 8),
+              for (var slot = 0; slot < kReadingMarkerSlots; slot++) ...[
+                if (slot > 0) const SizedBox(height: 8),
+                _ReadingMarkerSlotCard(
+                  slot: slot,
+                  marker: markers[slot],
+                  currentPage: currentPage,
+                  surahName: markers[slot] == null
+                      ? ''
+                      : markerSurahName(markers[slot]!),
+                  onJump: markers[slot] == null
+                      ? null
+                      : () => Navigator.of(sheet).pop(markers[slot]!.page),
+                  onSave: () => saveSlot(slot),
+                  onDelete: markers[slot] == null
+                      ? null
+                      : () => user.clearReadingMarker(slot),
+                ),
+              ],
+            ],
+          ),
+        ),
+      );
+    },
+  ),
+);
+
+class _ReadingMarkerSlotCard extends StatelessWidget {
+  const _ReadingMarkerSlotCard({
+    required this.slot,
+    required this.marker,
+    required this.currentPage,
+    required this.surahName,
+    required this.onJump,
+    required this.onSave,
+    required this.onDelete,
+  });
+
+  final int slot;
+  final ReadingMarker? marker;
+  final int currentPage;
+  final String surahName;
+  final VoidCallback? onJump;
+  final VoidCallback onSave;
+  final VoidCallback? onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final extra = AppColors.of(context);
+    final slotLabel = arabicDigits(slot + 1);
+    final saved = marker;
+
+    if (saved == null) {
+      return Card(
+        key: ValueKey('reading-marker-slot-$slot'),
+        child: InkWell(
+          onTap: onSave,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Row(
+              children: [
+                _SlotBadge(label: slotLabel, filled: false),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'موضع $slotLabel',
+                        style: theme.textTheme.titleSmall,
+                      ),
+                      Text(
+                        'حفظ الصفحة الحالية (${arabicDigits(currentPage)})',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: extra.muted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Icon(Icons.add_circle_outline, color: scheme.primary),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    final title = surahName.isEmpty
+        ? 'صفحة ${arabicDigits(saved.page)}'
+        : 'سورة $surahName';
+    return Card(
+      key: ValueKey('reading-marker-slot-$slot'),
+      child: InkWell(
+        onTap: onJump,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(4, 8, 12, 8),
+          child: Row(
+            children: [
+              _SlotBadge(label: slotLabel, filled: true),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: theme.textTheme.titleSmall),
+                    Text(
+                      'صفحة ${arabicDigits(saved.page)}',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: extra.muted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: 'حفظ الصفحة الحالية في موضع $slotLabel',
+                icon: const Icon(Icons.bookmark_add_outlined),
+                onPressed: onSave,
+              ),
+              IconButton(
+                tooltip: 'حذف موضع $slotLabel',
+                icon: const Icon(Icons.delete_outline),
+                onPressed: onDelete,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SlotBadge extends StatelessWidget {
+  const _SlotBadge({required this.label, required this.filled});
+
+  final String label;
+  final bool filled;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      width: 34,
+      height: 34,
+      decoration: BoxDecoration(
+        color: filled ? scheme.primaryContainer : scheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Center(
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            label,
+            style: Theme.of(context).textTheme.labelLarge?.copyWith(
+              color: filled
+                  ? scheme.onPrimaryContainer
+                  : scheme.onSurfaceVariant,
+              fontWeight: FontWeight.w700,
             ),
           ),
         ),

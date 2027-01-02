@@ -10,35 +10,16 @@ import '../../data/prayer/prayer_calculator.dart';
 import '../../data/prayer/prayer_config.dart';
 import '../../data/prayer/prayer_kind.dart';
 import '../../data/reminders/adhan_backend.dart';
+import '../../data/reminders/adhan_voices.dart';
 import '../../data/reminders/notification_service.dart';
 import '../../data/reminders/reminder_settings.dart';
 import '../../theme/app_theme.dart';
 import '../settings/permissions.dart';
 import '../../theme/sky.dart';
+import 'adhan_voice_sheet.dart';
 import 'prayer_format.dart';
 
 const List<int> _minuteChips = <int>[5, 10, 15, 20, 30, 45, 60];
-
-/// The CC0 adhan, named after the author its source gives (docs/licenses.md).
-const ({String uri, String name}) _cc0Adhan = (
-  uri: 'raw:adhan',
-  name: 'أذان آدم سيناجدا',
-);
-
-/// Adhans by others, carried in the app under their licences
-/// (THIRD_PARTY_NOTICES.md). The Fajr one has «الصلاة خير من النوم».
-const List<({String uri, String name, bool fajr})> _adhanVoices = [
-  (uri: 'raw:adhan_nabawi', name: 'أذان المسجد النبوي', fajr: false),
-  (uri: 'raw:adhan_khalaf_1', name: 'أذان أحمد خلف ١', fajr: false),
-  (uri: 'raw:adhan_khalaf_2', name: 'أذان أحمد خلف ٢', fajr: false),
-  (uri: 'raw:adhan_khalaf_fajr', name: 'أذان الفجر لأحمد خلف', fajr: true),
-];
-
-String _defaultSoundName(AlertEvent event, bool reciter) => switch (event) {
-  AlertEvent.adhan => reciter ? 'أذان الشيخ حسام حسنين' : _cc0Adhan.name,
-  AlertEvent.before => 'نغمة التنبيه',
-  AlertEvent.iqama => reciter ? 'إقامة الشيخ حسام حسنين' : 'إقامة التطبيق',
-};
 
 String _offsetLabel(int offset) {
   if (offset == 0) return 'بدون تعديل';
@@ -174,6 +155,21 @@ class _PrayerAlertScreenState extends State<PrayerAlertScreen>
     return _setStyle(event, style.copyWith(sound: () => picked));
   }
 
+  Future<void> _setVolume(int? value) =>
+      _saveAlert(_currentAlert.copyWith(volume: () => value));
+
+  String _generalVoiceName(ReminderSettings settings) {
+    if (widget.kind == PrayerKind.fajr) {
+      return defaultSoundName(AlertEvent.adhan, _reciter);
+    }
+    return voiceDisplayName(
+      uri: settings.adhanVoice,
+      savedName: settings.adhanVoiceName,
+      event: AlertEvent.adhan,
+      reciter: _reciter,
+    );
+  }
+
   Future<void> _testEvent(AlertEvent event) async {
     final AppScope scope = AppScope.of(context);
     final NotificationService? notifications = scope.notifications;
@@ -208,95 +204,54 @@ class _PrayerAlertScreenState extends State<PrayerAlertScreen>
   Future<void> _openSoundSheet(AlertEvent event) async {
     final AppScope scope = AppScope.of(context);
     final NotificationService? notifications = scope.notifications;
+    final ReminderSettings settings = scope.user.reminders;
     final AlertStyle style = _currentAlert.style(event);
-    final String defaultName = _defaultSoundName(event, _reciter);
-    final String? picked = await showModalBottomSheet<String>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (BuildContext context) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-              child: Text(
-                'الصوت',
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-            ),
-            ListTile(
-              minTileHeight: 56,
-              leading: const Icon(Icons.music_note_outlined),
-              title: Text(defaultName),
-              trailing: style.sound == null
-                  ? Icon(
-                      Icons.check_outlined,
-                      color: Theme.of(context).colorScheme.primary,
-                    )
-                  : null,
-              onTap: () => Navigator.of(context).pop('default'),
-            ),
-            // Beside the reciter's, the other adhan the app carries.
-            if (_reciter && event == AlertEvent.adhan)
-              ListTile(
-                minTileHeight: 56,
-                leading: const Icon(Icons.music_note_outlined),
-                title: Text(_cc0Adhan.name),
-                trailing: style.sound == _cc0Adhan.uri
-                    ? Icon(
-                        Icons.check_outlined,
-                        color: Theme.of(context).colorScheme.primary,
-                      )
-                    : null,
-                onTap: () => Navigator.of(context).pop('other'),
-              ),
-            if (event == AlertEvent.adhan)
-              for (final voice in _adhanVoices)
-                if (voice.fajr == (widget.kind == PrayerKind.fajr))
-                  ListTile(
-                    minTileHeight: 56,
-                    leading: const Icon(Icons.record_voice_over_outlined),
-                    title: Text(voice.name),
-                    trailing: style.sound == voice.uri
-                        ? Icon(
-                            Icons.check_outlined,
-                            color: Theme.of(context).colorScheme.primary,
-                          )
-                        : null,
-                    onTap: () => Navigator.of(context).pop(voice.uri),
-                  ),
-            if (notifications != null)
-              ListTile(
-                minTileHeight: 56,
-                leading: const Icon(Icons.folder_open_outlined),
-                title: const Text('اختر ملفاً من الهاتف'),
-                onTap: () => Navigator.of(context).pop('file'),
-              ),
-            const SizedBox(height: 8),
-          ],
-        ),
-      ),
+    final bool isAdhan = event == AlertEvent.adhan;
+    final VoicePick? picked = await showAdhanVoiceSheet(
+      context,
+      event: event,
+      isFajr: widget.kind == PrayerKind.fajr,
+      reciter: _reciter,
+      selectedSound: style.sound,
+      allowFollowGeneral: isAdhan,
+      followSubtitle: isAdhan
+          ? (widget.kind == PrayerKind.fajr
+                ? 'أذان الفجر له صوته الخاص، ولا يتأثر بالصوت العام.'
+                : 'الصوت العام: ${_generalVoiceName(settings)}')
+          : null,
+      showFile: notifications != null,
     );
     if (picked == null || !mounted) return;
-    if (picked == 'default') {
-      await _setSound(event, null);
-      return;
+    switch (picked.kind) {
+      case VoicePickKind.followGeneral:
+        await _setSound(event, null);
+        return;
+      case VoicePickKind.appDefault:
+        if (isAdhan) {
+          await _setSound(event, (
+            uri: kAppDefaultSound,
+            name: defaultSoundName(event, _reciter),
+          ));
+        } else {
+          await _setSound(event, null);
+        }
+        return;
+      case VoicePickKind.otherDefault:
+        await _setSound(event, kCc0Adhan);
+        return;
+      case VoicePickKind.voice:
+        final String uri = picked.voice!;
+        final voice = kAdhanVoices.firstWhere((v) => v.uri == uri);
+        await _setSound(event, (uri: voice.uri, name: voice.name));
+        return;
+      case VoicePickKind.file:
+        if (notifications == null) return;
+        final ({String uri, String name})? file = await notifications.adhan
+            .pickSound();
+        if (file == null || !mounted) return;
+        await _setSound(event, file);
+        return;
     }
-    if (picked == 'other') {
-      await _setSound(event, _cc0Adhan);
-      return;
-    }
-    for (final voice in _adhanVoices) {
-      if (picked != voice.uri) continue;
-      await _setSound(event, (uri: voice.uri, name: voice.name));
-      return;
-    }
-    if (notifications == null) return;
-    final ({String uri, String name})? file = await notifications.adhan
-        .pickSound();
-    if (file == null || !mounted) return;
-    await _setSound(event, file);
   }
 
   Future<void> _setOffset(int minutes) async {
@@ -325,6 +280,7 @@ class _PrayerAlertScreenState extends State<PrayerAlertScreen>
           final DateTime time = today.times[kind]!;
           final int offset = config.offsets[kind] ?? 0;
           final TextTheme text = Theme.of(context).textTheme;
+          final String generalVoice = _generalVoiceName(settings);
 
           final bool anyPopup =
               (alert.beforeMinutes > 0 &&
@@ -342,30 +298,42 @@ class _PrayerAlertScreenState extends State<PrayerAlertScreen>
             required String title,
             required bool isOn,
             int? minutes,
-          }) => _AlertSection(
-            title: title,
-            isOn: isOn,
-            minutes: minutes,
-            style: alert.style(event),
-            defaultSoundName: _defaultSoundName(event, _reciter),
-            // The reciter's Fajr adhan already has its own words.
-            showFajrHint:
-                !_reciter &&
-                kind == PrayerKind.fajr &&
-                event == AlertEvent.adhan,
-            hasNotifications: hasNotifications,
-            silentNow: _silent,
-            onToggle: (bool on) => unawaited(_toggleEvent(event, on)),
-            onMinutesChanged: (int value) =>
-                unawaited(_setMinutes(event, value)),
-            onStyleChanged: (AlertStyle style) =>
-                unawaited(_setStyle(event, style)),
-            onTest: () => unawaited(_testEvent(event)),
-            onStop: () => unawaited(
-              scope.notifications?.adhan.stop() ?? Future<void>.value(),
-            ),
-            onSoundTap: () => unawaited(_openSoundSheet(event)),
-          );
+          }) {
+            final AlertStyle style = alert.style(event);
+            final bool isAdhan = event == AlertEvent.adhan;
+            final bool followsGeneral = isAdhan && style.sound == null;
+            return _AlertSection(
+              title: title,
+              isOn: isOn,
+              minutes: minutes,
+              style: style,
+              soundName: voiceDisplayName(
+                uri: style.sound,
+                savedName: style.soundName,
+                event: event,
+                reciter: _reciter,
+              ),
+              followsGeneral: followsGeneral,
+              generalSoundName: followsGeneral ? generalVoice : null,
+              // The reciter's Fajr adhan already has its own words.
+              showFajrHint:
+                  !_reciter &&
+                  kind == PrayerKind.fajr &&
+                  event == AlertEvent.adhan,
+              hasNotifications: hasNotifications,
+              silentNow: _silent,
+              onToggle: (bool on) => unawaited(_toggleEvent(event, on)),
+              onMinutesChanged: (int value) =>
+                  unawaited(_setMinutes(event, value)),
+              onStyleChanged: (AlertStyle style) =>
+                  unawaited(_setStyle(event, style)),
+              onTest: () => unawaited(_testEvent(event)),
+              onStop: () => unawaited(
+                scope.notifications?.adhan.stop() ?? Future<void>.value(),
+              ),
+              onSoundTap: () => unawaited(_openSoundSheet(event)),
+            );
+          }
 
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
@@ -443,6 +411,18 @@ class _PrayerAlertScreenState extends State<PrayerAlertScreen>
                 isOn: alert.iqamaMinutes > 0,
                 minutes: alert.iqamaMinutes > 0 ? alert.iqamaMinutes : null,
               ),
+              if (!isIos) ...[
+                const SizedBox(height: 12),
+                _PrayerVolumeCard(
+                  volume: alert.volume,
+                  generalVolume: settings.adhanVolume,
+                  onFollowGeneral: () => unawaited(_setVolume(null)),
+                  onCustom: () => unawaited(
+                    _setVolume(alert.volume ?? settings.adhanVolume ?? 100),
+                  ),
+                  onChanged: (int value) => unawaited(_setVolume(value)),
+                ),
+              ],
               if (hasNotifications && notAllowed) ...[
                 const SizedBox(height: 16),
                 PermissionsNotice(
@@ -513,13 +493,101 @@ class _SkyCard extends StatelessWidget {
   }
 }
 
+class _PrayerVolumeCard extends StatelessWidget {
+  const _PrayerVolumeCard({
+    required this.volume,
+    required this.generalVolume,
+    required this.onFollowGeneral,
+    required this.onCustom,
+    required this.onChanged,
+  });
+
+  final int? volume;
+  final int? generalVolume;
+  final VoidCallback onFollowGeneral;
+  final VoidCallback onCustom;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final TextTheme text = Theme.of(context).textTheme;
+    final AppColors extra = AppColors.of(context);
+    final int? shown = volume;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('مستوى صوت الصلاة', style: text.titleSmall),
+            const SizedBox(height: 4),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                ChoiceChip(
+                  label: const Text('يتبع الإعداد العام'),
+                  selected: shown == null,
+                  onSelected: (_) => onFollowGeneral(),
+                ),
+                ChoiceChip(
+                  label: const Text('مستوى مخصص'),
+                  selected: shown != null,
+                  onSelected: (_) => onCustom(),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              shown == null
+                  ? (generalVolume == null
+                        ? 'يتبع الإعداد العام: صوت الهاتف كما هو.'
+                        : 'يتبع الإعداد العام: ${arabicDigits(generalVolume!)}')
+                  : 'مستوى خاص بهذه الصلاة.',
+              style: text.bodySmall?.copyWith(color: extra.muted),
+            ),
+            if (shown != null) ...[
+              const SizedBox(height: 4),
+              Row(
+                children: [
+                  Expanded(
+                    child: Slider(
+                      value: shown.clamp(0, 100).toDouble(),
+                      min: 0,
+                      max: 100,
+                      divisions: 100,
+                      label: arabicDigits(shown),
+                      onChanged: (double value) => onChanged(value.round()),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  SizedBox(
+                    width: 44,
+                    child: Text(
+                      arabicDigits(shown),
+                      textAlign: TextAlign.center,
+                      style: text.titleSmall,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _AlertSection extends StatelessWidget {
   const _AlertSection({
     required this.title,
     required this.isOn,
     required this.minutes,
     required this.style,
-    required this.defaultSoundName,
+    required this.soundName,
+    required this.followsGeneral,
+    required this.generalSoundName,
     required this.showFajrHint,
     required this.hasNotifications,
     required this.silentNow,
@@ -535,7 +603,9 @@ class _AlertSection extends StatelessWidget {
   final bool isOn;
   final int? minutes;
   final AlertStyle style;
-  final String defaultSoundName;
+  final String soundName;
+  final bool followsGeneral;
+  final String? generalSoundName;
   final bool showFajrHint;
   final bool hasNotifications;
 
@@ -571,14 +641,18 @@ class _AlertSection extends StatelessWidget {
                     style: text.labelSmall?.copyWith(color: extra.muted),
                   ),
                   Text(
-                    // Earlier versions saved this one under another name.
-                    style.sound == _cc0Adhan.uri
-                        ? _cc0Adhan.name
-                        : style.soundName ?? defaultSoundName,
+                    followsGeneral ? 'يتبع الإعداد العام' : soundName,
                     style: text.bodyMedium,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
+                  if (followsGeneral && generalSoundName != null)
+                    Text(
+                      generalSoundName!,
+                      style: text.bodySmall?.copyWith(color: extra.muted),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                 ],
               ),
             ),

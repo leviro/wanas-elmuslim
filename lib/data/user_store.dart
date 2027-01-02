@@ -95,6 +95,22 @@ class LoggedNotification {
   final String payload;
 }
 
+class UnsupportedDatabaseVersionException implements Exception {
+  const UnsupportedDatabaseVersionException({
+    required this.databaseVersion,
+    required this.supportedVersion,
+  });
+
+  final int databaseVersion;
+  final int supportedVersion;
+
+  @override
+  String toString() =>
+      'قاعدة البيانات من إصدار أحدث من التطبيق. '
+      'يرجى تحديث التطبيق للوصول إلى بياناتك. '
+      'لم يتم حذف بياناتك.';
+}
+
 /// Writable SQLite store. Notifies listeners after every change.
 class UserStore extends ChangeNotifier {
   UserStore._(this._db, this._settings, this.recoveredFromCorruption);
@@ -225,6 +241,12 @@ class UserStore extends ChangeNotifier {
         version: schemaVersion,
         onCreate: (d, _) => _createSchema(d),
         onUpgrade: _upgrade,
+        onDowngrade: (db, oldVersion, newVersion) async {
+          throw UnsupportedDatabaseVersionException(
+            databaseVersion: oldVersion,
+            supportedVersion: newVersion,
+          );
+        },
       ),
     );
 

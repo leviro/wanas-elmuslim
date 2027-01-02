@@ -150,3 +150,40 @@ class QuranSearchHit {
   /// Uthmani text of the whole ayah.
   final String text;
 }
+
+/// Number of saved reading position slots.
+const int kReadingMarkerSlots = 3;
+
+/// One saved reading position slot, separate from ayah bookmarks.
+class ReadingMarker {
+  const ReadingMarker({
+    required this.slot,
+    required this.page,
+    required this.surahName,
+    this.surah,
+  });
+
+  /// 0-based slot index (`0 .. kReadingMarkerSlots - 1`).
+  final int slot;
+
+  /// Printed mushaf page (`1 .. kMushafPageCount`).
+  final int page;
+
+  /// Surah number (`1 .. 114`) when known.
+  final int? surah;
+
+  /// Surah name without the word "سورة", may be empty if recovered from
+  /// partial data.
+  final String surahName;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ReadingMarker &&
+      other.slot == slot &&
+      other.page == page &&
+      other.surah == surah &&
+      other.surahName == surahName;
+
+  @override
+  int get hashCode => Object.hash(slot, page, surah, surahName);
+}

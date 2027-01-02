@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/app_scope.dart';
 import '../../app/device.dart';
 import '../../core/dates.dart';
+import '../../core/platform.dart';
 import '../../data/app_settings.dart';
 import '../../data/prayer/prayer_calculator.dart';
 import '../../data/quran_models.dart';
@@ -52,7 +53,8 @@ class _MushafScreenState extends State<MushafScreen> {
   late int _page = widget.page;
   final _sliderPreview = ValueNotifier<double?>(null);
   AppScope? _scope;
-  bool _barVisible = true;
+  bool _volumeInterceptActive = false;
+  bool _recitationPlaying = false;
 
   /// Page whose reading position was last saved.
   int? _recorded;
@@ -90,12 +92,14 @@ class _MushafScreenState extends State<MushafScreen> {
     if (_scope != null) return;
     final scope = _scope = AppScope.of(context);
     scope.user.addListener(_loadBookmarks);
+    scope.user.settingsRevision.addListener(_syncVolumeKeys);
     _loadBookmarks();
     scope.quran.surahs().then((surahs) {
       if (mounted) setState(() => _surahs = surahs);
     });
     _loadPageStartSurahs();
     _settle(_page);
+    _syncVolumeKeys();
     if (widget.recitation case final request?) _listen(request);
   }
 
@@ -121,7 +125,12 @@ class _MushafScreenState extends State<MushafScreen> {
       request.reciter,
       request.ayahs,
     );
-    if (mounted) setState(() => _queue = (request: request, files: files));
+    if (!mounted) return;
+    setState(() {
+      _queue = (request: request, files: files);
+      _recitationPlaying = true;
+    });
+    _syncVolumeKeys();
   }
 
   void _goToPage(int number) {
@@ -146,13 +155,50 @@ class _MushafScreenState extends State<MushafScreen> {
     setState(() {
       _queue = null;
       _reciting = null;
+      _recitationPlaying = false;
     });
+    _syncVolumeKeys();
     if (failed) _say('تعذّر تشغيل التلاوة');
+  }
+
+  bool get _shouldInterceptVolumeKeys {
+    final scope = _scope;
+    if (!mounted || scope == null || isIos) return false;
+    if (!scope.user.volumeKeyPaging) return false;
+    if (_queue != null && _recitationPlaying) return false;
+    return true;
+  }
+
+  void _syncVolumeKeys() {
+    if (_scope?.user.readerControlsHidden == true) {
+      _sliderPreview.value = null;
+    }
+    final active = _shouldInterceptVolumeKeys;
+    if (active == _volumeInterceptActive) return;
+    _volumeInterceptActive = active;
+    setVolumeKeyHandler(active ? _onVolumeKey : null);
+    setVolumeKeyIntercept(active);
+  }
+
+  void _onVolumeKey(VolumeKeyDirection direction) {
+    if (!mounted || !_shouldInterceptVolumeKeys) return;
+    switch (direction) {
+      case VolumeKeyDirection.down:
+        _goToPage(_page + 1);
+      case VolumeKeyDirection.up:
+        _goToPage(_page - 1);
+    }
   }
 
   @override
   void dispose() {
     keepScreenOn(false);
+    if (_volumeInterceptActive) {
+      _volumeInterceptActive = false;
+      setVolumeKeyHandler(null);
+      setVolumeKeyIntercept(false);
+    }
+    _scope?.user.settingsRevision.removeListener(_syncVolumeKeys);
     _scope?.user.removeListener(_loadBookmarks);
     _sliderPreview.dispose();
     super.dispose();
@@ -177,9 +223,12 @@ class _MushafScreenState extends State<MushafScreen> {
       _mode != QuranViewMode.list &&
       _scope!.user.quranReadingDirection == QuranReadingDirection.vertical;
 
+  bool get _barVisible => !(_scope?.user.readerControlsHidden ?? false);
+
   void _toggleBars() {
-    _barVisible = !_barVisible;
-    if (!_barVisible) _sliderPreview.value = null;
+    final hide = _barVisible;
+    if (hide) _sliderPreview.value = null;
+    _scope?.user.setReaderControlsHidden(hide);
   }
 
   void _clearSelection() {
@@ -429,6 +478,44 @@ class _MushafScreenState extends State<MushafScreen> {
   Future<void> _showLegend() async {
     _prepareReaderOption();
     await showTajweedLegend(context);
+  }
+
+  ({int? surah, String name}) _surahForPage(int number) {
+    final surahs = _surahs;
+    if (surahs == null) return (surah: null, name: '');
+    final page = _loaded[number];
+    final surahNum = page != null
+        ? _firstAyah(page).surah
+        : _pageStartSurahs[number];
+    if (surahNum == null || surahNum < 1 || surahNum > surahs.length) {
+      return (surah: null, name: '');
+    }
+    return (surah: surahNum, name: surahs[surahNum - 1].name);
+  }
+
+  String _markerSurahName(ReadingMarker marker) {
+    if (marker.surahName.isNotEmpty) return marker.surahName;
+    final surahs = _surahs;
+    if (surahs == null) return '';
+    final surahNum = marker.surah ?? _pageStartSurahs[marker.page];
+    if (surahNum == null || surahNum < 1 || surahNum > surahs.length) {
+      return '';
+    }
+    return surahs[surahNum - 1].name;
+  }
+
+  Future<void> _showReaderSettings() async {
+    _prepareReaderOption();
+    final current = _surahForPage(_page);
+    final jumpPage = await showReaderSettingsSheet(
+      context,
+      user: _scope!.user,
+      currentPage: _page,
+      currentSurah: current.surah,
+      currentSurahName: current.name,
+      markerSurahName: _markerSurahName,
+    );
+    if (jumpPage != null && mounted) _goToPage(jumpPage);
   }
 
   // Keep the tooltip (and its accessible name), while making the action
@@ -697,6 +784,11 @@ class _MushafScreenState extends State<MushafScreen> {
             onPressed: () => Navigator.of(context).maybePop(),
           ),
           Expanded(child: _Fitted('المصحف', theme.textTheme.titleMedium)),
+          IconButton(
+            tooltip: 'إعدادات المصحف',
+            icon: const Icon(Icons.settings_outlined),
+            onPressed: _showReaderSettings,
+          ),
           IconButton(
             tooltip: bookmarked ? 'إزالة العلامة' : 'إضافة علامة',
             isSelected: bookmarked,
@@ -971,6 +1063,11 @@ class _MushafScreenState extends State<MushafScreen> {
                       '، آية ${arabicDigits(ref.ayah)}',
                   onAyah: _follow,
                   onClose: _stopListening,
+                  onPlayingChanged: (playing) {
+                    if (_recitationPlaying == playing) return;
+                    _recitationPlaying = playing;
+                    _syncVolumeKeys();
+                  },
                 ),
             ],
           ),

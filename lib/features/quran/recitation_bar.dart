@@ -19,6 +19,7 @@ class RecitationBar extends StatefulWidget {
     required this.label,
     required this.onAyah,
     required this.onClose,
+    this.onPlayingChanged,
   });
 
   final List<AyahRef> ayahs;
@@ -34,6 +35,9 @@ class RecitationBar extends StatefulWidget {
   /// The end of the list, the close button, or a file that cannot be played.
   final void Function({bool failed}) onClose;
 
+  /// Called when playback switches between playing and paused.
+  final ValueChanged<bool>? onPlayingChanged;
+
   @override
   State<RecitationBar> createState() => _RecitationBarState();
 }
@@ -43,6 +47,7 @@ class _RecitationBarState extends State<RecitationBar> {
   final List<StreamSubscription<Object?>> _listening = [];
   late int _index = widget.start;
   bool _playing = true;
+  bool _started = false;
   bool _closed = false;
 
   @override
@@ -55,7 +60,10 @@ class _RecitationBarState extends State<RecitationBar> {
         widget.onAyah(widget.ayahs[index]);
       }),
       _player.playingStream.listen((playing) {
-        if (mounted) setState(() => _playing = playing);
+        if (!mounted) return;
+        if (!_started && !playing) return;
+        setState(() => _playing = playing);
+        widget.onPlayingChanged?.call(playing);
       }),
       _player.processingStateStream.listen((state) {
         if (state == ProcessingState.completed) _close();
@@ -70,7 +78,9 @@ class _RecitationBarState extends State<RecitationBar> {
       await _player.setAudioSources([
         for (final file in widget.files) AudioSource.file(file.path),
       ], initialIndex: widget.start);
-      if (mounted) await _player.play();
+      if (!mounted) return;
+      _started = true;
+      await _player.play();
     } on PlayerInterruptedException {
       // Closed or replaced while loading.
     } on Exception catch (error) {
