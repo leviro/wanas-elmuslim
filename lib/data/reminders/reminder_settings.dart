@@ -496,6 +496,32 @@ class ReminderSettings {
     );
   }
 
+  /// Whether every prayer's [event] alert rings on a silent phone.
+  bool ringsInSilent(AlertEvent event) =>
+      kAdhanPrayers.every((k) => alert(k).style(event).ringInSilent);
+
+  /// Whether every prayer's [event] alert rings during Do Not Disturb.
+  bool ringsInDnd(AlertEvent event) =>
+      kAdhanPrayers.every((k) => alert(k).style(event).ringInDnd);
+
+  /// Sets how the [event] alert of every prayer rings. Each prayer can still be
+  /// changed on its own afterwards.
+  ReminderSettings withRinging(AlertEvent event, {bool? silent, bool? dnd}) =>
+      copyWith(
+        prayers: {
+          ...prayers,
+          for (final kind in kAdhanPrayers)
+            kind: alert(kind).copyWith(
+              styles: {
+                ...alert(kind).styles,
+                event: alert(
+                  kind,
+                ).style(event).copyWith(ringInSilent: silent, ringInDnd: dnd),
+              },
+            ),
+        },
+      );
+
   /// Drops every prayer's own volume, adhan/iqama voices and iqama minutes so
   /// all follow the general settings.
   ReminderSettings clearSoundOverrides() => copyWith(
