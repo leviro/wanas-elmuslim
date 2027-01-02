@@ -362,16 +362,24 @@ class _Badges extends StatelessWidget {
           builder: (BuildContext context, BoxConstraints constraints) {
             const double spacing = 8;
             final int columns = _columns(context, constraints.maxWidth);
-            final double width =
-                (constraints.maxWidth - spacing * (columns - 1)) / columns;
-            return Wrap(
+            // A row is as tall as its tallest tile, so the grid lines up.
+            return Column(
               spacing: spacing,
-              runSpacing: spacing,
               children: [
-                for (final Achievement achievement in achievements)
-                  SizedBox(
-                    width: width,
-                    child: _AchievementTile(achievement: achievement),
+                for (var i = 0; i < achievements.length; i += columns)
+                  IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: spacing,
+                      children: [
+                        for (var j = i; j < i + columns; j++)
+                          Expanded(
+                            child: j < achievements.length
+                                ? _AchievementTile(achievement: achievements[j])
+                                : const SizedBox.shrink(),
+                          ),
+                      ],
+                    ),
                   ),
               ],
             );
