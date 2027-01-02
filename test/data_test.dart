@@ -384,6 +384,47 @@ void main() {
       await user.close();
     });
 
+    test('rejects newer databases without losing user data', () async {
+      final path = '${temp.path}/user.db';
+      final factory = databaseFactoryFfi;
+
+      final user = await UserStore.open(path, factory: factory);
+      await user.setSetting('theme', 'dark');
+      await user.close();
+
+      final newer = await factory.openDatabase(path);
+      final newerVersion = UserStore.schemaVersion + 1;
+
+      await newer.setVersion(newerVersion);
+      await newer.close();
+
+      await expectLater(
+        UserStore.open(path, factory: factory),
+        throwsA(isA<UnsupportedDatabaseVersionException>()),
+      );
+
+      final preserved = await factory.openDatabase(path);
+
+      try {
+        expect(await preserved.getVersion(), newerVersion);
+
+        final settings = await preserved.query(
+          'app_settings',
+          where: 'key = ?',
+          whereArgs: ['theme'],
+        );
+
+        expect(settings.single['value'], 'dark');
+      } finally {
+        await preserved.close();
+      }
+
+      expect(
+        temp.listSync().where((f) => f.path.contains('.corrupt.')),
+        isEmpty,
+      );
+    });
+
     test('sets a damaged file aside and starts clean', () async {
       final path = '${temp.path}/user.db';
       await File(path).writeAsString('this is not a database' * 100);
