@@ -334,83 +334,249 @@ class JourneyScreen extends StatelessWidget {
   }
 }
 
-/// Each achievement with its stars and how far the next one is.
+/// Compact achievement tiles: icon, title, level and a thin progress line.
+/// Tapping one opens its levels and what remains for each.
 class _Badges extends StatelessWidget {
   const _Badges({required this.achievements});
 
   final List<Achievement> achievements;
 
+  int _columns(BuildContext context, double width) {
+    final double scaled = MediaQuery.textScalerOf(context).scale(14);
+    if (scaled > 21) return 1;
+    if (scaled > 15.5 || width < 300) return 2;
+    return 3;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final extra = AppColors.of(context);
-    final muted = theme.textTheme.bodySmall?.copyWith(color: extra.muted);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SectionHeader(
+          title: 'الإنجازات',
+          icon: Icons.emoji_events_outlined,
+        ),
+        const SizedBox(height: 10),
+        LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints constraints) {
+            const double spacing = 8;
+            final int columns = _columns(context, constraints.maxWidth);
+            final double width =
+                (constraints.maxWidth - spacing * (columns - 1)) / columns;
+            return Wrap(
+              spacing: spacing,
+              runSpacing: spacing,
+              children: [
+                for (final Achievement achievement in achievements)
+                  SizedBox(
+                    width: width,
+                    child: _AchievementTile(achievement: achievement),
+                  ),
+              ],
+            );
+          },
+        ),
+      ],
+    );
+  }
+}
 
-    Widget badge(Achievement a) => Card(
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 6,
-          children: [
-            Semantics(
-              label:
-                  '${arabicDigits(a.stars)} من ${arabicDigits(a.levels.length)} نجوم',
-              excludeSemantics: true,
-              child: Row(
+class _AchievementTile extends StatelessWidget {
+  const _AchievementTile({required this.achievement});
+
+  final Achievement achievement;
+
+  void _open(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => _AchievementLevelsSheet(achievement: achievement),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    final AppColors extra = AppColors.of(context);
+    final Achievement a = achievement;
+    final String level = 'المستوى ${arabicDigits(a.level)}';
+    final int? next = a.next;
+    final String summary = next == null
+        ? '$level · أعلى مستوى'
+        : '$level · بقي ${arabicDigits(next - a.value)} ${a.unit}';
+
+    return Semantics(
+      button: true,
+      label: '${a.title}، $summary',
+      excludeSemantics: true,
+      child: TactilePress(
+        child: Card(
+          key: ValueKey('achievement-${a.title}'),
+          margin: EdgeInsets.zero,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(AppRadii.card),
+            onTap: () => _open(context),
+            child: Padding(
+              padding: const EdgeInsets.all(8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  for (var i = 0; i < a.levels.length; i++)
-                    Icon(
-                      i < a.stars
-                          ? Icons.star_rounded
-                          : Icons.star_outline_rounded,
-                      size: 16,
+                  Icon(a.icon, size: 20, color: extra.accent),
+                  const SizedBox(height: 4),
+                  Text(
+                    a.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    level,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: scheme.primary,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(AppRadii.pill),
+                    child: LinearProgressIndicator(
+                      value: a.levelProgress,
+                      minHeight: 3,
+                      backgroundColor: scheme.surfaceContainerHigh,
                       color: extra.accent,
                     ),
+                  ),
                 ],
               ),
             ),
-            Text(
-              arabicDigits(a.value),
-              style: theme.textTheme.headlineSmall?.copyWith(
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
-            ),
-            Text(a.title, style: theme.textTheme.bodyMedium),
-            if (a.next case final next?) ...[
-              LinearProgressIndicator(value: a.value / next),
-              Text(
-                'بقي ${arabicDigits(next - a.value)} للنجمة التالية',
-                style: muted,
-              ),
-            ] else
-              Text('بلغت أعلى درجة، ما شاء الله', style: muted),
-          ],
+          ),
         ),
       ),
     );
+  }
+}
 
-    // Two to a row, each as tall as the taller one; one when text is large.
-    final columns = MediaQuery.textScalerOf(context).scale(10) <= 15 ? 2 : 1;
-    return Column(
-      spacing: 8,
-      children: [
-        for (var i = 0; i < achievements.length; i += columns)
-          IntrinsicHeight(
-            child: Row(
+class _AchievementLevelsSheet extends StatelessWidget {
+  const _AchievementLevelsSheet({required this.achievement});
+
+  final Achievement achievement;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    final AppColors extra = AppColors.of(context);
+    final Achievement a = achievement;
+    final String unit = a.unit.isEmpty ? '' : ' ${a.unit}';
+    final int? next = a.next;
+
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * 0.8,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 18, 18, 10),
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 8,
               children: [
-                for (var j = i; j < i + columns; j++)
-                  Expanded(
-                    child: j < achievements.length
-                        ? badge(achievements[j])
-                        : const SizedBox.shrink(),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(a.icon, size: 26, color: extra.accent),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(a.title, style: theme.textTheme.titleMedium),
+                          const SizedBox(height: 2),
+                          Text(
+                            'المستوى ${arabicDigits(a.level)}',
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: scheme.primary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  '${arabicDigits(a.value)}$unit',
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
+                ),
+                const SizedBox(height: 8),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(AppRadii.pill),
+                  child: LinearProgressIndicator(
+                    value: a.levelProgress,
+                    minHeight: 5,
+                    backgroundColor: scheme.surfaceContainerHigh,
+                    color: extra.accent,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  next == null
+                      ? 'بلغت أعلى مستوى، أحسنت.'
+                      : 'بقي ${arabicDigits(next - a.value)}$unit للوصول إلى المستوى ${arabicDigits(a.level + 1)}',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: extra.muted,
+                  ),
+                ),
               ],
             ),
           ),
-      ],
+          Divider(height: 1, color: scheme.outlineVariant),
+          Flexible(
+            child: ListView.separated(
+              shrinkWrap: true,
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              itemCount: a.levels.length,
+              separatorBuilder: (_, _) =>
+                  Divider(height: 1, color: scheme.outlineVariant),
+              itemBuilder: (BuildContext context, int index) {
+                final int target = a.levels[index];
+                final bool reached = a.value >= target;
+                final int remaining = target - a.value;
+                return ListTile(
+                  dense: true,
+                  minTileHeight: 44,
+                  leading: Icon(
+                    reached
+                        ? Icons.check_circle_rounded
+                        : Icons.radio_button_unchecked_rounded,
+                    size: 20,
+                    color: reached ? extra.accent : extra.muted,
+                  ),
+                  title: Text(
+                    'المستوى ${arabicDigits(index + 2)} · ${arabicDigits(target)}$unit',
+                  ),
+                  subtitle: Text(
+                    reached
+                        ? 'وصلت إليه'
+                        : 'بقي ${arabicDigits(remaining)}$unit',
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
