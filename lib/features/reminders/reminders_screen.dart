@@ -1788,25 +1788,40 @@ class _IqamaRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final TextStyle? style = Theme.of(context).textTheme.bodyMedium;
     final int from = minutes > 0 ? minutes : planned;
+    // The same plus and minus buttons as the app's other steppers; the steps
+    // of five are text buttons in the same theme.
     Widget step(int by) {
-      final int next = (from + by).clamp(1, kMaxAlertMinutes);
-      final String sign = by > 0 ? '+' : '−';
+      final String label =
+          '${by > 0 ? 'زيادة' : 'إنقاص'} ${_minutesLabel(by.abs())}';
+      void change() => onChanged((from + by).clamp(1, kMaxAlertMinutes));
+      final Key key = ValueKey('iqama:$name:$by');
+      final ButtonStyle size = IconButton.styleFrom(
+        minimumSize: const Size(48, 48),
+        padding: EdgeInsets.zero,
+      );
+      if (by.abs() == 1) {
+        return IconButton(
+          key: key,
+          style: size,
+          tooltip: '$label لإقامة $name',
+          icon: Icon(by > 0 ? Icons.add_rounded : Icons.remove_rounded),
+          onPressed: change,
+        );
+      }
       return Semantics(
-        label:
-            '${by > 0 ? 'زيادة' : 'إنقاص'} ${_minutesLabel(by.abs())} '
-            'لإقامة $name',
+        label: '$label لإقامة $name',
         button: true,
         excludeSemantics: true,
-        onTap: () => onChanged(next),
+        onTap: change,
         child: TextButton(
-          key: ValueKey('iqama:$name:$by'),
+          key: key,
           style: TextButton.styleFrom(
-            minimumSize: const Size(44, 48),
+            minimumSize: const Size(48, 48),
             padding: EdgeInsets.zero,
           ),
-          onPressed: () => onChanged(next),
+          onPressed: change,
           child: Text(
-            '$sign${arabicDigits(by.abs())}',
+            '${by > 0 ? '+' : '−'}${arabicDigits(by.abs())}',
             textDirection: TextDirection.ltr,
           ),
         ),
@@ -1819,7 +1834,7 @@ class _IqamaRow extends StatelessWidget {
         step(-5),
         step(-1),
         SizedBox(
-          width: 64,
+          width: 52,
           child: Text(
             minutes > 0 ? '${arabicDigits(minutes)} د' : 'متوقف',
             textAlign: TextAlign.center,
