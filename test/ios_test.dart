@@ -59,11 +59,39 @@ void main() {
     await pumpScreen(tester, services, const RemindersScreen());
     expect(find.text('طريقة التنبيه'), findsNothing);
     expect(find.text('صوت الأذان'), findsNothing);
+    expect(find.text('الإقامة بعد الأذان'), findsOneWidget);
+    expect(find.text('صوت الإقامة'), findsNothing);
+    expect(find.text('تجربة الإقامة'), findsNothing);
 
     await pumpScreen(tester, services, const SettingsScreen());
     expect(find.text('تذكير الذكر العائم'), findsNothing);
     expect(find.text('ويدجت الشاشة الرئيسية'), findsNothing);
     await tester.pumpWidget(const SizedBox());
     debugDefaultTargetPlatformOverride = null;
+  });
+
+  test('general iqama minutes reaches the iOS scheduled plan', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    final services = await openTestServices();
+    await services.user.setReminders(const ReminderSettings(iqamaMinutes: 15));
+    final backend = FakeNotificationBackend();
+    final adhan = FakeAdhanBackend();
+    final service = NotificationService(
+      user: services.user,
+      backend: backend,
+      adhan: adhan,
+      clock: () => DateTime(2026, 12, 25, 3),
+    );
+    await service.init();
+    await service.reschedule();
+
+    final List<PlannedReminder> iqamas = [
+      for (final s in backend.scheduled)
+        if (s.reminder.event == AlertEvent.iqama) s.reminder,
+    ];
+    expect(adhan.alarms, isEmpty);
+    expect(iqamas, isNotEmpty);
+    expect(iqamas.first.body, contains('١٥'));
+    service.dispose();
   });
 }

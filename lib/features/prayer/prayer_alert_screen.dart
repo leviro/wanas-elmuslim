@@ -113,7 +113,8 @@ class _PrayerAlertScreenState extends State<PrayerAlertScreen>
       AppScope.of(context).user.reminders.alert(widget.kind);
 
   Future<void> _toggleEvent(AlertEvent event, bool on) async {
-    final PrayerAlert alert = _currentAlert;
+    final ReminderSettings settings = AppScope.of(context).user.reminders;
+    final PrayerAlert alert = settings.alert(widget.kind);
     final PrayerAlert next = switch (event) {
       AlertEvent.adhan => alert.copyWith(adhan: on),
       AlertEvent.before => alert.copyWith(
@@ -123,10 +124,12 @@ class _PrayerAlertScreenState extends State<PrayerAlertScreen>
       ),
       AlertEvent.iqama => alert.copyWith(
         iqamaMinutes: on
-            ? (alert.iqamaMinutes > 0
-                  ? alert.iqamaMinutes
-                  : kDefaultIqamaMinutes)
-            : 0,
+            ? () => settings.iqamaMinutes > 0
+                  ? null
+                  : ((alert.iqamaMinutes ?? 0) > 0
+                        ? alert.iqamaMinutes
+                        : kDefaultIqamaMinutes)
+            : () => settings.iqamaMinutes > 0 ? 0 : null,
       ),
     };
     await _saveAlert(next, turningOn: on);
@@ -137,10 +140,18 @@ class _PrayerAlertScreenState extends State<PrayerAlertScreen>
     final int clamped = minutes.clamp(1, kMaxAlertMinutes);
     final PrayerAlert next = switch (event) {
       AlertEvent.before => alert.copyWith(beforeMinutes: clamped),
-      AlertEvent.iqama => alert.copyWith(iqamaMinutes: clamped),
+      AlertEvent.iqama => alert.copyWith(iqamaMinutes: () => clamped),
       AlertEvent.adhan => alert,
     };
     await _saveAlert(next);
+  }
+
+  Future<void> _followGeneralIqamaMinutes() async {
+    final ReminderSettings settings = AppScope.of(context).user.reminders;
+    await _saveAlert(
+      _currentAlert.copyWith(iqamaMinutes: () => null),
+      turningOn: settings.iqamaMinutes > 0,
+    );
   }
 
   Future<void> _setStyle(AlertEvent event, AlertStyle style) async {
@@ -170,10 +181,19 @@ class _PrayerAlertScreenState extends State<PrayerAlertScreen>
     );
   }
 
+  String _generalIqamaVoiceName(ReminderSettings settings) => voiceDisplayName(
+    uri: settings.iqamaVoice,
+    savedName: settings.iqamaVoiceName,
+    event: AlertEvent.iqama,
+    reciter: _reciter,
+  );
+
   Future<void> _testEvent(AlertEvent event) async {
     final AppScope scope = AppScope.of(context);
     final NotificationService? notifications = scope.notifications;
     if (notifications == null) return;
+    final ReminderSettings settings = scope.user.reminders;
+    final int effectiveIqama = settings.effectiveIqamaMinutes(widget.kind);
     final String name = widget.kind.arabicName;
     final (String title, String body) = switch (event) {
       AlertEvent.before => (
@@ -186,12 +206,12 @@ class _PrayerAlertScreenState extends State<PrayerAlertScreen>
       ),
       AlertEvent.iqama => (
         'إقامة صلاة $name',
-        'بعد أذان $name بـ ${_minutesText(_currentAlert.iqamaMinutes)}',
+        'بعد أذان $name بـ ${_minutesText(effectiveIqama)}',
       ),
     };
     await notifications.adhan.test(
       adhanAlarm(
-        scope.user.reminders,
+        settings,
         widget.kind,
         event: event,
         at: scope.clock(),
@@ -207,17 +227,21 @@ class _PrayerAlertScreenState extends State<PrayerAlertScreen>
     final ReminderSettings settings = scope.user.reminders;
     final AlertStyle style = _currentAlert.style(event);
     final bool isAdhan = event == AlertEvent.adhan;
+    final bool isIqama = event == AlertEvent.iqama;
+    final bool canFollowGeneral = isAdhan || isIqama;
     final VoicePick? picked = await showAdhanVoiceSheet(
       context,
       event: event,
       isFajr: widget.kind == PrayerKind.fajr,
       reciter: _reciter,
       selectedSound: style.sound,
-      allowFollowGeneral: isAdhan,
+      allowFollowGeneral: canFollowGeneral,
       followSubtitle: isAdhan
           ? (widget.kind == PrayerKind.fajr
                 ? 'أذان الفجر له صوته الخاص، ولا يتأثر بالصوت العام.'
                 : 'الصوت العام: ${_generalVoiceName(settings)}')
+          : isIqama
+          ? 'الصوت العام: ${_generalIqamaVoiceName(settings)}'
           : null,
       showFile: notifications != null,
     );
@@ -227,7 +251,7 @@ class _PrayerAlertScreenState extends State<PrayerAlertScreen>
         await _setSound(event, null);
         return;
       case VoicePickKind.appDefault:
-        if (isAdhan) {
+        if (canFollowGeneral) {
           await _setSound(event, (
             uri: kAppDefaultSound,
             name: defaultSoundName(event, _reciter),
@@ -237,7 +261,7 @@ class _PrayerAlertScreenState extends State<PrayerAlertScreen>
         }
         return;
       case VoicePickKind.otherDefault:
-        await _setSound(event, kCc0Adhan);
+        await _setSound(event, isIqama ? kBundledIqama : kCc0Adhan);
         return;
       case VoicePickKind.voice:
         final String uri = picked.voice!;
@@ -281,12 +305,14 @@ class _PrayerAlertScreenState extends State<PrayerAlertScreen>
           final int offset = config.offsets[kind] ?? 0;
           final TextTheme text = Theme.of(context).textTheme;
           final String generalVoice = _generalVoiceName(settings);
+          final String generalIqamaVoice = _generalIqamaVoiceName(settings);
+          final int effectiveIqama = settings.effectiveIqamaMinutes(kind);
 
           final bool anyPopup =
               (alert.beforeMinutes > 0 &&
                   alert.style(AlertEvent.before).popup) ||
               (alert.adhan && alert.style(AlertEvent.adhan).popup) ||
-              (alert.iqamaMinutes > 0 && alert.style(AlertEvent.iqama).popup);
+              (effectiveIqama > 0 && alert.style(AlertEvent.iqama).popup);
 
           // The window needs more than the background: only if one is wanted.
           final bool notAllowed = _missing.any(
@@ -298,14 +324,22 @@ class _PrayerAlertScreenState extends State<PrayerAlertScreen>
             required String title,
             required bool isOn,
             int? minutes,
+            bool? minutesFollowGeneral,
+            String? generalMinutesLabel,
+            VoidCallback? onFollowGeneralMinutes,
           }) {
             final AlertStyle style = alert.style(event);
             final bool isAdhan = event == AlertEvent.adhan;
-            final bool followsGeneral = isAdhan && style.sound == null;
+            final bool isIqama = event == AlertEvent.iqama;
+            final bool followsGeneral =
+                (isAdhan || isIqama) && style.sound == null;
             return _AlertSection(
               title: title,
               isOn: isOn,
               minutes: minutes,
+              minutesFollowGeneral: minutesFollowGeneral,
+              generalMinutesLabel: generalMinutesLabel,
+              onFollowGeneralMinutes: onFollowGeneralMinutes,
               style: style,
               soundName: voiceDisplayName(
                 uri: style.sound,
@@ -314,7 +348,9 @@ class _PrayerAlertScreenState extends State<PrayerAlertScreen>
                 reciter: _reciter,
               ),
               followsGeneral: followsGeneral,
-              generalSoundName: followsGeneral ? generalVoice : null,
+              generalSoundName: followsGeneral
+                  ? (isAdhan ? generalVoice : generalIqamaVoice)
+                  : null,
               // The reciter's Fajr adhan already has its own words.
               showFajrHint:
                   !_reciter &&
@@ -408,8 +444,14 @@ class _PrayerAlertScreenState extends State<PrayerAlertScreen>
               alertSection(
                 event: AlertEvent.iqama,
                 title: 'الإقامة',
-                isOn: alert.iqamaMinutes > 0,
-                minutes: alert.iqamaMinutes > 0 ? alert.iqamaMinutes : null,
+                isOn: effectiveIqama > 0,
+                minutes: effectiveIqama > 0 ? effectiveIqama : null,
+                minutesFollowGeneral: alert.iqamaMinutes == null,
+                generalMinutesLabel: settings.iqamaMinutes > 0
+                    ? _minutesText(settings.iqamaMinutes)
+                    : 'متوقف',
+                onFollowGeneralMinutes: () =>
+                    unawaited(_followGeneralIqamaMinutes()),
               ),
               if (!isIos) ...[
                 const SizedBox(height: 12),
@@ -584,6 +626,9 @@ class _AlertSection extends StatelessWidget {
     required this.title,
     required this.isOn,
     required this.minutes,
+    this.minutesFollowGeneral,
+    this.generalMinutesLabel,
+    this.onFollowGeneralMinutes,
     required this.style,
     required this.soundName,
     required this.followsGeneral,
@@ -602,6 +647,9 @@ class _AlertSection extends StatelessWidget {
   final String title;
   final bool isOn;
   final int? minutes;
+  final bool? minutesFollowGeneral;
+  final String? generalMinutesLabel;
+  final VoidCallback? onFollowGeneralMinutes;
   final AlertStyle style;
   final String soundName;
   final bool followsGeneral;
@@ -682,6 +730,31 @@ class _AlertSection extends StatelessWidget {
               ),
             ),
           ),
+          if (!isOn &&
+              minutesFollowGeneral == false &&
+              generalMinutesLabel != null &&
+              onFollowGeneralMinutes != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(
+                    'موقوفة لهذه الصلاة (الإعداد العام: $generalMinutesLabel)',
+                    style: text.bodySmall?.copyWith(color: extra.muted),
+                  ),
+                  TextButton(
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(48, 40),
+                    ),
+                    onPressed: onFollowGeneralMinutes,
+                    child: const Text('يتبع الإعداد العام'),
+                  ),
+                ],
+              ),
+            ),
           if (isOn)
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
@@ -689,6 +762,34 @@ class _AlertSection extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (minutes != null) ...[
+                    if (minutesFollowGeneral != null &&
+                        generalMinutesLabel != null &&
+                        onFollowGeneralMinutes != null) ...[
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          ChoiceChip(
+                            label: const Text('يتبع الإعداد العام'),
+                            selected: minutesFollowGeneral!,
+                            onSelected: (_) => onFollowGeneralMinutes!(),
+                          ),
+                          ChoiceChip(
+                            label: const Text('وقت مخصص'),
+                            selected: !minutesFollowGeneral!,
+                            onSelected: (_) => onMinutesChanged(minutes!),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        minutesFollowGeneral!
+                            ? 'يتبع الإعداد العام: $generalMinutesLabel'
+                            : 'وقت خاص بهذه الصلاة (الإعداد العام: $generalMinutesLabel)',
+                        style: text.bodySmall?.copyWith(color: extra.muted),
+                      ),
+                      const SizedBox(height: 8),
+                    ],
                     Wrap(
                       spacing: 8,
                       runSpacing: 8,

@@ -775,6 +775,22 @@ class _EmptyWirdCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final WirdSuggestion suggestion in kWirdSuggestions)
+                  ActionChip(
+                    label: Text(
+                      suggestion.chipLabel,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    onPressed: () => showWirdForm(context, initial: suggestion),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 10),
             Align(
               alignment: AlignmentDirectional.centerStart,
               child: FilledButton.tonalIcon(

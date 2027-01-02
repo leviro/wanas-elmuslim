@@ -34,7 +34,7 @@ void main() {
         reminders: const ReminderSettings(),
         day: day,
       ).map((i) => i.id),
-      [...obligations, 'adhkar:cat:7'],
+      [...obligations, 'adhkar:cat:7', kDailyAyahCheck, kDailyDhikrCheck],
     );
     await services.user.setSetting('tasks', '[{"kind": "from a newer app"}]');
     expect(services.user.tasks.map((t) => t.id), obligations);

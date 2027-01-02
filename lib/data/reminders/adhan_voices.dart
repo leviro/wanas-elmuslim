@@ -9,6 +9,12 @@ const ({String uri, String name}) kCc0Adhan = (
   name: 'أذان آدم سيناجدا',
 );
 
+/// The app's bundled iqama, also offered beside the reciter's recording.
+const ({String uri, String name}) kBundledIqama = (
+  uri: 'raw:iqama',
+  name: 'إقامة التطبيق',
+);
+
 /// Adhans by others, carried in the app under their licences
 /// (THIRD_PARTY_NOTICES.md). The Fajr one has the Fajr call.
 const List<({String uri, String name, bool fajr})> kAdhanVoices = [
@@ -29,6 +35,7 @@ String defaultSoundName(AlertEvent event, bool reciter) => switch (event) {
 String? bundledVoiceName(String? uri) {
   if (uri == null) return null;
   if (uri == kCc0Adhan.uri) return kCc0Adhan.name;
+  if (uri == kBundledIqama.uri) return kBundledIqama.name;
   for (final voice in kAdhanVoices) {
     if (voice.uri == uri) return voice.name;
   }

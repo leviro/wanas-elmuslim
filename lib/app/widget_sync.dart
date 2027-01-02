@@ -33,7 +33,7 @@ String widgetSchedule(
   final reminders = user.reminders;
   // The user's iqama for this prayer, else the app's usual one.
   DateTime iqama(PrayerKind kind, DateTime adhan) {
-    final minutes = reminders.alert(kind).iqamaMinutes;
+    final minutes = reminders.effectiveIqamaMinutes(kind);
     return adhan.add(
       Duration(minutes: minutes > 0 ? minutes : kDefaultIqamaMinutes),
     );

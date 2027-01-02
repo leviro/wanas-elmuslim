@@ -37,7 +37,11 @@ void main() {
       'adhkar:sleep',
       'wird:3',
       'custom:1',
+      kDailyAyahCheck,
+      kDailyDhikrCheck,
     ]);
+    expect(items[items.length - 2].link, 'daily:ayah');
+    expect(items.last.link, 'daily:dhikr');
   });
 
   test('reminder settings survive storage and bad data', () {

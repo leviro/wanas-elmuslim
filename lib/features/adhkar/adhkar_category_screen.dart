@@ -27,12 +27,17 @@ class AdhkarCategoryScreen extends StatefulWidget {
     super.key,
     required this.category,
     this.initialItemId,
+    this.markDailyDhikr = false,
   });
 
   final AdhkarCategory category;
 
   /// Optional dhikr id to open directly (e.g. from favourites).
   final String? initialItemId;
+
+  /// When true, completing [initialItemId]'s counter marks [kDailyDhikrCheck]
+  /// done for today.
+  final bool markDailyDhikr;
 
   @override
   State<AdhkarCategoryScreen> createState() => _AdhkarCategoryScreenState();
@@ -182,6 +187,11 @@ class _AdhkarCategoryScreenState extends State<AdhkarCategoryScreen> {
     if (!reachedNow) return;
 
     HapticFeedback.heavyImpact().ignore();
+
+    if (widget.markDailyDhikr && item.id == widget.initialItemId) {
+      await scope.user.setChecked(kDailyDhikrCheck, today, true);
+      if (!mounted) return;
+    }
 
     final progress = computeSetProgress(_items, updatedCounts);
     if (progress.isComplete) {

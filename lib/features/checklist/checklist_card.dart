@@ -123,9 +123,6 @@ class _ChecklistCardState extends State<ChecklistCard> {
       day: today,
       excused: scope.user.excused(today),
       nawawi: await scope.user.dueNawawi(today),
-      ayahRead: (await scope.user.checkedItems(
-        today,
-      )).contains(kDailyAyahCheck),
     );
     final done = await doneTasks(scope.user, items, wirds, today);
     final streak = obligationStreak(

@@ -40,8 +40,18 @@ class ChecklistItem {
   final TaskDef? task;
 }
 
-/// Ticked from the home card once the ayah of the day has been read.
+/// Ticked from the home card or checklist once the ayah of the day is read.
 const String kDailyAyahCheck = 'daily_ayah';
+
+/// Ticked from the home card, checklist, or adhkar counter once the dhikr of
+/// the day is read.
+const String kDailyDhikrCheck = 'daily_dhikr';
+
+/// The daily ayah and dhikr rows kept on every day's checklist.
+const List<ChecklistItem> kDailyChecklistItems = <ChecklistItem>[
+  ChecklistItem(id: kDailyAyahCheck, title: 'آية اليوم', link: 'daily:ayah'),
+  ChecklistItem(id: kDailyDhikrCheck, title: 'ذكر اليوم', link: 'daily:dhikr'),
+];
 
 /// The prayer [itemId] is gated on, or null if it has no start-time gate.
 ///
@@ -115,7 +125,6 @@ List<ChecklistItem> dailyChecklist({
   List<TaskDef> tasks = kDefaultTasks,
   bool excused = false,
   int? nawawi,
-  bool ayahRead = false,
 }) => [
   for (final task in tasks)
     if (task.weekdays.contains(day.weekday) && !(excused && task.kind.ofPrayer))
@@ -147,8 +156,7 @@ List<ChecklistItem> dailyChecklist({
     // A reminder for a wird is already on the list as that wird.
     if (r.on && r.wirdId == null && r.weekdays.contains(day.weekday))
       ChecklistItem(id: 'custom:${r.id}', title: r.title),
-  // Listed once done, so that an unread ayah is never a task left open.
-  if (ayahRead) const ChecklistItem(id: kDailyAyahCheck, title: 'آية اليوم'),
+  ...kDailyChecklistItems,
 ];
 
 /// The ids of [items] that are done on [day]: ticked, a wird that reached its

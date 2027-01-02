@@ -21,6 +21,7 @@ import '../features/tasbih/tasbih_screen.dart';
 import '../features/tasks/task_history_screen.dart';
 import '../features/wird/wird_detail_screen.dart';
 import '../data/app_settings.dart';
+import '../data/daily.dart';
 import '../data/prayer/prayer_calculator.dart';
 import '../data/quran_repository.dart';
 import '../data/reminders/reminder_settings.dart';
@@ -98,6 +99,22 @@ Future<void> openLink(NavigatorState navigator, String link) async {
       screen = number == null || number < 1 || number > forty.length
           ? const NawawiScreen()
           : HadithScreen(hadith: forty[number - 1]);
+    case 'daily' when value == 'ayah':
+      final today = logicalDay(scope.user.prayerConfig, scope.clock());
+      final ref = ayahOfDay(today);
+      final page = await scope.quran.pageOf(ref);
+      if (!navigator.mounted) return;
+      await openMushaf(navigator.context, page: page, highlight: ref);
+      return;
+    case 'daily' when value == 'dhikr':
+      final today = logicalDay(scope.user.prayerConfig, scope.clock());
+      final daily = await dhikrOfDay(scope.adhkar, today);
+      if (!navigator.mounted) return;
+      screen = AdhkarCategoryScreen(
+        category: daily.category,
+        initialItemId: daily.dhikr.id,
+        markDailyDhikr: true,
+      );
   }
   if (screen == null || !navigator.mounted) return;
   await navigator.push(MaterialPageRoute<void>(builder: (_) => screen!));

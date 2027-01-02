@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wanasmuslim/app/widget_sync.dart';
 import 'package:wanasmuslim/data/app_settings.dart';
+import 'package:wanasmuslim/data/checklist.dart';
 import 'package:wanasmuslim/data/prayer/prayer_calculator.dart';
 import 'package:wanasmuslim/data/prayer/prayer_kind.dart';
 import 'package:wanasmuslim/data/reminders/reminder_settings.dart';
@@ -74,6 +75,43 @@ void main() {
         dec27Times[PrayerKind.isha]!.millisecondsSinceEpoch,
       );
       expect(byId['adhkar:morning']!.containsKey('availableAt'), isFalse);
+      expect(byId[kDailyAyahCheck]!['title'], 'آية اليوم');
+      expect(byId[kDailyAyahCheck]!.containsKey('availableAt'), isFalse);
+      expect(byId[kDailyDhikrCheck]!['title'], 'ذكر اليوم');
+      expect(byId[kDailyDhikrCheck]!.containsKey('availableAt'), isFalse);
     },
   );
+
+  testWidgets('widget schedule uses general iqama minutes unless overridden', (
+    tester,
+  ) async {
+    final services = (await tester.runAsync(openTestServices))!;
+    addTearDown(() => tester.runAsync(services.user.close));
+    final now = DateTime(2026, 12, 28, 9);
+    await tester.runAsync(
+      () => services.user.setReminders(
+        const ReminderSettings(
+          iqamaMinutes: 20,
+          prayers: {PrayerKind.dhuhr: PrayerAlert(iqamaMinutes: 10)},
+        ),
+      ),
+    );
+    final days =
+        (jsonDecode(widgetSchedule(services.user, now))
+                as Map<String, Object?>)['days']!
+            as List<Object?>;
+    final prayers = ((days[1]! as Map)['prayers'] as List).cast<Map>();
+    Duration gap(Map prayer) => Duration(
+      milliseconds: (prayer['iqama'] as int) - (prayer['at'] as int),
+    );
+    final byName = {for (final p in prayers) p['name'] as String: p};
+    expect(
+      gap(byName[PrayerKind.dhuhr.arabicName]!),
+      const Duration(minutes: 10),
+    );
+    expect(
+      gap(byName[PrayerKind.asr.arabicName]!),
+      const Duration(minutes: 20),
+    );
+  });
 }

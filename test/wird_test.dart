@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wanasmuslim/core/dates.dart';
+import 'package:wanasmuslim/data/tasbih.dart';
 import 'package:wanasmuslim/data/user_store.dart';
 import 'package:wanasmuslim/features/journey/journey_screen.dart';
 import 'package:wanasmuslim/features/home/home_screen.dart';
@@ -34,12 +35,16 @@ void main() {
         find.widgetWithText(TextField, 'اسم الوِرد'),
         'قراءة القرآن',
       );
+      await tester.ensureVisible(find.text('أسبوعي'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('أسبوعي'));
       await tester.pumpAndSettle();
       await tester.enterText(
         find.widgetWithText(TextField, 'الهدف (اختياري)'),
         '١٠',
       );
+      await tester.ensureVisible(find.text('صفحة'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('صفحة'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('حفظ'));
@@ -369,5 +374,127 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+
+    // New-wird dialog with suggestions fits 360x640 at 1.8x.
+    await pumpScreen(
+      tester,
+      services,
+      Builder(
+        builder: (BuildContext context) => Scaffold(
+          body: Center(
+            child: FilledButton(
+              onPressed: () => showWirdForm(context),
+              child: const Text('فتح'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('فتح'));
+    await tester.pumpAndSettle();
+    expect(find.text('اقتراحات جاهزة'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.text('إلغاء'));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('ready-made suggestions fill new-wird form and allow editing', (
+    WidgetTester tester,
+  ) async {
+    final TestServices services = (await tester.runAsync(
+      () => openTestServices(clock: () => fixedNow),
+    ))!;
+    addTearDown(() => tester.runAsync(services.user.close));
+
+    // All dhikr suggestions reuse TasbihPhrase labels already in the app.
+    final Set<String> appPhrases = {
+      for (final p in TasbihPhrase.values) p.label,
+    };
+    expect(
+      kWirdSuggestions
+          .where((s) => s.unit == 'مرة')
+          .every((s) => appPhrases.contains(s.label)),
+      isTrue,
+    );
+
+    // From HomeScreen empty card: tapping a suggestion opens pre-filled form.
+    await pumpScreen(tester, services, const HomeScreen());
+    await tester.scrollUntilVisible(find.text('وِردك'), 250);
+    await tester.pumpAndSettle();
+
+    final WirdSuggestion istighfar = kWirdSuggestions.firstWhere(
+      (s) => s.label == TasbihPhrase.istighfar.label,
+    );
+    await tester.ensureVisible(find.text(istighfar.chipLabel));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(istighfar.chipLabel));
+    await tester.pumpAndSettle();
+
+    expect(find.text('إضافة وِرد'), findsOneWidget);
+    expect(find.text('اقتراحات جاهزة'), findsOneWidget);
+    expect(
+      tester
+          .widget<TextField>(find.widgetWithText(TextField, 'اسم الوِرد'))
+          .controller!
+          .text,
+      TasbihPhrase.istighfar.label,
+    );
+    expect(
+      tester
+          .widget<TextField>(find.widgetWithText(TextField, 'الهدف (اختياري)'))
+          .controller!
+          .text,
+      '١٠٠',
+    );
+    expect(
+      tester
+          .widget<TextField>(find.widgetWithText(TextField, 'الوحدة (اختياري)'))
+          .controller!
+          .text,
+      'مرة',
+    );
+
+    // Tap another suggestion inside the dialog, then edit its target before saving.
+    final WirdSuggestion quran = kWirdSuggestions.first;
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text(quran.chipLabel),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<TextField>(find.widgetWithText(TextField, 'اسم الوِرد'))
+          .controller!
+          .text,
+      quran.label,
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, 'الهدف (اختياري)'),
+      '٦',
+    );
+    await tester.tap(find.text('حفظ'));
+    await tester.pumpAndSettle();
+
+    final List<Wird> stored = (await tester.runAsync(
+      () => services.user.wirds(fixedNow),
+    ))!;
+    expect(stored, hasLength(1));
+    expect(stored.first.label, quran.label);
+    expect(stored.first.target, 6);
+    expect(stored.first.period, WirdPeriod.day);
+    expect(stored.first.unit, 'صفحة');
+
+    // Editing an existing wird hides suggestions.
+    await tester.ensureVisible(find.text(quran.label));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(quran.label));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('تعديل الوِرد'));
+    await tester.pumpAndSettle();
+    expect(find.text('اقتراحات جاهزة'), findsNothing);
+    await tester.tap(find.text('إلغاء'));
+    await tester.pumpAndSettle();
   });
 }
