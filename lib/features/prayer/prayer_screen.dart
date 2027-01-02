@@ -217,16 +217,17 @@ class _PrayerScreenState extends State<PrayerScreen> {
                         ],
                       ),
                       const SizedBox(height: 14),
-                      Wrap(
-                        spacing: 10,
-                        runSpacing: 10,
-                        children: [
-                          OutlinedButton.icon(
+                      LayoutBuilder(
+                        builder: (BuildContext context, BoxConstraints box) {
+                          final bool stack =
+                              box.maxWidth < 270 ||
+                              MediaQuery.textScalerOf(context).scale(14) > 18;
+                          final Widget cityButton = OutlinedButton.icon(
                             onPressed: () => _pickCity(config),
                             icon: const Icon(Icons.search_outlined),
                             label: const Text('اختيار مدينة'),
-                          ),
-                          OutlinedButton.icon(
+                          );
+                          final Widget locationButton = OutlinedButton.icon(
                             onPressed: _locatingGps ? null : _useGps,
                             icon: _locatingGps
                                 ? const SizedBox(
@@ -238,13 +239,31 @@ class _PrayerScreenState extends State<PrayerScreen> {
                                   )
                                 : const Icon(Icons.my_location_outlined),
                             label: const Text('موقعي الحالي'),
-                          ),
-                          OutlinedButton.icon(
-                            onPressed: () => openMosques(context),
-                            icon: const Icon(Icons.mosque_outlined),
-                            label: const Text('المساجد القريبة'),
-                          ),
-                        ],
+                          );
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              if (stack) ...[
+                                cityButton,
+                                const SizedBox(height: 10),
+                                locationButton,
+                              ] else
+                                Row(
+                                  children: [
+                                    Expanded(child: cityButton),
+                                    const SizedBox(width: 10),
+                                    Expanded(child: locationButton),
+                                  ],
+                                ),
+                              const SizedBox(height: 10),
+                              OutlinedButton.icon(
+                                onPressed: () => openMosques(context),
+                                icon: const Icon(Icons.mosque_outlined),
+                                label: const Text('المساجد القريبة'),
+                              ),
+                            ],
+                          );
+                        },
                       ),
                     ],
                   ),

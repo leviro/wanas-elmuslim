@@ -20,6 +20,8 @@ import '../features/tahara/tahara_screen.dart';
 import '../features/tasbih/tasbih_screen.dart';
 import '../features/tasks/task_history_screen.dart';
 import '../features/wird/wird_detail_screen.dart';
+import '../data/app_settings.dart';
+import '../data/prayer/prayer_calculator.dart';
 import '../data/quran_repository.dart';
 import '../data/reminders/reminder_settings.dart';
 import 'app_scope.dart';
@@ -79,7 +81,10 @@ Future<void> openLink(NavigatorState navigator, String link) async {
     case 'tasks':
       screen = const TaskHistoryScreen();
     case 'followup':
-      screen = _followUp(rest, scope.clock());
+      screen = _followUp(
+        rest,
+        logicalDay(scope.user.prayerConfig, scope.clock()),
+      );
     case 'calendar':
       screen = const HijriCalendarScreen();
     case 'notifications':

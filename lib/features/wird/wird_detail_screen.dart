@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/app_scope.dart';
 import '../../core/dates.dart';
+import '../../data/app_settings.dart';
+import '../../data/prayer/prayer_calculator.dart';
 import '../../data/user_store.dart';
 import '../../theme/app_theme.dart';
 import 'wird_form.dart';
@@ -26,13 +28,13 @@ class WirdDetailScreen extends StatelessWidget {
   final int id;
 
   Future<_WirdDetailData?> _load(AppScope scope) async {
-    final DateTime now = scope.clock();
-    final Wird? wird = await scope.user.wird(id, now);
+    final DateTime today = logicalDay(scope.user.prayerConfig, scope.clock());
+    final Wird? wird = await scope.user.wird(id, today);
     if (wird == null) return null;
     final List<WirdRecord> history = await scope.user.wirdHistory(
       wird.id,
       wird.period,
-      now,
+      today,
       periods: 8,
     );
     final int todayDone = wird.period == WirdPeriod.day
@@ -40,7 +42,7 @@ class WirdDetailScreen extends StatelessWidget {
         : (await scope.user.wirdHistory(
             wird.id,
             WirdPeriod.day,
-            now,
+            today,
             periods: 1,
           )).first.done;
     return _WirdDetailData(wird: wird, history: history, todayDone: todayDone);
@@ -61,7 +63,7 @@ class WirdDetailScreen extends StatelessWidget {
     if (amount == null) return;
     await scope.user.addWirdProgress(
       wird.id,
-      scope.clock(),
+      logicalDay(scope.user.prayerConfig, scope.clock()),
       isUndo ? -amount : amount,
     );
   }
@@ -171,7 +173,7 @@ class WirdDetailScreen extends StatelessWidget {
                         todayDone: data.todayDone,
                         onAddOne: () => scope.user.addWirdProgress(
                           wird.id,
-                          scope.clock(),
+                          logicalDay(scope.user.prayerConfig, scope.clock()),
                           1,
                         ),
                         onAddCustom: () => _showAmountDialog(

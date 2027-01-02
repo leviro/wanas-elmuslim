@@ -10,7 +10,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/app_scope.dart';
 import '../../app/device.dart';
 import '../../core/dates.dart';
+import '../../data/app_settings.dart';
 import '../../data/dhikr_popup.dart';
+import '../../data/prayer/prayer_calculator.dart';
 import '../../data/user_store.dart';
 import 'tasbih_logic.dart';
 
@@ -208,7 +210,11 @@ class _GuidedSessionScreenState extends State<GuidedSessionScreen>
       ),
     );
     if (keep == true) {
-      await scope.user.addDhikr(phrase.id, scope.clock(), count);
+      await scope.user.addDhikr(
+        phrase.id,
+        logicalDay(scope.user.prayerConfig, scope.clock()),
+        count,
+      );
     }
   }
 

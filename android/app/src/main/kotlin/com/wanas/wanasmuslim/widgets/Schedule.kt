@@ -1,6 +1,9 @@
 package com.wanas.wanasmuslim.widgets
 
 import android.content.Context
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -15,7 +18,7 @@ data class Moment(
 )
 
 /** A day's prayers under the date they are shown with. */
-data class Day(val date: String, val prayers: List<Moment>)
+data class Day(val date: String, val prayers: List<Moment>, val key: String = "")
 
 /**
  * The coming prayer times the app handed over, so the widgets can draw while
@@ -47,6 +50,29 @@ class Schedule private constructor(
     /** When the sky behind the widgets next changes. */
     fun nextSky(now: Long): Long? = skies.firstOrNull { it.first > now }?.first
 
+    /** The user's logical day (`yyyy-MM-dd`) at [now]: a day starts at Fajr. */
+    fun logicalDay(now: Long): String? {
+        var current: Day? = null
+        var latestFajr = Long.MIN_VALUE
+        for (day in days) {
+            val fajr = day.prayers.firstOrNull()?.at ?: continue
+            if (fajr <= now && fajr > latestFajr) {
+                latestFajr = fajr
+                current = day
+            }
+        }
+        if (current == null || current.key.isEmpty()) return null
+        val next = nextFajr(now)
+        if (next == null && now - latestFajr >= 24L * 60 * 60 * 1000) return null
+        return current.key
+    }
+
+    /** Epoch millis of the next Fajr after [now], when the next logical day starts. */
+    fun nextFajr(now: Long): Long? =
+        days.mapNotNull { it.prayers.firstOrNull()?.at }
+            .filter { it > now }
+            .minOrNull()
+
     companion object {
         private const val PREFS = "wanas_widgets"
         private const val KEY = "schedule"
@@ -70,19 +96,22 @@ class Schedule private constructor(
 
         private fun parse(root: JSONObject): Schedule {
             val days = root.getJSONArray("days").map { day ->
-                Day(
-                    day.getString("date"),
-                    day.getJSONArray("prayers").map {
-                        Moment(
-                            it.getString("name"),
-                            it.getString("time"),
-                            it.getLong("at"),
-                            // A schedule saved before iqama times were handed over.
-                            it.optString("iqamaTime"),
-                            it.optLong("iqama", it.getLong("at")),
-                        )
-                    },
-                )
+                val prayers = day.getJSONArray("prayers").map {
+                    Moment(
+                        it.getString("name"),
+                        it.getString("time"),
+                        it.getLong("at"),
+                        // A schedule saved before iqama times were handed over.
+                        it.optString("iqamaTime"),
+                        it.optLong("iqama", it.getLong("at")),
+                    )
+                }
+                val key = day.optString("day").ifEmpty {
+                    prayers.firstOrNull()?.let {
+                        SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(it.at))
+                    } ?: ""
+                }
+                Day(day.getString("date"), prayers, key)
             }
             val skies = root.getJSONArray("skies").map { it.getLong("at") to it.getString("sky") }
             return Schedule(root.getString("city"), days, skies)

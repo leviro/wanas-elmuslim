@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/app_scope.dart';
 import '../../core/dates.dart';
 import '../../data/adhkar_repository.dart';
+import '../../data/app_settings.dart';
+import '../../data/prayer/prayer_calculator.dart';
 import '../../data/prayer/prayer_kind.dart';
 import '../../data/tasks.dart';
 import '../../theme/app_theme.dart';
@@ -109,7 +111,7 @@ class TaskSetupScreen extends StatelessWidget {
   Future<void> _changePace(BuildContext context, TaskDef task, int days) async {
     if (task.target == days) return;
     final scope = AppScope.of(context);
-    final today = scope.clock();
+    final today = logicalDay(scope.user.prayerConfig, scope.clock());
     final current = await scope.user.nawawiHadith(task, today);
     if (!context.mounted) return;
     await _replaceTask(
@@ -336,7 +338,12 @@ class TaskSetupScreen extends StatelessWidget {
                           TaskDef(
                             TaskKind.nawawi,
                             target: 1,
-                            since: formatLocalDay(scope.clock()),
+                            since: formatLocalDay(
+                              logicalDay(
+                                scope.user.prayerConfig,
+                                scope.clock(),
+                              ),
+                            ),
                           ),
                           on,
                         ),

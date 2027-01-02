@@ -4,7 +4,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/app_scope.dart';
 import '../../core/dates.dart';
+import '../../data/app_settings.dart';
 import '../../data/companion.dart';
+import '../../data/prayer/prayer_calculator.dart';
 import '../../data/tasbih.dart';
 import '../../data/tasks.dart';
 import '../../data/user_store.dart';
@@ -40,20 +42,23 @@ class _TaskHistoryScreenState extends State<TaskHistoryScreen> {
   Future<_HistoryData>? _future;
 
   Future<_HistoryData> _load(AppScope scope) async {
-    final now = scope.clock();
-    final today = DateTime(now.year, now.month, now.day);
+    final user = scope.user;
+    final today = logicalDay(user.prayerConfig, scope.clock());
     final days = [
       for (var offset = 29; offset >= 0; offset--)
         DateTime(today.year, today.month, today.day - offset),
     ];
-    final user = scope.user;
     final tasks = user.tasks;
     final wirds = await user.wirds(today);
     final history = await user.checkHistory(days.first);
     // Days before the app was in use are not days missed.
     final launched = int.tryParse(user.setting('first_launch') ?? '');
     final started = [
-      if (launched != null) DateTime.fromMillisecondsSinceEpoch(launched),
+      if (launched != null)
+        logicalDay(
+          user.prayerConfig,
+          DateTime.fromMillisecondsSinceEpoch(launched),
+        ),
       if (history.isNotEmpty)
         DateTime.parse(
           history.keys.reduce((a, b) => a.compareTo(b) < 0 ? a : b),

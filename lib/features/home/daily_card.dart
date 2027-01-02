@@ -7,8 +7,10 @@ import '../../app/app_scope.dart';
 import '../../core/dates.dart';
 import '../../core/tick.dart';
 import '../../data/adhkar_repository.dart';
+import '../../data/app_settings.dart';
 import '../../data/checklist.dart';
 import '../../data/daily.dart';
+import '../../data/prayer/prayer_calculator.dart';
 import '../../data/quran_models.dart';
 import '../../theme/app_theme.dart';
 import '../adhkar/adhkar_category_screen.dart';
@@ -40,10 +42,10 @@ class _DailyCardState extends State<DailyCard> {
 
   /// The day's pair, read again when the day has changed.
   Future<_Daily> _today(AppScope scope) {
-    final now = scope.clock();
-    if (_day != dayNumber(now)) {
-      _day = dayNumber(now);
-      _daily = _load(scope, now);
+    final today = logicalDay(scope.user.prayerConfig, scope.clock());
+    if (_day != dayNumber(today)) {
+      _day = dayNumber(today);
+      _daily = _load(scope, today);
     }
     return _daily!;
   }
@@ -75,7 +77,11 @@ class _DailyCardState extends State<DailyCard> {
   Future<void> _setRead(bool on) async {
     final scope = AppScope.of(context);
     if (on) await playTick();
-    await scope.user.setChecked(kDailyAyahCheck, scope.clock(), on);
+    await scope.user.setChecked(
+      kDailyAyahCheck,
+      logicalDay(scope.user.prayerConfig, scope.clock()),
+      on,
+    );
   }
 
   /// The ayah in full until it is read, then one line saying so.
@@ -155,89 +161,92 @@ class _DailyCardState extends State<DailyCard> {
     // Resuming the app refreshes the store, which is when a new day is seen.
     return ListenableBuilder(
       listenable: scope.user,
-      builder: (context, _) => FutureBuilder<_Daily>(
-        key: ValueKey(dayNumber(scope.clock())),
-        future: _today(scope),
-        builder: (context, snapshot) {
-          if (snapshot.hasError &&
-              snapshot.connectionState == ConnectionState.done) {
-            return const Padding(
-              padding: EdgeInsets.symmetric(vertical: 16),
-              child: ErrorState(message: 'تعذّر تحميل آية وذكر اليوم.'),
-            );
-          }
+      builder: (context, _) {
+        final today = logicalDay(scope.user.prayerConfig, scope.clock());
+        return FutureBuilder<_Daily>(
+          key: ValueKey(dayNumber(today)),
+          future: _today(scope),
+          builder: (context, snapshot) {
+            if (snapshot.hasError &&
+                snapshot.connectionState == ConnectionState.done) {
+              return const Padding(
+                padding: EdgeInsets.symmetric(vertical: 16),
+                child: ErrorState(message: 'تعذّر تحميل آية وذكر اليوم.'),
+              );
+            }
 
-          final daily = snapshot.data;
-          if (daily == null) return const SizedBox.shrink();
-          return Card(
-            clipBehavior: Clip.antiAlias,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                ListenableBuilder(
-                  listenable: scope.user,
-                  builder: (context, _) => FutureBuilder<Set<String>>(
-                    future: scope.user.checkedItems(scope.clock()),
-                    builder: (context, checked) {
-                      if (checked.hasError &&
-                          checked.connectionState == ConnectionState.done) {
-                        return const Padding(
-                          padding: EdgeInsets.all(16),
-                          child: ErrorState(
-                            message: 'تعذّر تحميل حالة قراءة الآية.',
-                          ),
+            final daily = snapshot.data;
+            if (daily == null) return const SizedBox.shrink();
+            return Card(
+              clipBehavior: Clip.antiAlias,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  ListenableBuilder(
+                    listenable: scope.user,
+                    builder: (context, _) => FutureBuilder<Set<String>>(
+                      future: scope.user.checkedItems(today),
+                      builder: (context, checked) {
+                        if (checked.hasError &&
+                            checked.connectionState == ConnectionState.done) {
+                          return const Padding(
+                            padding: EdgeInsets.all(16),
+                            child: ErrorState(
+                              message: 'تعذّر تحميل حالة قراءة الآية.',
+                            ),
+                          );
+                        }
+
+                        final items = checked.data;
+
+                        if (items == null) {
+                          return const Padding(
+                            padding: EdgeInsets.all(16),
+                            child: LoadingState(),
+                          );
+                        }
+
+                        return _ayah(
+                          context,
+                          daily,
+                          items.contains(kDailyAyahCheck),
                         );
-                      }
-
-                      final items = checked.data;
-
-                      if (items == null) {
-                        return const Padding(
-                          padding: EdgeInsets.all(16),
-                          child: LoadingState(),
-                        );
-                      }
-
-                      return _ayah(
-                        context,
-                        daily,
-                        items.contains(kDailyAyahCheck),
-                      );
-                    },
+                      },
+                    ),
                   ),
-                ),
-                const Divider(height: 1),
-                InkWell(
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => AdhkarCategoryScreen(
-                        category: daily.category,
-                        initialItemId: daily.dhikr.id,
+                  const Divider(height: 1),
+                  InkWell(
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => AdhkarCategoryScreen(
+                          category: daily.category,
+                          initialItemId: daily.dhikr.id,
+                        ),
+                      ),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text('ذكر اليوم', style: theme.textTheme.titleSmall),
+                          DhikrText(
+                            daily.dhikr.text,
+                            maxLines: 3,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              height: 1.8,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Text('ذكر اليوم', style: theme.textTheme.titleSmall),
-                        DhikrText(
-                          daily.dhikr.text,
-                          maxLines: 3,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            height: 1.8,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          );
-        },
-      ),
+                ],
+              ),
+            );
+          },
+        );
+      },
     );
   }
 }

@@ -436,6 +436,31 @@ class NotificationService {
   }
 }
 
+/// The sound the app actually plays for this prayer and event.
+///
+/// The general voice applies to the adhan event of every prayer that has no
+/// voice of its own, except Fajr, which keeps its own default. An explicit
+/// per-prayer choice of the app default stays the app default instead of
+/// following the general voice.
+String? _resolvedSound(
+  ReminderSettings settings,
+  PrayerKind kind,
+  AlertEvent event,
+  AlertStyle style,
+) {
+  final String? own = style.sound == kAppDefaultSound ? null : style.sound;
+  if (event != AlertEvent.adhan) return own;
+  // A null here means either follow general or the explicit default, which
+  // both resolve to the app default for Fajr.
+  if (kind == PrayerKind.fajr) return own;
+  if (style.sound == null) {
+    final String? general = settings.adhanVoice;
+    return general == kAppDefaultSound ? null : general;
+  }
+  if (style.sound == kAppDefaultSound) return null;
+  return style.sound;
+}
+
 /// The [event] alert of [kind] as the user set it up.
 AdhanAlarm adhanAlarm(
   ReminderSettings settings,
@@ -445,7 +470,8 @@ AdhanAlarm adhanAlarm(
   required String title,
   required String body,
 }) {
-  final AlertStyle style = settings.alert(kind).style(event);
+  final PrayerAlert alert = settings.alert(kind);
+  final AlertStyle style = alert.style(event);
   return AdhanAlarm(
     at: at,
     prayer: kind.name,
@@ -458,9 +484,11 @@ AdhanAlarm adhanAlarm(
         : 0,
     ringInSilent: style.ringInSilent,
     ringInDnd: style.ringInDnd,
-    sound: style.sound,
+    sound: _resolvedSound(settings, kind, event, style),
     // The short notice before the adhan keeps the phone's own volume.
-    volume: event == AlertEvent.before ? null : settings.adhanVolume,
+    volume: event == AlertEvent.before
+        ? null
+        : (alert.volume ?? settings.adhanVolume),
     stopOnVolume: settings.stopOnVolume,
   );
 }

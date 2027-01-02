@@ -135,7 +135,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('after midnight the follow-up card is about the new day', (
+  testWidgets('after Fajr the follow-up card is about the new day', (
     tester,
   ) async {
     var now = DateTime(2026, 12, 25, 23, 50);
@@ -153,7 +153,10 @@ void main() {
 
     await tester.tap(find.text('الفجر'));
     await tester.pumpAndSettle();
-    expect(tester.widget<FollowUpScreen>(find.byType(FollowUpScreen)).day, now);
+    expect(
+      tester.widget<FollowUpScreen>(find.byType(FollowUpScreen)).day,
+      DateTime(2026, 12, 26),
+    );
     await tester.pumpWidget(const SizedBox());
   });
 

@@ -8,12 +8,13 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/app_scope.dart';
 import '../../core/tick.dart';
 import '../../data/adhkar_repository.dart';
+import '../../data/app_settings.dart';
+import '../../data/checklist.dart';
 import '../../data/companion.dart';
 import '../../data/prayer/prayer_kind.dart';
 import '../../theme/app_theme.dart';
 import '../prayer/prayer_alert_screen.dart';
-import '../../data/prayer/prayer_calculator.dart';
-import '../../data/app_settings.dart';
+import '../prayer/prayer_format.dart';
 
 class FollowUpScreen extends StatefulWidget {
   const FollowUpScreen({super.key, required this.prayer, required this.day});
@@ -34,8 +35,39 @@ class _FollowUpScreenState extends State<FollowUpScreen> {
   PrayedAt? _at;
   Obstacle? _obstacle;
   Hadith? _hadith;
+  Timer? _unlockTimer;
 
   String get _item => 'prayer:${widget.prayer.name}';
+
+  @override
+  void initState() {
+    super.initState();
+    _unlockTimer = Timer.periodic(
+      const Duration(seconds: 1),
+      (_) => _checkAvailable(),
+    );
+  }
+
+  @override
+  void dispose() {
+    _unlockTimer?.cancel();
+    super.dispose();
+  }
+
+  void _checkAvailable() {
+    if (!mounted) return;
+    final scope = AppScope.of(context);
+    if (isTaskAvailable(
+      _item,
+      scope.user.prayerConfig,
+      widget.day,
+      scope.clock(),
+    )) {
+      _unlockTimer?.cancel();
+      _unlockTimer = null;
+      setState(() {});
+    }
+  }
 
   @override
   void didChangeDependencies() {
@@ -73,16 +105,9 @@ class _FollowUpScreenState extends State<FollowUpScreen> {
   Future<void> _pray(PrayedAt? at) async {
     final scope = AppScope.of(context);
     final user = scope.user;
+    final now = scope.clock();
 
-    if (!hasPrayerStarted(
-      user.prayerConfig,
-      widget.prayer,
-      widget.day,
-      scope.clock(),
-    )) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('لم يدخل وقت الصلاة بعد')));
+    if (!isTaskAvailable(_item, user.prayerConfig, widget.day, now)) {
       return;
     }
     setState(() {
@@ -92,7 +117,7 @@ class _FollowUpScreenState extends State<FollowUpScreen> {
       _at = at;
     });
     unawaited(playTick());
-    await user.setChecked(_item, widget.day, true);
+    if (!await setTaskChecked(user, _item, widget.day, true, now)) return;
     if (mounted) await _save();
   }
 
@@ -103,9 +128,26 @@ class _FollowUpScreenState extends State<FollowUpScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final scope = AppScope.of(context);
     final theme = Theme.of(context);
-    final man = AppScope.of(context).user.gender == Gender.man;
+    final man = scope.user.gender == Gender.man;
     final name = widget.prayer.arabicName;
+    final now = scope.clock();
+    final available = isTaskAvailable(
+      _item,
+      scope.user.prayerConfig,
+      widget.day,
+      now,
+    );
+    final availableAt = taskAvailableAt(
+      _item,
+      scope.user.prayerConfig,
+      widget.day,
+    );
+    if (available) {
+      _unlockTimer?.cancel();
+      _unlockTimer = null;
+    }
 
     return Scaffold(
       appBar: AppBar(title: Text('صلاة $name')),
@@ -116,25 +158,40 @@ class _FollowUpScreenState extends State<FollowUpScreen> {
               children: [
                 if (!_prayed && !_notYet) ...[
                   _question('هل صليت $name؟', theme),
+                  if (!available && availableAt != null)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: Text(
+                        'متاح عند ${formatPrayerTime(availableAt)}',
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: AppColors.of(context).muted,
+                        ),
+                      ),
+                    ),
                   if (man) ...[
                     FilledButton.icon(
-                      onPressed: () => _pray(PrayedAt.mosque),
+                      onPressed: available
+                          ? () => _pray(PrayedAt.mosque)
+                          : null,
                       icon: const Icon(Icons.mosque_rounded),
                       label: const Text('صليت في المسجد'),
                     ),
                     const SizedBox(height: 8),
                     OutlinedButton(
-                      onPressed: () => _pray(PrayedAt.home),
+                      onPressed: available ? () => _pray(PrayedAt.home) : null,
                       child: const Text('صليت في البيت'),
                     ),
                   ] else
                     FilledButton(
-                      onPressed: () => _pray(null),
+                      onPressed: available ? () => _pray(null) : null,
                       child: const Text('صليت'),
                     ),
                   const SizedBox(height: 8),
                   TextButton(
-                    onPressed: () => setState(() => _notYet = true),
+                    onPressed: available
+                        ? () => setState(() => _notYet = true)
+                        : null,
                     child: const Text('لم أصلِّ بعد'),
                   ),
                 ] else if (!_prayed) ...[
@@ -143,13 +200,17 @@ class _FollowUpScreenState extends State<FollowUpScreen> {
                   ..._advice(theme),
                   const SizedBox(height: 16),
                   FilledButton(
-                    onPressed: () => _pray(man ? PrayedAt.home : null),
+                    onPressed: available
+                        ? () => _pray(man ? PrayedAt.home : null)
+                        : null,
                     child: const Text('صليتها الآن'),
                   ),
                   if (man) ...[
                     const SizedBox(height: 8),
                     OutlinedButton(
-                      onPressed: () => _pray(PrayedAt.mosque),
+                      onPressed: available
+                          ? () => _pray(PrayedAt.mosque)
+                          : null,
                       child: const Text('صليتها في المسجد'),
                     ),
                   ],
