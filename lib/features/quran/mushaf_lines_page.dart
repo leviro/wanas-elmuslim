@@ -22,7 +22,7 @@ const double _lineEm = 1.78;
 
 /// How far below the middle of its natural line box the ink of AmiriQuran is
 /// centred, in font sizes.
-const double kQuranInkDropEm = 0.3;
+const double kQuranInkDropEm = 0.4;
 
 /// Line spacing never exceeds this, so a tall screen keeps the printed block
 /// centred instead of pulling the lines apart.
