@@ -78,13 +78,22 @@ Future<VoicePick?> showAdhanVoiceSheet(
               onTap: () =>
                   Navigator.of(context).pop(const VoicePick.appDefault()),
             ),
-            // Beside the reciter's, the other adhan the app carries.
+            // Beside the reciter's, the other adhan or iqama the app carries.
             if (reciter && event == AlertEvent.adhan)
               ListTile(
                 minTileHeight: 56,
                 leading: const Icon(Icons.music_note_outlined),
                 title: Text(kCc0Adhan.name),
                 trailing: check(selectedSound == kCc0Adhan.uri),
+                onTap: () =>
+                    Navigator.of(context).pop(const VoicePick.otherDefault()),
+              ),
+            if (reciter && event == AlertEvent.iqama)
+              ListTile(
+                minTileHeight: 56,
+                leading: const Icon(Icons.music_note_outlined),
+                title: Text(kBundledIqama.name),
+                trailing: check(selectedSound == kBundledIqama.uri),
                 onTap: () =>
                     Navigator.of(context).pop(const VoicePick.otherDefault()),
               ),

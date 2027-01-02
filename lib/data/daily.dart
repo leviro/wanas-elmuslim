@@ -1,6 +1,7 @@
 /// One ayah and one dhikr a day, the same all day on every phone.
 library;
 
+import 'adhkar_repository.dart';
 import 'quran_models.dart';
 
 /// Ayat that stand on their own and call to worship, patience and hope. The
@@ -75,3 +76,21 @@ int dayNumber(DateTime date) => DateTime.utc(
 
 AyahRef ayahOfDay(DateTime date) =>
     kDailyAyat[dayNumber(date) % kDailyAyat.length];
+
+/// The day's dhikr and the category that holds it.
+Future<({AdhkarCategory category, DhikrItem dhikr})> dhikrOfDay(
+  AdhkarRepository adhkar,
+  DateTime date,
+) async {
+  final categories = await adhkar.categories();
+  final sources = [
+    for (final seed in const ['virtues', 'salawat'])
+      categories.firstWhere((c) => c.seed == seed),
+  ];
+  final entries = [
+    for (final category in sources)
+      for (final item in await adhkar.items(category.id))
+        (category: category, dhikr: item),
+  ];
+  return entries[dayNumber(date) % entries.length];
+}

@@ -66,6 +66,9 @@ Future<void> _scrollTo(WidgetTester tester, Finder target) async {
 
 void main() {
   testWidgets('toggling a prayer adhan switch persists', (tester) async {
+    tester.view.physicalSize = const Size(800, 2600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     final services = (await tester.runAsync(openTestServices))!;
     await pumpScreen(tester, services, const RemindersScreen());
 
@@ -91,6 +94,9 @@ void main() {
   });
 
   testWidgets('prayer summary and row opens the prayer screen', (tester) async {
+    tester.view.physicalSize = const Size(800, 2600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     final services = (await tester.runAsync(openTestServices))!;
     await tester.runAsync(
       () => services.user.setReminders(

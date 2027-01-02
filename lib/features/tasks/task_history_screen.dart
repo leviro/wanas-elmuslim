@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/app_scope.dart';
 import '../../core/dates.dart';
 import '../../data/app_settings.dart';
+import '../../data/checklist.dart';
 import '../../data/companion.dart';
 import '../../data/prayer/prayer_calculator.dart';
 import '../../data/tasbih.dart';
@@ -186,6 +187,12 @@ class _TaskHistoryScreenState extends State<TaskHistoryScreen> {
                 due++;
                 if (dayDone.contains('wird:${wird.id}')) done++;
               }
+              if (!day.isBefore(since)) {
+                for (final item in kDailyChecklistItems) {
+                  due++;
+                  if (dayDone.contains(item.id)) done++;
+                }
+              }
             }
             return (done: done, due: due);
           }
@@ -330,6 +337,66 @@ class _TaskHistoryScreenState extends State<TaskHistoryScreen> {
             );
           }
 
+          Widget dailyRow(ChecklistItem item) {
+            final dueFlags = [
+              for (final day in data.days) !day.isBefore(since),
+            ];
+            var done = 0;
+            var due = 0;
+            for (var i = 0; i < data.days.length; i++) {
+              if (!dueFlags[i]) continue;
+              due++;
+              if ((data.doneByDay[formatLocalDay(data.days[i])] ?? const {})
+                  .contains(item.id)) {
+                done++;
+              }
+            }
+            return Card(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            item.title,
+                            style: theme.textTheme.titleSmall,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          '${arabicDigits(done)} من ${arabicDigits(due)}',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colors.muted,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 3,
+                      runSpacing: 3,
+                      children: [
+                        for (var i = 0; i < data.days.length; i++)
+                          square(
+                            due: dueFlags[i],
+                            done:
+                                dueFlags[i] &&
+                                (data.doneByDay[formatLocalDay(data.days[i])] ??
+                                        const {})
+                                    .contains(item.id),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }
+
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
             children: [
@@ -382,6 +449,10 @@ class _TaskHistoryScreenState extends State<TaskHistoryScreen> {
                 ],
                 for (final wird in data.wirds) ...[
                   wirdRow(wird),
+                  const SizedBox(height: 8),
+                ],
+                for (final item in kDailyChecklistItems) ...[
+                  dailyRow(item),
                   const SizedBox(height: 8),
                 ],
               ],

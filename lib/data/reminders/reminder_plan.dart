@@ -178,13 +178,14 @@ List<PlannedReminder> planReminders({
         );
       }
 
-      if (alert.iqamaMinutes > 0) {
+      final int iqamaMinutes = settings.effectiveIqamaMinutes(kind);
+      if (iqamaMinutes > 0) {
         addIfFuture(
           PlannedReminder(
             id: _reminderId(day, prayerSlotBase + 2),
-            at: adhanAt.add(Duration(minutes: alert.iqamaMinutes)),
+            at: adhanAt.add(Duration(minutes: iqamaMinutes)),
             title: 'إقامة صلاة $name',
-            body: 'بعد ${_arabicMinutes(alert.iqamaMinutes)} من أذان $name',
+            body: 'بعد ${_arabicMinutes(iqamaMinutes)} من أذان $name',
             channel: ReminderChannel.prayer,
             payload: 'prayer',
             prayer: kind,

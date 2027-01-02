@@ -1,10 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wanasmuslim/data/app_settings.dart';
+import 'package:wanasmuslim/data/checklist.dart';
 import 'package:wanasmuslim/data/prayer/prayer_kind.dart';
 import 'package:wanasmuslim/data/tasks.dart';
 import 'package:wanasmuslim/features/adhkar/adhkar_category_screen.dart';
 import 'package:wanasmuslim/features/checklist/checklist_card.dart';
+import 'package:wanasmuslim/features/quran/mushaf_screen.dart';
 import 'package:wanasmuslim/features/tasks/task_history_screen.dart';
 import 'package:wanasmuslim/features/tasks/task_setup_screen.dart';
 import 'package:wanasmuslim/features/tasbih/tasbih_screen.dart';
@@ -136,6 +138,30 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(TasbihScreen), findsOneWidget);
     await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+
+    // Daily ayah and daily dhikr are always listed and tap through.
+    await tester.ensureVisible(find.text('عرض الكل'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('عرض الكل'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey(kDailyAyahCheck)), findsOneWidget);
+    expect(find.byKey(const ValueKey(kDailyDhikrCheck)), findsOneWidget);
+
+    await tester.ensureVisible(find.text('آية اليوم'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('آية اليوم'));
+    await tester.pumpAndSettle();
+    expect(find.byType(MushafScreen), findsOneWidget);
+    tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('ذكر اليوم'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('ذكر اليوم'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AdhkarCategoryScreen), findsOneWidget);
+    await tester.pageBack();
     await tester.pumpAndSettle();
     await tester.pumpWidget(const SizedBox());
   });

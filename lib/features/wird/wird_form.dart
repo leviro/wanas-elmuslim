@@ -2,10 +2,42 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/app_scope.dart';
 import '../../core/dates.dart';
+import '../../data/tasbih.dart';
 import '../../data/user_store.dart';
 import 'wird_format.dart';
 
 const List<String> _unitSuggestions = <String>['صفحة', 'جزء', 'آية', 'مرة'];
+
+/// A ready-made daily wird goal that fills the new-wird form.
+class WirdSuggestion {
+  const WirdSuggestion({
+    required this.label,
+    required this.target,
+    required this.unit,
+    this.period = WirdPeriod.day,
+  });
+
+  final String label;
+  final int target;
+  final String unit;
+  final WirdPeriod period;
+
+  String get chipLabel => '$label · ${formatWirdCount(target, unit)}';
+}
+
+/// Plain daily wird suggestions. Dhikr wording comes directly from
+/// [TasbihPhrase] already in the app.
+final List<WirdSuggestion> kWirdSuggestions = <WirdSuggestion>[
+  const WirdSuggestion(label: 'ورد القرآن', target: 4, unit: 'صفحة'),
+  WirdSuggestion(label: TasbihPhrase.istighfar.label, target: 100, unit: 'مرة'),
+  WirdSuggestion(label: TasbihPhrase.salat.label, target: 100, unit: 'مرة'),
+  WirdSuggestion(
+    label: TasbihPhrase.subhanAllah.label,
+    target: 100,
+    unit: 'مرة',
+  ),
+  WirdSuggestion(label: TasbihPhrase.tahlil.label, target: 100, unit: 'مرة'),
+];
 
 typedef _WirdFormResult = ({
   String label,
@@ -14,12 +46,16 @@ typedef _WirdFormResult = ({
   String unit,
 });
 
-/// Adds a wird, or edits [existing].
-Future<void> showWirdForm(BuildContext context, {Wird? existing}) async {
+/// Adds a wird, or edits [existing]. Pass [initial] to pre-fill a new wird.
+Future<void> showWirdForm(
+  BuildContext context, {
+  Wird? existing,
+  WirdSuggestion? initial,
+}) async {
   final UserStore user = AppScope.of(context).user;
   final _WirdFormResult? result = await showDialog<_WirdFormResult>(
     context: context,
-    builder: (_) => _WirdFormDialog(existing: existing),
+    builder: (_) => _WirdFormDialog(existing: existing, initial: initial),
   );
   if (result == null) return;
   if (existing == null) {
@@ -41,9 +77,10 @@ Future<void> showWirdForm(BuildContext context, {Wird? existing}) async {
 }
 
 class _WirdFormDialog extends StatefulWidget {
-  const _WirdFormDialog({this.existing});
+  const _WirdFormDialog({this.existing, this.initial});
 
   final Wird? existing;
+  final WirdSuggestion? initial;
 
   @override
   State<_WirdFormDialog> createState() => _WirdFormDialogState();
@@ -60,12 +97,26 @@ class _WirdFormDialogState extends State<_WirdFormDialog> {
   void initState() {
     super.initState();
     final Wird? existing = widget.existing;
-    _label = TextEditingController(text: existing?.label ?? '');
-    _target = TextEditingController(
-      text: existing?.target == null ? '' : arabicDigits(existing!.target!),
+    final WirdSuggestion? initial = existing == null ? widget.initial : null;
+    _label = TextEditingController(
+      text: existing?.label ?? initial?.label ?? '',
     );
-    _unit = TextEditingController(text: existing?.unit ?? '');
-    _period = existing?.period ?? WirdPeriod.day;
+    final int? initialTarget = existing?.target ?? initial?.target;
+    _target = TextEditingController(
+      text: initialTarget == null ? '' : arabicDigits(initialTarget),
+    );
+    _unit = TextEditingController(text: existing?.unit ?? initial?.unit ?? '');
+    _period = existing?.period ?? initial?.period ?? WirdPeriod.day;
+  }
+
+  void _applySuggestion(WirdSuggestion suggestion) {
+    setState(() {
+      _label.text = suggestion.label;
+      _target.text = arabicDigits(suggestion.target);
+      _unit.text = suggestion.unit;
+      _period = suggestion.period;
+      _error = null;
+    });
   }
 
   @override
@@ -117,9 +168,29 @@ class _WirdFormDialogState extends State<_WirdFormDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (widget.existing == null) ...[
+              Text('اقتراحات جاهزة', style: text.labelLarge),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final WirdSuggestion suggestion in kWirdSuggestions)
+                    ActionChip(
+                      label: Text(
+                        suggestion.chipLabel,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      onPressed: () => _applySuggestion(suggestion),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 16),
+            ],
             TextField(
               controller: _label,
-              autofocus: widget.existing == null,
+              autofocus: false,
               textInputAction: TextInputAction.next,
               decoration: const InputDecoration(
                 labelText: 'اسم الوِرد',

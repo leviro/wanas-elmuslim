@@ -1,10 +1,12 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wanasmuslim/data/prayer/prayer_config.dart';
 import 'package:wanasmuslim/data/prayer/prayer_kind.dart';
 import 'package:wanasmuslim/data/reminders/adhan_backend.dart';
 import 'package:wanasmuslim/data/reminders/adhan_voices.dart';
 import 'package:wanasmuslim/data/reminders/notification_service.dart';
+import 'package:wanasmuslim/data/reminders/reminder_plan.dart';
 import 'package:wanasmuslim/data/reminders/reminder_settings.dart';
 import 'package:wanasmuslim/features/prayer/prayer_alert_screen.dart';
 import 'package:wanasmuslim/features/reminders/reminders_screen.dart';
@@ -145,6 +147,12 @@ void main() {
 
     // A prayer with no own choice keeps following the general settings.
     expect(saved.alert(PrayerKind.dhuhr).hasOwnSound, isFalse);
+    expect(saved.alert(PrayerKind.dhuhr).iqamaMinutes, isNull);
+    expect(saved.effectiveIqamaMinutes(PrayerKind.dhuhr), 0);
+    expect(saved.alert(PrayerKind.fajr).iqamaMinutes, 15);
+    expect(saved.effectiveIqamaMinutes(PrayerKind.fajr), 15);
+    expect(saved.iqamaMinutes, 0);
+    expect(saved.iqamaVoice, isNull);
     expect(_alarm(saved, PrayerKind.dhuhr).sound, isNull);
     expect(_alarm(saved, PrayerKind.dhuhr).volume, 70);
 
@@ -267,6 +275,9 @@ void main() {
   testWidgets('central sound section is above prayers and picks a shared voice', (
     tester,
   ) async {
+    tester.view.physicalSize = const Size(800, 2600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     final adhan = _FakeAdhan();
     final services = await _open(tester, adhan);
     await tester.runAsync(
@@ -566,5 +577,259 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     }
+  });
+
+  test('general iqama sound and minutes apply with per-prayer overrides', () {
+    const settings = ReminderSettings(
+      prayers: <PrayerKind, PrayerAlert>{
+        PrayerKind.fajr: PrayerAlert(adhan: false, iqamaMinutes: 25),
+        PrayerKind.dhuhr: PrayerAlert(adhan: false, iqamaMinutes: 0),
+        PrayerKind.asr: PrayerAlert(
+          adhan: false,
+          styles: <AlertEvent, AlertStyle>{
+            AlertEvent.iqama: AlertStyle(sound: kAppDefaultSound),
+          },
+        ),
+        PrayerKind.maghrib: PrayerAlert(
+          adhan: false,
+          styles: <AlertEvent, AlertStyle>{
+            AlertEvent.iqama: AlertStyle(
+              sound: '/sounds/maghrib-iqama.mp3',
+              soundName: 'إقامة المغرب',
+            ),
+          },
+        ),
+        PrayerKind.isha: PrayerAlert(adhan: false),
+      },
+      morning: kNoNudge,
+      evening: kNoNudge,
+      askAfterPrayer: false,
+      iqamaMinutes: 15,
+      iqamaVoice: '/sounds/general-iqama.mp3',
+      iqamaVoiceName: 'إقامة عامة',
+    );
+
+    expect(settings.anyOn, isTrue);
+    expect(settings.effectiveIqamaMinutes(PrayerKind.fajr), 25);
+    expect(settings.effectiveIqamaMinutes(PrayerKind.dhuhr), 0);
+    expect(settings.effectiveIqamaMinutes(PrayerKind.asr), 15);
+    expect(settings.effectiveIqamaMinutes(PrayerKind.maghrib), 15);
+    expect(settings.effectiveIqamaMinutes(PrayerKind.isha), 15);
+
+    // Sound resolution: Fajr follows general iqama sound too.
+    expect(
+      _alarm(settings, PrayerKind.fajr, event: AlertEvent.iqama).sound,
+      '/sounds/general-iqama.mp3',
+    );
+    expect(
+      _alarm(settings, PrayerKind.asr, event: AlertEvent.iqama).sound,
+      isNull,
+    );
+    expect(
+      _alarm(settings, PrayerKind.maghrib, event: AlertEvent.iqama).sound,
+      '/sounds/maghrib-iqama.mp3',
+    );
+    expect(
+      _alarm(settings, PrayerKind.isha, event: AlertEvent.iqama).sound,
+      '/sounds/general-iqama.mp3',
+    );
+
+    // Plan emits iqama for Fajr (+25), Asr/Maghrib/Isha (+15), skips Dhuhr (0).
+    final List<PlannedReminder> plan = planReminders(
+      settings: settings,
+      prayer: const PrayerConfig(),
+      wirdTitles: const <int, String>{},
+      now: DateTime(2026, 12, 25, 0, 1),
+      days: 1,
+    );
+    final List<PlannedReminder> iqamas = plan
+        .where((r) => r.event == AlertEvent.iqama)
+        .toList();
+    expect(iqamas.map((r) => r.prayer), [
+      PrayerKind.fajr,
+      PrayerKind.asr,
+      PrayerKind.maghrib,
+      PrayerKind.isha,
+    ]);
+    expect(iqamas.first.body, contains('٢٥'));
+    expect(iqamas[1].body, contains('١٥'));
+
+    // Round-trip preserves explicit 0 override and general iqama fields.
+    final ReminderSettings decoded = ReminderSettings.decode(settings.encode());
+    expect(decoded.iqamaMinutes, 15);
+    expect(decoded.iqamaVoice, '/sounds/general-iqama.mp3');
+    expect(decoded.iqamaVoiceName, 'إقامة عامة');
+    expect(decoded.alert(PrayerKind.dhuhr).iqamaMinutes, 0);
+    expect(decoded.alert(PrayerKind.fajr).iqamaMinutes, 25);
+    expect(decoded.alert(PrayerKind.isha).iqamaMinutes, isNull);
+
+    // Clearing overrides drops per-prayer iqama minutes and sound.
+    final ReminderSettings cleared = decoded.clearSoundOverrides();
+    expect(cleared.alert(PrayerKind.fajr).iqamaMinutes, isNull);
+    expect(cleared.alert(PrayerKind.dhuhr).iqamaMinutes, isNull);
+    expect(cleared.alert(PrayerKind.maghrib).hasOwnIqamaSound, isFalse);
+    expect(cleared.effectiveIqamaMinutes(PrayerKind.dhuhr), 15);
+  });
+
+  testWidgets(
+    'central iqama section sets minutes, bundled/file sound, and previews',
+    (tester) async {
+      final adhan = _FakeAdhan()
+        ..reciter = true
+        ..file = (uri: '/sounds/my-iqama.mp3', name: 'إقامتي');
+      final services = await _open(tester, adhan);
+      await tester.runAsync(
+        () => services.user.setReminders(
+          const ReminderSettings(
+            prayers: <PrayerKind, PrayerAlert>{
+              PrayerKind.dhuhr: PrayerAlert(
+                adhan: true,
+                volume: 25,
+                styles: <AlertEvent, AlertStyle>{
+                  AlertEvent.iqama: AlertStyle(
+                    sound: '/sounds/dhuhr-iqama.mp3',
+                    soundName: 'إقامة الظهر',
+                  ),
+                },
+              ),
+            },
+          ),
+        ),
+      );
+      await pumpScreen(tester, services, const RemindersScreen());
+
+      await _scrollTo(tester, find.text('الإقامة بعد الأذان'));
+      await tester.tap(find.text('الإقامة بعد الأذان'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('١٥ دقيقة'));
+      await tester.pumpAndSettle();
+      expect(services.user.reminders.iqamaMinutes, 15);
+
+      // Bundled iqama option appears beside reciter's recording.
+      await _scrollTo(tester, find.text('صوت الإقامة'));
+      await tester.tap(find.text('صوت الإقامة'));
+      await tester.pumpAndSettle();
+      expect(find.text('إقامة الشيخ حسام حسنين'), findsAtLeastNWidgets(1));
+      expect(find.widgetWithText(ListTile, kBundledIqama.name), findsOneWidget);
+      await tester.tap(find.widgetWithText(ListTile, kBundledIqama.name));
+      await tester.pumpAndSettle();
+      expect(services.user.reminders.iqamaVoice, kBundledIqama.uri);
+
+      // Pick a file from phone.
+      await tester.tap(find.text('صوت الإقامة'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ListTile, 'اختر ملفاً من الهاتف'));
+      await tester.pumpAndSettle();
+      expect(services.user.reminders.iqamaVoice, '/sounds/my-iqama.mp3');
+      expect(services.user.reminders.iqamaVoiceName, 'إقامتي');
+
+      // Preview plays the general iqama sound and general volume.
+      await _scrollTo(tester, find.text('تجربة الإقامة'));
+      await tester.tap(find.text('تجربة الإقامة'));
+      await tester.pumpAndSettle();
+      expect(adhan.tested, hasLength(1));
+      expect(adhan.tested.single.event, 'iqama');
+      expect(adhan.tested.single.sound, '/sounds/my-iqama.mp3');
+      expect(adhan.tested.single.volume, 100);
+
+      await tester.tap(find.byTooltip('إيقاف الإقامة'));
+      await tester.pumpAndSettle();
+      expect(adhan.stopCalls, 1);
+
+      // Turning general iqama off works too.
+      await tester.drag(find.byType(ListView), const Offset(0, 300));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('الإقامة بعد الأذان'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ListTile, 'متوقف'));
+      await tester.pumpAndSettle();
+      expect(services.user.reminders.iqamaMinutes, 0);
+    },
+  );
+
+  testWidgets('per-prayer iqama minutes and sound follow general or override', (
+    tester,
+  ) async {
+    final adhan = _FakeAdhan();
+    final services = await _open(tester, adhan);
+    await tester.runAsync(
+      () => services.user.setReminders(
+        const ReminderSettings(
+          iqamaMinutes: 15,
+          iqamaVoice: '/sounds/general-iqama.mp3',
+          iqamaVoiceName: 'إقامة عامة',
+        ),
+      ),
+    );
+    await pumpScreen(
+      tester,
+      services,
+      const PrayerAlertScreen(kind: PrayerKind.asr),
+    );
+    await _scrollTo(tester, find.text('الإقامة'));
+    final Finder iqamaCard = _sectionCard('الإقامة');
+    await _scrollTo(
+      tester,
+      find.descendant(of: iqamaCard, matching: find.text('إقامة عامة')),
+    );
+
+    // Both minutes and sound show following general.
+    expect(
+      find.descendant(
+        of: iqamaCard,
+        matching: find.text('يتبع الإعداد العام: ١٥ دقيقة'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: iqamaCard, matching: find.text('إقامة عامة')),
+      findsOneWidget,
+    );
+
+    // Override minutes to 20.
+    await tester.tap(
+      find.descendant(of: iqamaCard, matching: find.text('٢٠ د')),
+    );
+    await tester.pumpAndSettle();
+    expect(services.user.reminders.alert(PrayerKind.asr).iqamaMinutes, 20);
+
+    // Override sound to explicit app default.
+    await tester.tap(
+      find.descendant(of: iqamaCard, matching: find.text('إقامة عامة')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.widgetWithText(ListTile, defaultSoundName(AlertEvent.iqama, false)),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      services.user.reminders
+          .alert(PrayerKind.asr)
+          .style(AlertEvent.iqama)
+          .sound,
+      kAppDefaultSound,
+    );
+
+    // Turn iqama explicitly off for Asr while general is 15.
+    await tester.drag(find.byType(ListView), const Offset(0, 300));
+    await tester.pumpAndSettle();
+    final Finder iqamaSwitch = find
+        .descendant(of: iqamaCard, matching: find.byType(Switch))
+        .first;
+    await tester.tap(iqamaSwitch);
+    await tester.pumpAndSettle();
+    expect(services.user.reminders.alert(PrayerKind.asr).iqamaMinutes, 0);
+    expect(
+      find.textContaining('موقوفة لهذه الصلاة (الإعداد العام: ١٥ دقيقة)'),
+      findsOneWidget,
+    );
+
+    // Restore following general minutes.
+    await tester.tap(
+      find.descendant(of: iqamaCard, matching: find.text('يتبع الإعداد العام')),
+    );
+    await tester.pumpAndSettle();
+    expect(services.user.reminders.alert(PrayerKind.asr).iqamaMinutes, isNull);
+    expect(services.user.reminders.effectiveIqamaMinutes(PrayerKind.asr), 15);
   });
 }

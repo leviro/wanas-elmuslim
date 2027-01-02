@@ -438,10 +438,11 @@ class NotificationService {
 
 /// The sound the app actually plays for this prayer and event.
 ///
-/// The general voice applies to the adhan event of every prayer that has no
-/// voice of its own, except Fajr, which keeps its own default. An explicit
-/// per-prayer choice of the app default stays the app default instead of
-/// following the general voice.
+/// The general adhan voice applies to the adhan event of every prayer that has
+/// no voice of its own, except Fajr, which keeps its own default. The general
+/// iqama sound applies to the iqama event of every prayer that has no iqama
+/// sound of its own. An explicit per-prayer choice of the app default stays
+/// the app default instead of following the general voice.
 String? _resolvedSound(
   ReminderSettings settings,
   PrayerKind kind,
@@ -449,7 +450,14 @@ String? _resolvedSound(
   AlertStyle style,
 ) {
   final String? own = style.sound == kAppDefaultSound ? null : style.sound;
-  if (event != AlertEvent.adhan) return own;
+  if (event == AlertEvent.before) return own;
+  if (event == AlertEvent.iqama) {
+    if (style.sound == null) {
+      final String? general = settings.iqamaVoice;
+      return general == kAppDefaultSound ? null : general;
+    }
+    return own;
+  }
   // A null here means either follow general or the explicit default, which
   // both resolve to the app default for Fajr.
   if (kind == PrayerKind.fajr) return own;
@@ -457,8 +465,7 @@ String? _resolvedSound(
     final String? general = settings.adhanVoice;
     return general == kAppDefaultSound ? null : general;
   }
-  if (style.sound == kAppDefaultSound) return null;
-  return style.sound;
+  return own;
 }
 
 /// The [event] alert of [kind] as the user set it up.

@@ -21,6 +21,7 @@ import '../prayer/prayer_format.dart';
 import '../../widgets/async_states.dart';
 
 const List<int> _afterPrayerOptions = <int>[5, 10, 15, 20, 30];
+const List<int> _iqamaMinuteOptions = <int>[0, 5, 10, 15, 20, 25, 30, 45, 60];
 
 /// Weekdays in Saturday-first order, matching Arabic calendar convention.
 const List<(int weekday, String label)> _weekdays = <(int, String)>[
@@ -173,6 +174,11 @@ class _RemindersScreenState extends State<RemindersScreen>
     ({String? uri, String? name})? picked,
   ) => _save(settings.copyWith(adhanVoice: () => picked));
 
+  Future<void> _setCentralIqamaVoice(
+    ReminderSettings settings,
+    ({String? uri, String? name})? picked,
+  ) => _save(settings.copyWith(iqamaVoice: () => picked));
+
   Future<void> _openCentralVoiceSheet(ReminderSettings settings) async {
     final NotificationService? notifications = AppScope.of(
       context,
@@ -211,6 +217,41 @@ class _RemindersScreenState extends State<RemindersScreen>
     }
   }
 
+  Future<void> _openCentralIqamaVoiceSheet(ReminderSettings settings) async {
+    final NotificationService? notifications = AppScope.of(
+      context,
+    ).notifications;
+    final VoicePick? picked = await showAdhanVoiceSheet(
+      context,
+      event: AlertEvent.iqama,
+      isFajr: false,
+      reciter: _reciter,
+      selectedSound: settings.iqamaVoice,
+      showFile: notifications != null,
+      title: 'صوت الإقامة العام',
+    );
+    if (picked == null || !mounted) return;
+    switch (picked.kind) {
+      case VoicePickKind.followGeneral:
+        return;
+      case VoicePickKind.appDefault:
+        await _setCentralIqamaVoice(settings, null);
+        return;
+      case VoicePickKind.otherDefault:
+        await _setCentralIqamaVoice(settings, kBundledIqama);
+        return;
+      case VoicePickKind.voice:
+        return;
+      case VoicePickKind.file:
+        if (notifications == null) return;
+        final ({String uri, String name})? file = await notifications.adhan
+            .pickSound();
+        if (file == null || !mounted) return;
+        await _setCentralIqamaVoice(settings, file);
+        return;
+    }
+  }
+
   Future<void> _testCentralAdhan(ReminderSettings settings) async {
     final AppScope scope = AppScope.of(context);
     final NotificationService? notifications = scope.notifications;
@@ -238,6 +279,40 @@ class _RemindersScreenState extends State<RemindersScreen>
         at: scope.clock(),
         title: 'حان الآن أذان الظهر',
         body: 'بتوقيت ${scope.user.prayerConfig.place.name}',
+      ),
+    );
+  }
+
+  Future<void> _testCentralIqama(ReminderSettings settings) async {
+    final AppScope scope = AppScope.of(context);
+    final NotificationService? notifications = scope.notifications;
+    if (notifications == null) return;
+    // The test plays the general iqama sound and volume, not one prayer's override.
+    final PrayerAlert dhuhr = settings.alert(PrayerKind.dhuhr);
+    final AlertStyle style = dhuhr.style(AlertEvent.iqama);
+    final int minutes = settings.iqamaMinutes > 0
+        ? settings.iqamaMinutes
+        : kDefaultIqamaMinutes;
+    final ReminderSettings preview = settings.copyWith(
+      prayers: <PrayerKind, PrayerAlert>{
+        ...settings.prayers,
+        PrayerKind.dhuhr: dhuhr.copyWith(
+          volume: () => null,
+          styles: {
+            ...dhuhr.styles,
+            AlertEvent.iqama: style.copyWith(sound: () => null),
+          },
+        ),
+      },
+    );
+    await notifications.adhan.test(
+      adhanAlarm(
+        preview,
+        PrayerKind.dhuhr,
+        event: AlertEvent.iqama,
+        at: scope.clock(),
+        title: 'إقامة صلاة الظهر',
+        body: 'بعد أذان الظهر بـ ${_minutesLabel(minutes)}',
       ),
     );
   }
@@ -424,6 +499,12 @@ class _RemindersScreenState extends State<RemindersScreen>
                 uri: settings.adhanVoice,
                 savedName: settings.adhanVoiceName,
                 event: AlertEvent.adhan,
+                reciter: _reciter,
+              );
+              final String centralIqamaVoiceName = voiceDisplayName(
+                uri: settings.iqamaVoice,
+                savedName: settings.iqamaVoiceName,
+                event: AlertEvent.iqama,
                 reciter: _reciter,
               );
 
@@ -617,7 +698,168 @@ class _RemindersScreenState extends State<RemindersScreen>
                         ),
                       ),
                     ),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 20),
+                  ],
+                  sectionTitle('الإقامة', Icons.mosque_outlined),
+                  const SizedBox(height: 10),
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 4, 6, 6),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          InkWell(
+                            onTap: () => _pickMinutes(
+                              title: 'الإقامة بعد الأذان',
+                              current: settings.iqamaMinutes,
+                              options: _iqamaMinuteOptions,
+                              onSelected: (int mins) => _save(
+                                settings.copyWith(iqamaMinutes: mins),
+                                turningOn: mins > 0,
+                              ),
+                            ),
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(minHeight: 48),
+                              child: Padding(
+                                padding: const EdgeInsetsDirectional.only(
+                                  end: 8,
+                                ),
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      Icons.timer_outlined,
+                                      size: 20,
+                                      color: extra.accent,
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            'الإقامة بعد الأذان',
+                                            style: text.labelSmall?.copyWith(
+                                              color: extra.muted,
+                                            ),
+                                          ),
+                                          Text(
+                                            _minutesLabel(
+                                              settings.iqamaMinutes,
+                                            ),
+                                            style: text.bodyMedium,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    Icon(
+                                      Icons.keyboard_arrow_down_rounded,
+                                      size: 20,
+                                      color: extra.muted,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                          if (!isIos) ...[
+                            const Divider(height: 12),
+                            InkWell(
+                              onTap: () => unawaited(
+                                _openCentralIqamaVoiceSheet(settings),
+                              ),
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  minHeight: 48,
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsetsDirectional.only(
+                                    end: 8,
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Icon(
+                                        Icons.music_note_outlined,
+                                        size: 20,
+                                        color: extra.accent,
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: Column(
+                                          mainAxisSize: MainAxisSize.min,
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              'صوت الإقامة',
+                                              style: text.labelSmall?.copyWith(
+                                                color: extra.muted,
+                                              ),
+                                            ),
+                                            Text(
+                                              centralIqamaVoiceName,
+                                              style: text.bodyMedium,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      Icon(
+                                        Icons.keyboard_arrow_down_rounded,
+                                        size: 20,
+                                        color: extra.muted,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Padding(
+                              padding: const EdgeInsetsDirectional.only(end: 6),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: OutlinedButton.icon(
+                                      style: OutlinedButton.styleFrom(
+                                        minimumSize: const Size(48, 48),
+                                      ),
+                                      onPressed: scope.notifications == null
+                                          ? null
+                                          : () => unawaited(
+                                              _testCentralIqama(settings),
+                                            ),
+                                      icon: const Icon(
+                                        Icons.play_arrow_rounded,
+                                      ),
+                                      label: const Text('تجربة الإقامة'),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  IconButton.outlined(
+                                    style: IconButton.styleFrom(
+                                      minimumSize: const Size(48, 48),
+                                    ),
+                                    tooltip: 'إيقاف الإقامة',
+                                    onPressed: scope.notifications == null
+                                        ? null
+                                        : () => unawaited(_stopAdhan()),
+                                    icon: const Icon(Icons.stop_rounded),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  if (!isIos) ...[
                     sectionTitle('طريقة التنبيه', Icons.alarm_rounded),
                     const SizedBox(height: 8),
                     SegmentedButton<bool>(
@@ -656,6 +898,9 @@ class _RemindersScreenState extends State<RemindersScreen>
                           _PrayerReminderRow(
                             kind: kAdhanPrayers[i],
                             alert: settings.alert(kAdhanPrayers[i]),
+                            iqamaMinutes: settings.effectiveIqamaMinutes(
+                              kAdhanPrayers[i],
+                            ),
                             onToggleAdhan: (bool on) => _updatePrayer(
                               settings,
                               kAdhanPrayers[i],
@@ -675,7 +920,10 @@ class _RemindersScreenState extends State<RemindersScreen>
                       ],
                     ),
                   ),
-                  if (!isIos) ...[
+                  if (!isIos ||
+                      settings.prayers.values.any(
+                        (PrayerAlert a) => a.hasOwnIqamaMinutes,
+                      )) ...[
                     const SizedBox(height: 8),
                     SizedBox(
                       width: double.infinity,
@@ -922,19 +1170,31 @@ class _RemindersScreenState extends State<RemindersScreen>
   }
 }
 
-String _prayerSummary(PrayerAlert alert) {
+String _prayerSummary(PrayerAlert alert, int iqamaMinutes) {
   final List<String> parts = <String>[
     if (alert.adhan) 'أذان',
     if (alert.beforeMinutes > 0) 'قبله ${arabicDigits(alert.beforeMinutes)} د',
-    if (alert.iqamaMinutes > 0) 'إقامة ${arabicDigits(alert.iqamaMinutes)} د',
+    if (iqamaMinutes > 0) 'إقامة ${arabicDigits(iqamaMinutes)} د',
   ];
   return parts.isEmpty ? 'متوقف' : parts.join(' · ');
 }
 
-String _ownSoundLabel(PrayerAlert alert) {
-  if (alert.hasOwnVolume && alert.hasOwnVoice) return 'صوت ومستوى مخصص';
-  if (alert.hasOwnVolume) return 'مستوى مخصص';
-  return 'صوت مخصص';
+String _ownOverrideLabel(PrayerAlert alert) {
+  final List<String> parts = <String>[];
+  if (!isIos) {
+    final bool hasSound = alert.hasOwnVoice || alert.hasOwnIqamaSound;
+    if (alert.hasOwnVolume && hasSound) {
+      parts.add('صوت ومستوى مخصص');
+    } else if (alert.hasOwnVolume) {
+      parts.add('مستوى مخصص');
+    } else if (hasSound) {
+      parts.add('صوت مخصص');
+    }
+  }
+  if (alert.hasOwnIqamaMinutes) {
+    parts.add('إقامة مخصصة');
+  }
+  return parts.join(' · ');
 }
 
 /// One prayer: its name, a one-line summary and the adhan switch.
@@ -943,12 +1203,14 @@ class _PrayerReminderRow extends StatelessWidget {
   const _PrayerReminderRow({
     required this.kind,
     required this.alert,
+    required this.iqamaMinutes,
     required this.onToggleAdhan,
     required this.onTap,
   });
 
   final PrayerKind kind;
   final PrayerAlert alert;
+  final int iqamaMinutes;
   final ValueChanged<bool> onToggleAdhan;
   final VoidCallback onTap;
 
@@ -956,6 +1218,7 @@ class _PrayerReminderRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final TextTheme text = Theme.of(context).textTheme;
     final AppColors extra = AppColors.of(context);
+    final String overrideLabel = _ownOverrideLabel(alert);
     return Row(
       children: [
         Expanded(
@@ -975,14 +1238,14 @@ class _PrayerReminderRow extends StatelessWidget {
                     Text(kind.arabicName, style: text.titleSmall),
                     const SizedBox(height: 2),
                     Text(
-                      _prayerSummary(alert),
+                      _prayerSummary(alert, iqamaMinutes),
                       style: text.bodySmall?.copyWith(color: extra.muted),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    if (alert.hasOwnSound)
+                    if (overrideLabel.isNotEmpty)
                       Text(
-                        _ownSoundLabel(alert),
+                        overrideLabel,
                         style: text.bodySmall?.copyWith(color: extra.accent),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
