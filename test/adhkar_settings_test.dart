@@ -87,6 +87,7 @@ void main() {
     final services = (await tester.runAsync(openTestServices))!;
 
     await pumpScreen(tester, services, const SettingsScreen());
+    await tester.ensureVisible(find.text('داكن'));
     await tester.tap(find.text('داكن'));
     await tester.pumpAndSettle();
 

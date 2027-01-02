@@ -118,17 +118,7 @@ class _PermissionsState extends State<_Permissions>
   }
 
   /// Android stops asking after a refusal, so the settings page is offered.
-  void _offerSettings() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: const Text('لم يُفعَّل. يمكنك تفعيله من إعدادات الهاتف.'),
-        action: SnackBarAction(
-          label: 'فتح الإعدادات',
-          onPressed: () => unawaited(Geolocator.openAppSettings()),
-        ),
-      ),
-    );
-  }
+  void _offerSettings() => offerAppSettings(context);
 
   Future<void> _allow(_Need need) async {
     final notifications = AppScope.of(context).notifications;
@@ -152,6 +142,19 @@ class _PermissionsState extends State<_Permissions>
   @override
   Widget build(BuildContext context) =>
       widget.builder(context, _given, _allow, _refresh);
+}
+
+/// Android stops asking after a refusal, so the settings page is offered.
+void offerAppSettings(BuildContext context) {
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(
+      content: const Text('لم يُفعَّل. يمكنك تفعيله من إعدادات الهاتف.'),
+      action: SnackBarAction(
+        label: 'فتح الإعدادات',
+        onPressed: () => unawaited(Geolocator.openAppSettings()),
+      ),
+    ),
+  );
 }
 
 /// The settings row: how many are missing, leading to the list.

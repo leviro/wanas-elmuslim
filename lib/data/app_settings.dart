@@ -140,4 +140,9 @@ extension AppSettings on UserStore {
       (int.tryParse(setting('hijri_offset') ?? '') ?? 0).clamp(-2, 2);
   Future<void> setHijriOffset(int days) =>
       setSetting('hijri_offset', '${days.clamp(-2, 2)}');
+
+  /// Permanent notification showing the next prayer and today's five times.
+  bool get prayerNotice => setting('prayer_notice') == 'on';
+  Future<void> setPrayerNotice(bool on) =>
+      setSetting('prayer_notice', on ? 'on' : 'off');
 }

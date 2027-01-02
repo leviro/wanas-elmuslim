@@ -26,6 +26,7 @@ data class Day(val date: String, val prayers: List<Moment>, val key: String = ""
  */
 class Schedule private constructor(
     val city: String,
+    val notice: Boolean,
     private val days: List<Day>,
     private val skies: List<Pair<Long, String>>,
 ) {
@@ -114,7 +115,7 @@ class Schedule private constructor(
                 Day(day.getString("date"), prayers, key)
             }
             val skies = root.getJSONArray("skies").map { it.getLong("at") to it.getString("sky") }
-            return Schedule(root.getString("city"), days, skies)
+            return Schedule(root.getString("city"), root.optBoolean("notice", false), days, skies)
         }
 
         private fun <T> JSONArray.map(read: (JSONObject) -> T): List<T> =
