@@ -1,7 +1,7 @@
 name: wanasmuslim
 description: "ونس المسلم — Wanas AlMuslim: private daily Quran/wird/adhkar companion. Offline-first."
 publish_to: "none"
-version: 0.3.1
+version: 0.4.0
 
 environment:
   sdk: ^3.9.0

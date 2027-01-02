@@ -2,6 +2,32 @@
 
 ## Unreleased
 
+## 0.4.0 (2027-01-02)
+
+### Added
+
+- The mushaf in the King Fahd Complex's Hafs text and font.
+- Continuous vertical scrolling in the mushaf.
+- Volume keys turn mushaf pages, and up to three page markers.
+- A general adhan voice and volume, with a choice for each prayer.
+- A general iqama sound and time after the adhan, with a choice for each prayer.
+- General switches to ring in silent and Do Not Disturb, for the adhan and iqama.
+- The prayer times in a permanent notification.
+- The ayah and dhikr of the day in the daily tasks.
+- Ready-made suggestions for a new wird.
+
+### Changed
+
+- The day starts at Fajr.
+- Home shows the wird, adhkar, tasbih and qibla up front.
+- Achievements have levels.
+- The highlighted ayah is blue and covers the full line.
+
+### Fixed
+
+- The dhikr of the day can be marked as done.
+- A database from a newer version of the app is left as it is.
+
 ## 0.3.1 (2027-01-01)
 
 ### Changed
