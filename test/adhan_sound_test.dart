@@ -151,7 +151,7 @@ void main() {
     expect(saved.effectiveIqamaMinutes(PrayerKind.dhuhr), 0);
     expect(saved.alert(PrayerKind.fajr).iqamaMinutes, 15);
     expect(saved.effectiveIqamaMinutes(PrayerKind.fajr), 15);
-    expect(saved.iqamaMinutes, 0);
+    expect(saved.iqamaOn, isFalse);
     expect(saved.iqamaVoice, isNull);
     expect(_alarm(saved, PrayerKind.dhuhr).sound, isNull);
     expect(_alarm(saved, PrayerKind.dhuhr).volume, 70);
@@ -604,7 +604,8 @@ void main() {
       morning: kNoNudge,
       evening: kNoNudge,
       askAfterPrayer: false,
-      iqamaMinutes: 15,
+      iqamaOn: true,
+      iqamaPlan: {PrayerKind.maghrib: 15},
       iqamaVoice: '/sounds/general-iqama.mp3',
       iqamaVoiceName: 'إقامة عامة',
     );
@@ -656,7 +657,8 @@ void main() {
 
     // Round-trip preserves explicit 0 override and general iqama fields.
     final ReminderSettings decoded = ReminderSettings.decode(settings.encode());
-    expect(decoded.iqamaMinutes, 15);
+    expect(decoded.iqamaOn, isTrue);
+    expect(decoded.plannedIqamaMinutes(PrayerKind.maghrib), 15);
     expect(decoded.iqamaVoice, '/sounds/general-iqama.mp3');
     expect(decoded.iqamaVoiceName, 'إقامة عامة');
     expect(decoded.alert(PrayerKind.dhuhr).iqamaMinutes, 0);
@@ -701,9 +703,23 @@ void main() {
       await _scrollTo(tester, find.text('الإقامة بعد الأذان'));
       await tester.tap(find.text('الإقامة بعد الأذان'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('١٥ دقيقة'));
+      expect(
+        [
+          for (final kind in kAdhanPrayers)
+            services.user.reminders.effectiveIqamaMinutes(kind),
+        ],
+        [25, 15, 15, 10, 15],
+      );
+      final Finder plusFive = find.byKey(const ValueKey('iqama:الفجر:5'));
+      await _scrollTo(tester, plusFive);
+      await tester.tap(plusFive);
       await tester.pumpAndSettle();
-      expect(services.user.reminders.iqamaMinutes, 15);
+      await tester.tap(find.byKey(const ValueKey('iqama:الفجر:-1')));
+      await tester.pumpAndSettle();
+      expect(
+        services.user.reminders.effectiveIqamaMinutes(PrayerKind.fajr),
+        29,
+      );
 
       // Bundled iqama option appears beside reciter's recording.
       await _scrollTo(tester, find.text('صوت الإقامة'));
@@ -736,14 +752,19 @@ void main() {
       await tester.pumpAndSettle();
       expect(adhan.stopCalls, 1);
 
-      // Turning general iqama off works too.
-      await tester.drag(find.byType(ListView), const Offset(0, 300));
+      // Turning iqama off and on keeps the minutes.
+      await tester.drag(find.byType(ListView), const Offset(0, 1500));
       await tester.pumpAndSettle();
+      await _scrollTo(tester, find.text('الإقامة بعد الأذان'));
       await tester.tap(find.text('الإقامة بعد الأذان'));
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(ListTile, 'متوقف'));
+      expect(services.user.reminders.anyIqama, isFalse);
+      await tester.tap(find.text('الإقامة بعد الأذان'));
       await tester.pumpAndSettle();
-      expect(services.user.reminders.iqamaMinutes, 0);
+      expect(
+        services.user.reminders.effectiveIqamaMinutes(PrayerKind.fajr),
+        29,
+      );
     },
   );
 
@@ -755,7 +776,7 @@ void main() {
     await tester.runAsync(
       () => services.user.setReminders(
         const ReminderSettings(
-          iqamaMinutes: 15,
+          iqamaOn: true,
           iqamaVoice: '/sounds/general-iqama.mp3',
           iqamaVoiceName: 'إقامة عامة',
         ),

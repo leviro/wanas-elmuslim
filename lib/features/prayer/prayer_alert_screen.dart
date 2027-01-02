@@ -124,12 +124,12 @@ class _PrayerAlertScreenState extends State<PrayerAlertScreen>
       ),
       AlertEvent.iqama => alert.copyWith(
         iqamaMinutes: on
-            ? () => settings.iqamaMinutes > 0
+            ? () => settings.iqamaOn
                   ? null
                   : ((alert.iqamaMinutes ?? 0) > 0
                         ? alert.iqamaMinutes
-                        : kDefaultIqamaMinutes)
-            : () => settings.iqamaMinutes > 0 ? 0 : null,
+                        : settings.plannedIqamaMinutes(widget.kind))
+            : () => settings.iqamaOn ? 0 : null,
       ),
     };
     await _saveAlert(next, turningOn: on);
@@ -150,7 +150,7 @@ class _PrayerAlertScreenState extends State<PrayerAlertScreen>
     final ReminderSettings settings = AppScope.of(context).user.reminders;
     await _saveAlert(
       _currentAlert.copyWith(iqamaMinutes: () => null),
-      turningOn: settings.iqamaMinutes > 0,
+      turningOn: settings.iqamaOn,
     );
   }
 
@@ -447,8 +447,8 @@ class _PrayerAlertScreenState extends State<PrayerAlertScreen>
                 isOn: effectiveIqama > 0,
                 minutes: effectiveIqama > 0 ? effectiveIqama : null,
                 minutesFollowGeneral: alert.iqamaMinutes == null,
-                generalMinutesLabel: settings.iqamaMinutes > 0
-                    ? _minutesText(settings.iqamaMinutes)
+                generalMinutesLabel: settings.iqamaOn
+                    ? _minutesText(settings.plannedIqamaMinutes(kind))
                     : 'متوقف',
                 onFollowGeneralMinutes: () =>
                     unawaited(_followGeneralIqamaMinutes()),

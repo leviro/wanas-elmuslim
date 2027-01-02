@@ -21,7 +21,6 @@ import '../prayer/prayer_format.dart';
 import '../../widgets/async_states.dart';
 
 const List<int> _afterPrayerOptions = <int>[5, 10, 15, 20, 30];
-const List<int> _iqamaMinuteOptions = <int>[0, 5, 10, 15, 20, 25, 30, 45, 60];
 
 /// Weekdays in Saturday-first order, matching Arabic calendar convention.
 const List<(int weekday, String label)> _weekdays = <(int, String)>[
@@ -313,9 +312,7 @@ class _RemindersScreenState extends State<RemindersScreen>
     // The test plays the general iqama sound and volume, not one prayer's override.
     final PrayerAlert dhuhr = settings.alert(PrayerKind.dhuhr);
     final AlertStyle style = dhuhr.style(AlertEvent.iqama);
-    final int minutes = settings.iqamaMinutes > 0
-        ? settings.iqamaMinutes
-        : kDefaultIqamaMinutes;
+    final int minutes = settings.plannedIqamaMinutes(PrayerKind.dhuhr);
     final ReminderSettings preview = settings.copyWith(
       prayers: <PrayerKind, PrayerAlert>{
         ...settings.prayers,
@@ -732,63 +729,25 @@ class _RemindersScreenState extends State<RemindersScreen>
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          InkWell(
-                            onTap: () => _pickMinutes(
-                              title: 'الإقامة بعد الأذان',
-                              current: settings.iqamaMinutes,
-                              options: _iqamaMinuteOptions,
-                              onSelected: (int mins) => _save(
-                                settings.copyWith(iqamaMinutes: mins),
-                                turningOn: mins > 0,
-                              ),
+                          SwitchListTile(
+                            contentPadding: const EdgeInsetsDirectional.only(
+                              end: 2,
                             ),
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(minHeight: 48),
-                              child: Padding(
-                                padding: const EdgeInsetsDirectional.only(
-                                  end: 8,
-                                ),
-                                child: Row(
-                                  children: [
-                                    Icon(
-                                      Icons.timer_outlined,
-                                      size: 20,
-                                      color: extra.accent,
-                                    ),
-                                    const SizedBox(width: 10),
-                                    Expanded(
-                                      child: Column(
-                                        mainAxisSize: MainAxisSize.min,
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            'الإقامة بعد الأذان',
-                                            style: text.labelSmall?.copyWith(
-                                              color: extra.muted,
-                                            ),
-                                          ),
-                                          Text(
-                                            _minutesLabel(
-                                              settings.iqamaMinutes,
-                                            ),
-                                            style: text.bodyMedium,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    Icon(
-                                      Icons.keyboard_arrow_down_rounded,
-                                      size: 20,
-                                      color: extra.muted,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
+                            title: const Text('الإقامة بعد الأذان'),
+                            value: settings.anyIqama,
+                            onChanged: (on) =>
+                                _save(settings.withIqama(on), turningOn: on),
                           ),
+                          if (settings.anyIqama)
+                            for (final kind in kAdhanPrayers)
+                              _IqamaRow(
+                                name: kind.arabicName,
+                                minutes: settings.effectiveIqamaMinutes(kind),
+                                planned: settings.plannedIqamaMinutes(kind),
+                                onChanged: (int mins) => _save(
+                                  settings.withIqamaMinutes(kind, mins),
+                                ),
+                              ),
                           if (!isIos) ...[
                             const Divider(height: 12),
                             ..._ringSwitches(settings, AlertEvent.iqama),
@@ -1804,6 +1763,71 @@ class _CustomReminderDialogState extends State<_CustomReminderDialog> {
           onPressed: _submit,
           child: const Text('حفظ'),
         ),
+      ],
+    );
+  }
+}
+
+/// One prayer's iqama minutes, changed by one or by five.
+class _IqamaRow extends StatelessWidget {
+  const _IqamaRow({
+    required this.name,
+    required this.minutes,
+    required this.planned,
+    required this.onChanged,
+  });
+
+  final String name;
+
+  /// 0 when this prayer's iqama is off.
+  final int minutes;
+  final int planned;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final TextStyle? style = Theme.of(context).textTheme.bodyMedium;
+    final int from = minutes > 0 ? minutes : planned;
+    Widget step(int by) {
+      final int next = (from + by).clamp(1, kMaxAlertMinutes);
+      final String sign = by > 0 ? '+' : '−';
+      return Semantics(
+        label:
+            '${by > 0 ? 'زيادة' : 'إنقاص'} ${_minutesLabel(by.abs())} '
+            'لإقامة $name',
+        button: true,
+        excludeSemantics: true,
+        onTap: () => onChanged(next),
+        child: TextButton(
+          key: ValueKey('iqama:$name:$by'),
+          style: TextButton.styleFrom(
+            minimumSize: const Size(44, 48),
+            padding: EdgeInsets.zero,
+          ),
+          onPressed: () => onChanged(next),
+          child: Text(
+            '$sign${arabicDigits(by.abs())}',
+            textDirection: TextDirection.ltr,
+          ),
+        ),
+      );
+    }
+
+    return Row(
+      children: [
+        Expanded(child: Text(name, style: style)),
+        step(-5),
+        step(-1),
+        SizedBox(
+          width: 64,
+          child: Text(
+            minutes > 0 ? '${arabicDigits(minutes)} د' : 'متوقف',
+            textAlign: TextAlign.center,
+            style: style,
+          ),
+        ),
+        step(1),
+        step(5),
       ],
     );
   }

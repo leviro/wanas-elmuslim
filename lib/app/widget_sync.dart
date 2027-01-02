@@ -35,7 +35,9 @@ String widgetSchedule(
   DateTime iqama(PrayerKind kind, DateTime adhan) {
     final minutes = reminders.effectiveIqamaMinutes(kind);
     return adhan.add(
-      Duration(minutes: minutes > 0 ? minutes : kDefaultIqamaMinutes),
+      Duration(
+        minutes: minutes > 0 ? minutes : reminders.plannedIqamaMinutes(kind),
+      ),
     );
   }
 
