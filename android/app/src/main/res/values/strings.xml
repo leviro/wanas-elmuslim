@@ -28,6 +28,8 @@
     <string name="adhan_channel">الأذان والإقامة</string>
     <string name="adhan_channel_about">تشغيل تنبيهات الصلاة</string>
     <string name="nudge_channel">المتابعة والتذكير</string>
+    <string name="notice_channel">المواقيت في الإشعارات</string>
+    <string name="notice_channel_about">إشعار دائم بالصلاة القادمة ومواقيت اليوم</string>
     <string name="adhan_stop">إيقاف</string>
     <string name="adhan_hide">إخفاء</string>
     <string name="adhan_volume">مستوى الصوت</string>

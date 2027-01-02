@@ -22,7 +22,11 @@ class PrayerWidget : AppWidgetProvider() {
         Widgets.updateAll(context)
 
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action == REFRESH) Widgets.updateAll(context) else super.onReceive(context, intent)
+        when (intent.action) {
+            REFRESH, PrayerNotice.REFRESH -> Widgets.updateAll(context)
+            PrayerNotice.REPOST -> PrayerNotice.update(context)
+            else -> super.onReceive(context, intent)
+        }
     }
 }
 
@@ -100,6 +104,7 @@ object Widgets {
                 },
             )
         }
+        PrayerNotice.update(context, schedule, now)
         if (placed && schedule != null) scheduleRefresh(context, schedule, now)
     }
 

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="notice_accent">#E3A468</color>
+    <color name="notice_next_fill">#2EE3A468</color>
+    <color name="notice_next_stroke">#80E3A468</color>
+</resources>

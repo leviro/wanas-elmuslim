@@ -82,6 +82,7 @@ String widgetSchedule(
   }
   return jsonEncode({
     'city': config.place.name,
+    'notice': user.prayerNotice,
     'days': days,
     'skies': skies,
     'tasks': tasks,

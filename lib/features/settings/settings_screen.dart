@@ -2,6 +2,7 @@ import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/app_scope.dart';
+import '../../app/widget_sync.dart';
 import '../../core/dates.dart';
 import '../../core/platform.dart';
 import '../../data/app_settings.dart';
@@ -22,6 +23,23 @@ class SettingsScreen extends StatelessWidget {
     final messenger = ScaffoldMessenger.of(context);
     await Clipboard.setData(ClipboardData(text: text));
     messenger.showSnackBar(SnackBar(content: Text(done)));
+  }
+
+  Future<void> _togglePrayerNotice(BuildContext context, bool on) async {
+    final scope = AppScope.of(context);
+    if (on) {
+      final notifications = scope.notifications;
+      if (notifications != null &&
+          !await notifications.hasNotificationPermission()) {
+        final granted = await notifications.requestPermissions();
+        if (!granted) {
+          if (context.mounted) offerAppSettings(context);
+          return;
+        }
+      }
+    }
+    await scope.user.setPrayerNotice(on);
+    await syncWidgets(scope.user, scope.clock());
   }
 
   Future<void> _confirmDeleteAll(BuildContext context) async {
@@ -106,8 +124,20 @@ class SettingsScreen extends StatelessWidget {
                   ),
                 ),
               ),
-              // Widgets and the floating reminder are Android only.
+              // Widgets, the prayer notice and the floating reminder are Android only.
               if (!isIos) ...[
+                const SizedBox(height: 8),
+                Card(
+                  child: SwitchListTile(
+                    secondary: const Icon(Icons.notifications_none_rounded),
+                    title: const Text('المواقيت في الإشعارات'),
+                    subtitle: const Text(
+                      'إشعار دائم بالصلاة القادمة ومواقيت اليوم',
+                    ),
+                    value: user.prayerNotice,
+                    onChanged: (on) => _togglePrayerNotice(context, on),
+                  ),
+                ),
                 const SizedBox(height: 8),
                 Card(
                   child: ListTile(
