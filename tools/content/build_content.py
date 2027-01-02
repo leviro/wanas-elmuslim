@@ -2,7 +2,8 @@
 """Build the read-only content database bundled with the app.
 
 Inputs (all committed, hash-pinned by content/manifests/*.json):
-  * Tanzil Uthmani text (what the app shows) and surah metadata
+  * KFGQPC Hafs Unicode text (what the app shows)
+  * Tanzil Uthmani text (cross-check) and surah metadata
   * Tanzil Simple Clean text (search index only)
   * line boundaries of the 1441 AH Madani mushaf
   * cpfair tajweed annotations and the text copy they refer to
@@ -37,6 +38,8 @@ MANIFEST_ASSET = "assets/content/manifest.json"
 PAGE_COUNT = 604
 
 TEXT_MANIFEST = "content/manifests/quran-tanzil-uthmani-1.1.json"
+MUSHAF_MANIFEST = "content/manifests/quran-kfgqpc-uthmani-3.0.json"
+MUSHAF_FONT_MANIFEST = "content/manifests/font-kfgqpc-hafs.json"
 SEARCH_MANIFEST = "content/manifests/quran-tanzil-simple-clean.json"
 META_MANIFEST = "content/manifests/quran-metadata-tanzil-1.0.json"
 LAYOUT_MANIFEST = "content/manifests/layout-madani-1441.json"
@@ -127,6 +130,9 @@ HEAVY_LETTERS = set("خصضغطقظ")
 
 TATWEEL = "\u0640"
 DAGGER_ALEF = "\u0670"
+# Letters a dagger alef stays apart from: they do not join the next letter, or
+# (alef maqsura) carry it as a mark of their own.
+APART_FROM_DAGGER = set("ءآأؤإاةدذرزوٱى")
 
 # A "unit" is a pronounced letter: a base letter, dagger alef or small waw/yeh.
 UNITS = (
@@ -150,6 +156,14 @@ def split_words(text: str):
     return words
 
 
+# The signs the two editions write differently, folded one for one (so offsets
+# hold) to let the annotations be carried across.
+SAME_SIGN = str.maketrans({
+    "\u064A": "\u0649", "\u06E1": "\u0652", "\u08F0": "\u064B",
+    "\u08F1": "\u064C", "\u08F2": "\u064D",
+})
+
+
 def rules_on(target: str, source: str, annotations: list) -> list:
     """The colour group at each character of [target].
 
@@ -165,20 +179,46 @@ def rules_on(target: str, source: str, annotations: list) -> list:
     if source == target:
         return groups
     out = [None] * len(target)
-    matcher = difflib.SequenceMatcher(a=source, b=target, autojunk=False)
+    matcher = difflib.SequenceMatcher(
+        a=source.translate(SAME_SIGN), b=target.translate(SAME_SIGN),
+        autojunk=False)
     for i, j, size in matcher.get_matching_blocks():
         out[j:j + size] = groups[i:i + size]
     return out
 
 
+# Words the font cannot draw in two colours without hiding part of a mark. They
+# stay plain; test/tajweed_ink_test.dart finds them.
+PLAIN_WORDS = {
+    "\u0644\u0651\u0650\u0644\u0651\u064E\u0647\u0650\u06D7",  # لِّلَّهِۗ
+    "\u0642\u064E\u0628\u06E1\u0644\u0650\u0647\u0650\u06E6\u0653",  # قَبۡلِهِۦٓ
+    "\u064A\u064E\u062E\u0650\u0631\u0651\u064F\u0648\u0646\u064E\u06E4",  # يَخِرُّونَۤ
+    "\u0644\u0650\u0644\u06E1\u0623\u064E\u0630\u06E1\u0642\u064E\u0627\u0646\u0650\u06E4",  # لِلۡأَذۡقَانِۤ
+    "\u0648\u064E\u0671\u062C\u06E1\u062A\u064E\u0628\u064E\u064A\u06E1\u0646\u064E\u0627\u0653\u06DA",  # وَٱجۡتَبَيۡنَآۚ
+    "\u062E\u064E\u0631\u0651\u064F\u0648\u0627\u0652\u06E4",  # خَرُّواْۤ
+    "\u0633\u064F\u062C\u0651\u064E\u062F\u08F0\u0627\u06E4",  # سُجَّدࣰاۤ
+    "\u0644\u064E\u0647\u064F\u06E5\u06E4",  # لَهُۥۤ
+    "\u0648\u064E\u0671\u0633\u06E1\u062C\u064F\u062F\u064F\u0648\u0627\u0652\u06E4",  # وَٱسۡجُدُواْۤ
+    "\u0671\u0633\u06E1\u062C\u064F\u062F\u064F\u0648\u0627\u0652\u06E4",  # ٱسۡجُدُواْۤ
+    "\u064A\u064E\u0633\u06E1\u062C\u064F\u062F\u064F\u0648\u0627\u0652\u06E4",  # يَسۡجُدُواْۤ
+    "\u0641\u064E\u0671\u0633\u06E1\u062A\u064E\u063A\u06E1\u0641\u064E\u0631\u064E",  # فَٱسۡتَغۡفَرَ
+    "\u0648\u064E\u062E\u064E\u0631\u0651\u064E\u06E4",  # وَخَرَّۤ
+    "\u0631\u064E\u0627\u0643\u0650\u0639\u08F0\u0627\u06E4",  # رَاكِعࣰاۤ
+    "\u0641\u064E\u0671\u0633\u06E1\u062C\u064F\u062F\u064F\u0648\u0627\u0652\u06E4",  # فَٱسۡجُدُواْۤ
+    "\u0671\u0644\u0631\u0651\u064E\u062D\u06E1\u0645\u064E\u0670\u0646\u0650\u06D6",  # ٱلرَّحۡمَٰنِۖ
+}
+
+
 def word_spans(word: str, groups: list) -> list:
     """[[start, end, group]] for one word; [groups] is indexed like [word].
 
-    A letter is coloured together with its marks, and with any tatweel carrying
-    a dagger alef or hamza: the font shapes them as one glyph, and a colour
+    A letter is coloured together with its marks, with a dagger alef drawn on
+    its join to the next letter, and with any tatweel carrying one or a hamza: the font shapes them as one glyph, and a colour
     boundary inside a glyph makes Flutter clip it. test/tajweed_ink_test.dart
     checks the rendered ink for all distinct coloured spans.
     """
+    if word in PLAIN_WORDS:
+        return []
     spans = []
     end = 0
     for start, char in enumerate(word):
@@ -187,7 +227,9 @@ def word_spans(word: str, groups: list) -> list:
         end = start + 1
         while end < len(word) and word[end] != " " and (
                 word[end] not in UNITS
-                or (word[end] == DAGGER_ALEF and TATWEEL in word[start:end])):
+                or (word[end] == DAGGER_ALEF
+                    and (char not in APART_FROM_DAGGER
+                         or TATWEEL in word[start:end]))):
             end += 1
         # The rule of a dagger alef in the cluster wins over the letter's.
         rules = [groups[i] for i in range(start, end)
@@ -205,7 +247,8 @@ def word_spans(word: str, groups: list) -> list:
 # ---------------------------------------------------------------------------
 # Search normalisation (derived index only; mirrors lib/core/arabic_search.dart)
 
-SEARCH_DROP = re.compile("[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]")
+SEARCH_DROP = re.compile(
+    "[\u064B-\u065F\u0670\u06D6-\u06ED\u0640\u08F0-\u08F2]")
 SEARCH_FOLD = str.maketrans({
     "\u0622": "\u0627", "\u0623": "\u0627", "\u0625": "\u0627", "\u0671": "\u0627",
     "\u0629": "\u0647", "\u0649": "\u064A",
@@ -337,6 +380,24 @@ def keyed(lines: str) -> dict:
     return out
 
 
+# The mushaf text closes every ayah with its number and opens a quarter with its
+# sign. The layout places both itself, so they are left out of the words.
+AYAH_NUMBER = re.compile(" \u06DD[\u0660-\u0669]+$")
+
+
+def mushaf_text(data: str) -> dict:
+    """(surah, ayah) -> the words of the KFGQPC data file."""
+    out = {}
+    for row in json.loads(data.removeprefix("\uFEFF")):
+        full = row["aya_text_unicode"]
+        body, found = AYAH_NUMBER.subn("", full)
+        if not found:
+            raise ValueError(f"no ayah number: {row['sura_no']}:{row['aya_no']}")
+        out[(row["sura_no"], row["aya_no"])] = " ".join(
+            body.replace(RUB_EL_HIZB, " ").split())
+    return out
+
+
 def juz_starts(metadata_path: Path) -> list:
     """[(surah, ayah)] where juz 1..30 begin."""
     root = ET.parse(metadata_path).getroot()
@@ -348,20 +409,25 @@ def hizb_quarter_starts(metadata_path: Path) -> list:
     root = ET.parse(metadata_path).getroot()
     return [(int(q.get("sura")), int(q.get("aya")))
             for q in root.findall("./hizbs/quarter")]
+# Words the layout counts as two and the mushaf text writes as one, by their
+# place in the ayah.
+JOINED_WORDS = {(15, 7): 0}  # لَّوۡمَا
+
+
 class Words:
     """The words of every ayah with their tajweed spans, handed out in order."""
 
     def __init__(self, text: dict, annotated: dict, annotations: dict):
         self.by_ayah, self.taken = {}, {}
-        for key, full in text.items():
-            surah, ayah = key
-            body = without_basmala(surah, ayah, full)
-            offset = len(full) - len(body)
-            groups = rules_on(full, annotated[key], annotations[key])
+        for key, body in text.items():
+            # The annotated copy still has the basmala; aligning skips it.
+            groups = rules_on(body, annotated[key], annotations[key])
             self.by_ayah[key] = [
-                (word, word_spans(word, groups[offset + start:offset + start + len(word)]))
+                (word, word_spans(word, groups[start:start + len(word)]))
                 for start, word in split_words(body)
             ]
+            if key in JOINED_WORDS:
+                self.by_ayah[key].insert(JOINED_WORDS[key] + 1, None)
 
     def next(self, key):
         n = self.taken.get(key, 0)
@@ -404,9 +470,10 @@ def assemble_lines(layout: list, words: Words):
         if kind == "ayah":
             for surah, ayah, code in entries:
                 if code == "w":
-                    text, spans = words.next((surah, ayah))
-                    out.append([surah, ayah, 0, text, marks(spans)])
-                    pages.setdefault((surah, ayah), slot[0])
+                    word = words.next((surah, ayah))
+                    if word:
+                        out.append([surah, ayah, 0, word[0], marks(word[1])])
+                        pages.setdefault((surah, ayah), slot[0])
                 elif code == "e":
                     digits = "".join(chr(0x0660 + int(c)) for c in str(ayah))
                     out.append([surah, ayah, 1, END_OF_AYAH + digits, []])
@@ -540,6 +607,7 @@ def names_of_allah(section: str) -> list:
 def build(root: Path, out: Path) -> dict:
     """Write the database to [out] and return build facts."""
     text_source = pinned(root, TEXT_MANIFEST)
+    mushaf_source = pinned(root, MUSHAF_MANIFEST)
     search_source = pinned(root, SEARCH_MANIFEST)
     metadata = pinned(root, META_MANIFEST)
     layout_source = pinned(root, LAYOUT_MANIFEST)
@@ -565,7 +633,10 @@ def build(root: Path, out: Path) -> dict:
     annotated = keyed(unzip(tajweed_source["text"]["file_identity"]))
     annotations = {(e["surah"], e["ayah"]): e["annotations"]
                    for e in json.loads(unzip(tajweed_source["file_identity"]))}
-    words = Words(text, annotated, annotations)
+    shown = mushaf_text(unzip(mushaf_source["file_identity"]))
+    if sorted(shown) != sorted(text):
+        raise ValueError("mushaf text and Tanzil differ in their ayat")
+    words = Words(shown, annotated, annotations)
     lines, pages = assemble_lines(
         json.loads(unzip(layout_source["file_identity"])), words)
     simple = keyed((root / search_source["file_identity"]).read_text("utf-8"))
@@ -595,7 +666,7 @@ def build(root: Path, out: Path) -> dict:
         )
         db.execute("INSERT INTO ayat VALUES (?,?,?,?,?,?,?)",
                    (surah, ayah, pages[(surah, ayah)], juz, hizb_quarter,
-                    without_basmala(surah, ayah, text[(surah, ayah)]),
+                    shown[(surah, ayah)],
                     normalize_search(search)))
 
     names = surah_metadata(metadata_path)
@@ -654,10 +725,10 @@ def build(root: Path, out: Path) -> dict:
 
 def app_manifest(root: Path, db_path: Path) -> str:
     datasets = []
-    for rel in (TEXT_MANIFEST, LAYOUT_MANIFEST, TAJWEED_MANIFEST, SEARCH_MANIFEST,
+    for rel in (MUSHAF_MANIFEST, TEXT_MANIFEST, LAYOUT_MANIFEST, TAJWEED_MANIFEST, SEARCH_MANIFEST,
                 ADHKAR_MANIFEST, *(source[0] for source in HADITH_SOURCES),
                 TAFSIR_MANIFEST, NAWAWI_MANIFEST, NAMES_MANIFEST, TAHARA_MANIFEST,
-                FONT_MANIFEST):
+                MUSHAF_FONT_MANIFEST, FONT_MANIFEST):
         m = json.loads((root / rel).read_text(encoding="utf-8"))
         datasets.append({
             "dataset_id": m["dataset_id"],
@@ -688,6 +759,7 @@ def check(root: Path, scratch: Path) -> None:
     """The committed database and manifest must match the committed sources."""
     committed = root / DB_ASSET
     pinned(root, FONT_MANIFEST)
+    pinned(root, MUSHAF_FONT_MANIFEST)
     build(root, scratch)
     if dump(scratch) != dump(committed):
         raise SystemExit("CHECK FAILED: content.db does not match the sources")

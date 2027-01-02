@@ -117,7 +117,7 @@ class _DailyCardState extends State<DailyCard> {
               maxLines: 3,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
-                fontFamily: kQuranFont,
+                fontFamily: kMushafFont,
                 fontSize: 21,
                 height: 1.9,
               ),

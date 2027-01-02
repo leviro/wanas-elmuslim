@@ -32,7 +32,7 @@ Future<void> _loadFonts() async {
     return loader.load();
   }
 
-  await load(kQuranFont, ['assets/fonts/AmiriQuran-Regular.ttf']);
+  await load(kMushafFont, ['assets/fonts/KfgqpcHafs-v30.ttf']);
   await load(kUiFont, [
     for (final weight in ['Regular', 'Medium', 'SemiBold', 'Bold'])
       'assets/fonts/IBMPlexSansArabic-$weight.ttf',

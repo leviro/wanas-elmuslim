@@ -58,11 +58,11 @@ bool sameAnchor(AyahAnchor? a, AyahAnchor? b) {
 
 /// Complete style (`inherit: false`), so measuring and painting agree.
 ///
-/// AmiriQuran ships only Regular, so [FontWeight.w600] invokes Flutter's
+/// The font ships only Regular, so [FontWeight.w600] invokes Flutter's
 /// synthetic bold without changing glyph advance widths or line justification.
 TextStyle quranStyle(double size, Color color, {double? height}) => TextStyle(
   inherit: false,
-  fontFamily: kQuranFont,
+  fontFamily: kMushafFont,
   fontSize: size,
   fontWeight: FontWeight.w600,
   height: height,

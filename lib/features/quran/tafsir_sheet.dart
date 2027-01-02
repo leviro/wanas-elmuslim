@@ -125,7 +125,7 @@ class _TafsirState extends State<_Tafsir> {
               explained.ayah,
               textAlign: TextAlign.center,
               style: const TextStyle(
-                fontFamily: kQuranFont,
+                fontFamily: kMushafFont,
                 fontSize: 24,
                 height: 2,
               ),

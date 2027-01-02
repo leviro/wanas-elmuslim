@@ -667,7 +667,7 @@ class _AyahText extends StatelessWidget {
     text,
     locale: kQuranLocale,
     style: TextStyle(
-      fontFamily: kQuranFont,
+      fontFamily: kMushafFont,
       fontSize: 22,
       height: 1.9,
       color: Theme.of(context).colorScheme.onSurface,

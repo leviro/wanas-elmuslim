@@ -59,7 +59,7 @@ void main() {
     final drawn = <String>[];
     void walk(InlineSpan span) {
       if (span is! TextSpan) return;
-      if (span.style?.fontFamily == kQuranFont) {
+      if (span.style?.fontFamily == kMushafFont) {
         drawn.add(span.toPlainText());
         return;
       }

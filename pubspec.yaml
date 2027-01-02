@@ -40,8 +40,12 @@ flutter:
     - assets/places/
     - assets/pages/official/
     - assets/fonts/OFL-AmiriQuran.txt
+    - assets/fonts/LICENSE-KfgqpcHafs.txt
     - assets/fonts/OFL-IBMPlexSansArabic.txt
   fonts:
+    - family: KfgqpcHafs
+      fonts:
+        - asset: assets/fonts/KfgqpcHafs-v30.ttf
     - family: AmiriQuran
       fonts:
         - asset: assets/fonts/AmiriQuran-Regular.ttf
