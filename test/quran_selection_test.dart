@@ -104,43 +104,78 @@ void main() {
     await _loadFonts();
   });
 
-  testWidgets('ayahTint is a translucent green, distinct in light and dark', (
-    tester,
-  ) async {
-    late Color lightTint;
-    late Color darkTint;
-    await tester.pumpWidget(
-      Theme(
-        data: buildTheme(Brightness.light),
-        child: Builder(
-          builder: (context) {
-            lightTint = ayahTint(context);
-            return const SizedBox();
-          },
+  testWidgets(
+    'ayahTint is a translucent blue with strong contrast and readable ink',
+    (tester) async {
+      late Color lightTint;
+      late Color darkTint;
+      await tester.pumpWidget(
+        Theme(
+          data: buildTheme(Brightness.light),
+          child: Builder(
+            builder: (context) {
+              lightTint = ayahTint(context);
+              return const SizedBox();
+            },
+          ),
         ),
-      ),
-    );
-    await tester.pumpWidget(
-      Theme(
-        data: buildTheme(Brightness.dark),
-        child: Builder(
-          builder: (context) {
-            darkTint = ayahTint(context);
-            return const SizedBox();
-          },
+      );
+      await tester.pumpWidget(
+        Theme(
+          data: buildTheme(Brightness.dark),
+          child: Builder(
+            builder: (context) {
+              darkTint = ayahTint(context);
+              return const SizedBox();
+            },
+          ),
         ),
-      ),
-    );
-    expect(lightTint, isNot(darkTint));
-    expect(lightTint.a, greaterThan(0.05));
-    expect(lightTint.a, lessThan(0.5));
-    expect(lightTint.g, greaterThan(lightTint.r));
-    expect(lightTint.g, greaterThan(lightTint.b));
-    expect(darkTint.a, greaterThan(0.05));
-    expect(darkTint.a, lessThan(0.5));
-    expect(darkTint.g, greaterThan(darkTint.r));
-    expect(darkTint.g, greaterThan(darkTint.b));
-  });
+      );
+      double contrast(Color a, Color b) {
+        final la = a.computeLuminance();
+        final lb = b.computeLuminance();
+        final hi = la > lb ? la : lb;
+        final lo = la > lb ? lb : la;
+        return (hi + 0.05) / (lo + 0.05);
+      }
+
+      expect(lightTint, isNot(darkTint));
+      expect(lightTint.a, greaterThan(0.2));
+      expect(lightTint.a, lessThan(0.6));
+      expect(lightTint.b, greaterThan(lightTint.r));
+      expect(lightTint.b, greaterThan(lightTint.g));
+      expect(darkTint.a, greaterThan(0.2));
+      expect(darkTint.a, lessThan(0.6));
+      expect(darkTint.b, greaterThan(darkTint.r));
+      expect(darkTint.b, greaterThan(darkTint.g));
+
+      final lightBlended = Color.alphaBlend(
+        lightTint,
+        AppColors.light.mushafPaper,
+      );
+      final darkBlended = Color.alphaBlend(
+        darkTint,
+        AppColors.dark.mushafPaper,
+      );
+
+      // Clearly strong contrast against both light cream and dark paper.
+      expect(
+        contrast(lightBlended, AppColors.light.mushafPaper),
+        greaterThan(1.9),
+      );
+      expect(
+        contrast(darkBlended, AppColors.dark.mushafPaper),
+        greaterThan(2.0),
+      );
+
+      // Ayah text remains highly readable (WCAG AAA >= 7:1).
+      expect(
+        contrast(AppColors.light.mushafInk, lightBlended),
+        greaterThan(7.0),
+      );
+      expect(contrast(AppColors.dark.mushafInk, darkBlended), greaterThan(7.0));
+    },
+  );
 
   testWidgets('selection and toolbar lifecycle in tajweed page view', (
     tester,

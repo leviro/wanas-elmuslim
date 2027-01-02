@@ -54,7 +54,16 @@ Map<AyahRef, List<Rect>> officialPageAyahBoxes(
     var right = kOfficialRightMargin;
     AyahRef? current;
 
-    for (final word in line.words) {
+    var lastWordIndex = -1;
+    for (var wi = line.words.length - 1; wi >= 0; wi--) {
+      if (line.words[wi].ayah > 0) {
+        lastWordIndex = wi;
+        break;
+      }
+    }
+
+    for (var wi = 0; wi < line.words.length; wi++) {
+      final word = line.words[wi];
       if (word.ayah <= 0) continue;
       final ref = AyahRef(word.surah, word.ayah);
       current ??= ref;
@@ -68,11 +77,15 @@ Map<AyahRef, List<Rect>> officialPageAyahBoxes(
       if (word.isAyahEnd) {
         final double left;
         if (markIndex < image.marks.length) {
-          left = (image.marks[markIndex].x - kOfficialMedallionHalf).clamp(
-            0.0,
-            right,
-          );
+          final rawLeft = image.marks[markIndex].x - kOfficialMedallionHalf;
           markIndex++;
+          final isLineEnd = wi == lastWordIndex;
+          if (isLineEnd &&
+              rawLeft <= kOfficialLeftMargin + kOfficialMedallionHalf) {
+            left = kOfficialLeftMargin;
+          } else {
+            left = rawLeft.clamp(kOfficialLeftMargin, right);
+          }
         } else {
           left = math.min(kOfficialLeftMargin, right);
         }

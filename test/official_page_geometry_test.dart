@@ -163,6 +163,72 @@ void main() {
         const AyahRef(2, 1),
       );
     });
+
+    test(
+      'snaps line-ending medallions to text block edge and touches adjacent rows',
+      () {
+        // Row 0: ayah 1:1 spans whole line and ends near left edge (x=0.07 -> rawLeft 0.035)
+        // Row 1: ayah 1:2 starts at right edge, ends with medallion past left margin (x=0.04 -> rawLeft 0.005)
+        // Row 2..3: ayah 1:3 spans two full adjacent rows
+        final edgePage = MushafPage(
+          number: 100,
+          juz: 5,
+          hizbQuarter: 35,
+          lines: [
+            MushafLine(
+              number: 1,
+              kind: MushafLineKind.ayah,
+              surah: 1,
+              words: [_w(1, 1), _w(1, 1, end: true)],
+            ),
+            MushafLine(
+              number: 2,
+              kind: MushafLineKind.ayah,
+              surah: 1,
+              words: [_w(1, 2), _w(1, 2, end: true)],
+            ),
+            MushafLine(
+              number: 3,
+              kind: MushafLineKind.ayah,
+              surah: 1,
+              words: [_w(1, 3), _w(1, 3)],
+            ),
+            MushafLine(
+              number: 4,
+              kind: MushafLineKind.ayah,
+              surah: 1,
+              words: [_w(1, 3), _w(1, 3, end: true)],
+            ),
+          ],
+        );
+        const edgeImage = PageImage(
+          width: 1080,
+          height: 1737,
+          marks: [
+            (x: 0.07, y: 0.5 / 4), // 1:1 at left edge (sliver case)
+            (x: 0.04, y: 1.5 / 4), // 1:2 at left edge (overhang case)
+            (x: 0.06, y: 3.5 / 4), // 1:3 ends at left edge of row 3
+          ],
+        );
+
+        final edgeBoxes = officialPageAyahBoxes(edgePage, edgeImage);
+
+        // Both 1:1 and 1:2 reach both edges of the text block cleanly with no sliver or overhang.
+        for (final ref in [const AyahRef(1, 1), const AyahRef(1, 2)]) {
+          expect(edgeBoxes[ref]!.single.right, kOfficialRightMargin);
+          expect(edgeBoxes[ref]!.single.left, kOfficialLeftMargin);
+        }
+
+        // Multi-line ayah 1:3: adjacent rows touch exactly and reach both edges.
+        final a3 = edgeBoxes[const AyahRef(1, 3)]!;
+        expect(a3, hasLength(2));
+        expect(a3[0].left, kOfficialLeftMargin);
+        expect(a3[0].right, kOfficialRightMargin);
+        expect(a3[1].left, kOfficialLeftMargin);
+        expect(a3[1].right, kOfficialRightMargin);
+        expect(a3[0].bottom, a3[1].top);
+      },
+    );
   });
 
   group('computeToolbarPlacement', () {

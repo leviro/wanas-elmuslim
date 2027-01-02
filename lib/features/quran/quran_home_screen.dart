@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/app_scope.dart';
 import '../../core/dates.dart';
+import '../../data/app_settings.dart';
 import '../../data/quran_models.dart';
 import '../../theme/app_theme.dart';
 import 'mushaf_text.dart';
@@ -37,8 +38,13 @@ class _QuranHomeScreenState extends State<QuranHomeScreen> {
   AppScope? _scope;
 
   List<Surah>? _surahs;
+  Map<int, int> _pageStartSurahs = const {};
   List<JuzStart> _juz = const [];
   List<_Saved> _bookmarks = const [];
+  List<ReadingMarker?> _markers = List<ReadingMarker?>.filled(
+    kReadingMarkerSlots,
+    null,
+  );
 
   /// Where reading stopped; `marked` when that is not the top of its page.
   ({AyahRef ayah, int page, bool marked})? _last;
@@ -68,10 +74,12 @@ class _QuranHomeScreenState extends State<QuranHomeScreen> {
   Future<void> _loadContent() async {
     final surahs = await _scope!.quran.surahs();
     final juz = await _scope!.quran.juzStarts();
+    final pageStartSurahs = await _scope!.quran.pageStartSurahs();
     if (!mounted) return;
     setState(() {
       _surahs = surahs;
       _juz = juz;
+      _pageStartSurahs = pageStartSurahs;
     });
   }
 
@@ -95,11 +103,22 @@ class _QuranHomeScreenState extends State<QuranHomeScreen> {
           text: await quran.ayahText(bookmark.ayah),
         ),
     ];
+    final markers = user.readingMarkers;
     if (!mounted) return;
     setState(() {
       _last = resume;
       _bookmarks = saved;
+      _markers = markers;
     });
+  }
+
+  String _markerSurahName(ReadingMarker marker) {
+    if (marker.surahName.isNotEmpty) return marker.surahName;
+    final surahs = _surahs;
+    if (surahs == null) return '';
+    final number = marker.surah ?? _pageStartSurahs[marker.page];
+    if (number == null || number < 1 || number > surahs.length) return '';
+    return surahs[number - 1].name;
   }
 
   void _onQuery(String query) {
@@ -253,6 +272,10 @@ class _QuranHomeScreenState extends State<QuranHomeScreen> {
               ),
             ),
           ),
+          if (_markers.any((m) => m != null)) ...[
+            const SizedBox(height: 8),
+            _readingMarkersStrip(context),
+          ],
           const SizedBox(height: 8),
           IntrinsicHeight(
             child: Row(
@@ -314,6 +337,89 @@ class _QuranHomeScreenState extends State<QuranHomeScreen> {
                     ),
             ),
           ),
+        ],
+      ),
+    );
+  }
+
+  Widget _readingMarkersStrip(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final extra = AppColors.of(context);
+    final active = [for (final m in _markers) ?m];
+    return SingleChildScrollView(
+      key: const ValueKey('quran-home-reading-markers'),
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          Padding(
+            padding: const EdgeInsetsDirectional.only(end: 8),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.bookmarks_outlined, size: 16, color: extra.accent),
+                const SizedBox(width: 4),
+                Text(
+                  'علامات الموضع',
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: extra.muted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          for (var i = 0; i < active.length; i++) ...[
+            if (i > 0) const SizedBox(width: 8),
+            TactilePress(
+              pressedScale: 0.96,
+              child: Card(
+                key: ValueKey('quran-home-marker-${active[i].slot}'),
+                child: InkWell(
+                  onTap: () => _open(active[i].page),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 22,
+                          height: 22,
+                          decoration: BoxDecoration(
+                            color: scheme.primaryContainer,
+                            borderRadius: BorderRadius.circular(7),
+                          ),
+                          child: Center(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                arabicDigits(active[i].slot + 1),
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: scheme.onPrimaryContainer,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          _markerSurahName(active[i]).isEmpty
+                              ? 'صفحة ${arabicDigits(active[i].page)}'
+                              : 'سورة ${_markerSurahName(active[i])} · صفحة ${arabicDigits(active[i].page)}',
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );
