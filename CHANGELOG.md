@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 0.4.1 (2027-01-02)
+
+### Changed
+
+- One switch turns iqama on, with minutes for each prayer: Fajr 25, Dhuhr 15,
+  Asr 15, Maghrib 10, Isha 15.
+- Buttons change each prayer's iqama by one or five minutes.
+
 ## 0.4.0 (2027-01-02)
 
 ### Added
