@@ -5,13 +5,16 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/app_scope.dart';
 import '../../core/dates.dart';
 import '../../core/platform.dart';
+import '../../data/app_settings.dart';
 import '../../data/companion.dart';
 import '../../data/prayer/prayer_kind.dart';
+import '../../data/reminders/adhan_voices.dart';
 import '../../data/reminders/notification_service.dart';
 import '../../data/reminders/reminder_settings.dart';
 import '../../data/user_store.dart';
 import '../../theme/app_theme.dart';
 import '../settings/permissions.dart';
+import '../prayer/adhan_voice_sheet.dart';
 import '../prayer/prayer_alert_screen.dart';
 import '../prayer/prayer_format.dart';
 import '../../widgets/async_states.dart';
@@ -77,6 +80,7 @@ class _RemindersScreenState extends State<RemindersScreen>
   bool _permissionMissing = false;
   bool _exactMissing = false;
   bool _checkedPermission = false;
+  bool _reciter = false;
 
   @override
   void initState() {
@@ -118,6 +122,17 @@ class _RemindersScreenState extends State<RemindersScreen>
       _permissionMissing = !enabled;
       _exactMissing = !exact;
     });
+    unawaited(_refreshReciter(notifications));
+  }
+
+  Future<void> _refreshReciter(NotificationService notifications) async {
+    try {
+      final bool reciter = await notifications.adhan.hasReciter();
+      if (!mounted || reciter == _reciter) return;
+      setState(() => _reciter = reciter);
+    } catch (_) {
+      // The build may have no reciter recordings.
+    }
   }
 
   Future<void> _requestPermission() async {
@@ -150,6 +165,88 @@ class _RemindersScreenState extends State<RemindersScreen>
       kind: alert,
     };
     return _save(settings.copyWith(prayers: prayers), turningOn: turningOn);
+  }
+
+  Future<void> _setCentralVoice(
+    ReminderSettings settings,
+    ({String? uri, String? name})? picked,
+  ) => _save(settings.copyWith(adhanVoice: () => picked));
+
+  Future<void> _openCentralVoiceSheet(ReminderSettings settings) async {
+    final NotificationService? notifications = AppScope.of(
+      context,
+    ).notifications;
+    final VoicePick? picked = await showAdhanVoiceSheet(
+      context,
+      event: AlertEvent.adhan,
+      isFajr: false,
+      reciter: _reciter,
+      selectedSound: settings.adhanVoice,
+      showFile: notifications != null,
+      title: 'صوت الأذان العام',
+    );
+    if (picked == null || !mounted) return;
+    switch (picked.kind) {
+      case VoicePickKind.followGeneral:
+        return;
+      case VoicePickKind.appDefault:
+        await _setCentralVoice(settings, null);
+        return;
+      case VoicePickKind.otherDefault:
+        await _setCentralVoice(settings, kCc0Adhan);
+        return;
+      case VoicePickKind.voice:
+        final String uri = picked.voice!;
+        final voice = kAdhanVoices.firstWhere((v) => v.uri == uri);
+        await _setCentralVoice(settings, (uri: voice.uri, name: voice.name));
+        return;
+      case VoicePickKind.file:
+        if (notifications == null) return;
+        final ({String uri, String name})? file = await notifications.adhan
+            .pickSound();
+        if (file == null || !mounted) return;
+        await _setCentralVoice(settings, file);
+        return;
+    }
+  }
+
+  Future<void> _testCentralAdhan(ReminderSettings settings) async {
+    final AppScope scope = AppScope.of(context);
+    final NotificationService? notifications = scope.notifications;
+    if (notifications == null) return;
+    // The test plays the general voice and volume, not one prayer's override.
+    final PrayerAlert dhuhr = settings.alert(PrayerKind.dhuhr);
+    final AlertStyle style = dhuhr.style(AlertEvent.adhan);
+    final ReminderSettings preview = settings.copyWith(
+      prayers: <PrayerKind, PrayerAlert>{
+        ...settings.prayers,
+        PrayerKind.dhuhr: dhuhr.copyWith(
+          volume: () => null,
+          styles: {
+            ...dhuhr.styles,
+            AlertEvent.adhan: style.copyWith(sound: () => null),
+          },
+        ),
+      },
+    );
+    await notifications.adhan.test(
+      adhanAlarm(
+        preview,
+        PrayerKind.dhuhr,
+        event: AlertEvent.adhan,
+        at: scope.clock(),
+        title: 'حان الآن أذان الظهر',
+        body: 'بتوقيت ${scope.user.prayerConfig.place.name}',
+      ),
+    );
+  }
+
+  Future<void> _stopAdhan() async {
+    final NotificationService? notifications = AppScope.of(
+      context,
+    ).notifications;
+    if (notifications == null) return;
+    await notifications.adhan.stop();
   }
 
   Future<void> _pickMinutes({
@@ -322,6 +419,12 @@ class _RemindersScreenState extends State<RemindersScreen>
               final Map<int, String> wirdTitles = <int, String>{
                 for (final Wird w in wirds) w.id: w.label,
               };
+              final String centralVoiceName = voiceDisplayName(
+                uri: settings.adhanVoice,
+                savedName: settings.adhanVoiceName,
+                event: AlertEvent.adhan,
+                reciter: _reciter,
+              );
 
               return ListView(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
@@ -344,65 +447,6 @@ class _RemindersScreenState extends State<RemindersScreen>
                     ),
                     const SizedBox(height: 16),
                   ] else ...[
-                    sectionTitle('طريقة التنبيه', Icons.alarm_rounded),
-                    const SizedBox(height: 8),
-                    SegmentedButton<bool>(
-                      showSelectedIcon: false,
-                      segments: const <ButtonSegment<bool>>[
-                        ButtonSegment<bool>(
-                          value: false,
-                          label: Text('تنبيه التطبيق'),
-                        ),
-                        ButtonSegment<bool>(
-                          value: true,
-                          label: Text('منبّه النظام'),
-                        ),
-                      ],
-                      selected: <bool>{settings.alarmClock},
-                      onSelectionChanged: (Set<bool> picked) =>
-                          _save(settings.copyWith(alarmClock: picked.single)),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      'للأذكار والتذكيرات. تنبيهات الصلاة تُجدول كمنبّه دائماً. '
-                      '${settings.alarmClock ? 'يصل في وقته، وتظهر أيقونة المنبه في شريط الحالة.' : 'إشعار عادي. بعض الهواتف تؤخره حتى ساعة.'}',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: AppColors.of(context).muted,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                  ],
-                  sectionTitle('الصلوات', Icons.schedule),
-                  const SizedBox(height: 12),
-                  Card(
-                    child: Column(
-                      children: [
-                        for (int i = 0; i < kAdhanPrayers.length; i++) ...[
-                          if (i > 0) const Divider(height: 1),
-                          _PrayerReminderRow(
-                            kind: kAdhanPrayers[i],
-                            alert: settings.alert(kAdhanPrayers[i]),
-                            onToggleAdhan: (bool on) => _updatePrayer(
-                              settings,
-                              kAdhanPrayers[i],
-                              settings
-                                  .alert(kAdhanPrayers[i])
-                                  .copyWith(adhan: on),
-                              turningOn: on,
-                            ),
-                            onTap: () => Navigator.of(context).push(
-                              MaterialPageRoute<void>(
-                                builder: (_) =>
-                                    PrayerAlertScreen(kind: kAdhanPrayers[i]),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                  if (!isIos) ...[
                     sectionTitle('صوت الأذان', Icons.volume_up_outlined),
                     const SizedBox(height: 12),
                     Card(
@@ -471,11 +515,183 @@ class _RemindersScreenState extends State<RemindersScreen>
                                 ],
                               ),
                             ],
+                            const Divider(height: 16),
+                            InkWell(
+                              onTap: () =>
+                                  unawaited(_openCentralVoiceSheet(settings)),
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  minHeight: 48,
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsetsDirectional.only(
+                                    end: 8,
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Icon(
+                                        Icons.record_voice_over_outlined,
+                                        size: 20,
+                                        color: extra.accent,
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: Column(
+                                          mainAxisSize: MainAxisSize.min,
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              'صوت المؤذن',
+                                              style: text.labelSmall?.copyWith(
+                                                color: extra.muted,
+                                              ),
+                                            ),
+                                            Text(
+                                              centralVoiceName,
+                                              style: text.bodyMedium,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      Icon(
+                                        Icons.keyboard_arrow_down_rounded,
+                                        size: 20,
+                                        color: extra.muted,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.only(top: 4, bottom: 4),
+                              child: Text(
+                                'يطبّق الصوت العام على أذان كل الصلوات ما عدا الفجر؛ فأذان الفجر له صوته الافتراضي الخاص.',
+                                style: text.bodySmall?.copyWith(
+                                  color: extra.muted,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Padding(
+                              padding: const EdgeInsetsDirectional.only(end: 6),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: OutlinedButton.icon(
+                                      style: OutlinedButton.styleFrom(
+                                        minimumSize: const Size(48, 48),
+                                      ),
+                                      onPressed: scope.notifications == null
+                                          ? null
+                                          : () => unawaited(
+                                              _testCentralAdhan(settings),
+                                            ),
+                                      icon: const Icon(
+                                        Icons.play_arrow_rounded,
+                                      ),
+                                      label: const Text('تجربة'),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: OutlinedButton.icon(
+                                      style: OutlinedButton.styleFrom(
+                                        minimumSize: const Size(48, 48),
+                                      ),
+                                      onPressed: scope.notifications == null
+                                          ? null
+                                          : () => unawaited(_stopAdhan()),
+                                      icon: const Icon(Icons.stop_rounded),
+                                      label: const Text('إيقاف'),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
                           ],
                         ),
                       ),
                     ),
                     const SizedBox(height: 24),
+                    sectionTitle('طريقة التنبيه', Icons.alarm_rounded),
+                    const SizedBox(height: 8),
+                    SegmentedButton<bool>(
+                      showSelectedIcon: false,
+                      segments: const <ButtonSegment<bool>>[
+                        ButtonSegment<bool>(
+                          value: false,
+                          label: Text('تنبيه التطبيق'),
+                        ),
+                        ButtonSegment<bool>(
+                          value: true,
+                          label: Text('منبّه النظام'),
+                        ),
+                      ],
+                      selected: <bool>{settings.alarmClock},
+                      onSelectionChanged: (Set<bool> picked) =>
+                          _save(settings.copyWith(alarmClock: picked.single)),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'للأذكار والتذكيرات. تنبيهات الصلاة تُجدول كمنبّه دائماً. '
+                      '${settings.alarmClock ? 'يصل في وقته، وتظهر أيقونة المنبه في شريط الحالة.' : 'إشعار عادي. بعض الهواتف تؤخره حتى ساعة.'}',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: AppColors.of(context).muted,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+                  sectionTitle('الصلوات', Icons.schedule),
+                  const SizedBox(height: 12),
+                  Card(
+                    child: Column(
+                      children: [
+                        for (int i = 0; i < kAdhanPrayers.length; i++) ...[
+                          if (i > 0) const Divider(height: 1),
+                          _PrayerReminderRow(
+                            kind: kAdhanPrayers[i],
+                            alert: settings.alert(kAdhanPrayers[i]),
+                            onToggleAdhan: (bool on) => _updatePrayer(
+                              settings,
+                              kAdhanPrayers[i],
+                              settings
+                                  .alert(kAdhanPrayers[i])
+                                  .copyWith(adhan: on),
+                              turningOn: on,
+                            ),
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) =>
+                                    PrayerAlertScreen(kind: kAdhanPrayers[i]),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  if (!isIos) ...[
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(48, 48),
+                        ),
+                        onPressed: () => _save(settings.clearSoundOverrides()),
+                        child: const Text(
+                          'طبّق العام على كل الصلوات',
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 24),
+                  if (!isIos) ...[
                     Card(
                       child: SwitchListTile(
                         title: const Text('اسألني «صليت؟»'),
@@ -714,6 +930,12 @@ String _prayerSummary(PrayerAlert alert) {
   return parts.isEmpty ? 'متوقف' : parts.join(' · ');
 }
 
+String _ownSoundLabel(PrayerAlert alert) {
+  if (alert.hasOwnVolume && alert.hasOwnVoice) return 'صوت ومستوى مخصص';
+  if (alert.hasOwnVolume) return 'مستوى مخصص';
+  return 'صوت مخصص';
+}
+
 /// One prayer: its name, a one-line summary and the adhan switch.
 /// Tapping the row opens the settings for that prayer.
 class _PrayerReminderRow extends StatelessWidget {
@@ -757,6 +979,13 @@ class _PrayerReminderRow extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
+                    if (alert.hasOwnSound)
+                      Text(
+                        _ownSoundLabel(alert),
+                        style: text.bodySmall?.copyWith(color: extra.accent),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                   ],
                 ),
               ),

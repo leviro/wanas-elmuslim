@@ -559,6 +559,7 @@ void main() {
   testWidgets('reminder and prayer rows open this screen', (tester) async {
     final services = (await tester.runAsync(openTestServices))!;
     await pumpScreen(tester, services, const RemindersScreen());
+    await _scrollTo(tester, find.text('العشاء'));
     await tester.tap(find.text('العشاء'));
     await tester.pumpAndSettle();
     expect(find.byType(PrayerAlertScreen), findsOneWidget);

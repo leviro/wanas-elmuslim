@@ -73,7 +73,14 @@ void main() {
     expect(find.text('الفجر'), findsOneWidget);
     expect(find.text('أذان'), findsWidgets);
 
-    await tester.tap(find.byType(Switch).first);
+    await _scrollTo(tester, find.text('الفجر'));
+    final Finder fajrSwitch = find.descendant(
+      of: find
+          .ancestor(of: find.text('الفجر'), matching: find.byType(Row))
+          .first,
+      matching: find.byType(Switch),
+    );
+    await tester.tap(fajrSwitch.first);
     await tester.pumpAndSettle();
 
     final ReminderSettings saved = (await tester.runAsync(
@@ -109,6 +116,7 @@ void main() {
       findsOneWidget,
     );
 
+    await _scrollTo(tester, find.text('الفجر'));
     await tester.tap(find.text('الفجر'));
     await tester.pumpAndSettle();
 
@@ -206,9 +214,16 @@ void main() {
       expect(find.byType(PermissionsNotice), findsOneWidget);
 
       // Off and on again: turning something on asks for the permission.
-      await tester.tap(find.byType(Switch).first);
+      await _scrollTo(tester, find.text('الفجر'));
+      final Finder fajrSwitch = find.descendant(
+        of: find
+            .ancestor(of: find.text('الفجر'), matching: find.byType(Row))
+            .first,
+        matching: find.byType(Switch),
+      );
+      await tester.tap(fajrSwitch.first);
       await tester.pumpAndSettle();
-      await tester.tap(find.byType(Switch).first);
+      await tester.tap(fajrSwitch.first);
       await tester.pumpAndSettle();
 
       expect(backend.requestCalls, 1);
