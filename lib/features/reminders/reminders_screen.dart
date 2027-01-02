@@ -252,6 +252,29 @@ class _RemindersScreenState extends State<RemindersScreen>
     }
   }
 
+  /// Silent and Do Not Disturb ringing for every prayer's [event] at once.
+  List<Widget> _ringSwitches(ReminderSettings settings, AlertEvent event) {
+    final String name = event == AlertEvent.adhan ? 'الأذان' : 'الإقامة';
+    return [
+      SwitchListTile(
+        contentPadding: const EdgeInsetsDirectional.only(end: 2),
+        title: Text('$name يرن في الوضع الصامت'),
+        subtitle: const Text('لكل الصلوات'),
+        value: settings.ringsInSilent(event),
+        onChanged: (on) =>
+            _save(settings.withRinging(event, silent: on), turningOn: on),
+      ),
+      SwitchListTile(
+        contentPadding: const EdgeInsetsDirectional.only(end: 2),
+        title: Text('$name يرن في وضع عدم الإزعاج'),
+        subtitle: const Text('لكل الصلوات'),
+        value: settings.ringsInDnd(event),
+        onChanged: (on) =>
+            _save(settings.withRinging(event, dnd: on), turningOn: on),
+      ),
+    ];
+  }
+
   Future<void> _testCentralAdhan(ReminderSettings settings) async {
     final AppScope scope = AppScope.of(context);
     final NotificationService? notifications = scope.notifications;
@@ -658,6 +681,7 @@ class _RemindersScreenState extends State<RemindersScreen>
                               ),
                             ),
                             const SizedBox(height: 4),
+                            ..._ringSwitches(settings, AlertEvent.adhan),
                             Padding(
                               padding: const EdgeInsetsDirectional.only(end: 6),
                               child: Row(
@@ -765,6 +789,10 @@ class _RemindersScreenState extends State<RemindersScreen>
                               ),
                             ),
                           ),
+                          if (!isIos) ...[
+                            const Divider(height: 12),
+                            ..._ringSwitches(settings, AlertEvent.iqama),
+                          ],
                           if (!isIos) ...[
                             const Divider(height: 12),
                             InkWell(
