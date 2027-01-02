@@ -20,9 +20,8 @@ const double _spaceEm = 0.22;
 /// Height of a line of the Quran font, in font sizes.
 const double _lineEm = 1.78;
 
-/// How far below its line box's middle the ink of a line is centred, in font
-/// sizes. AmiriQuran draws low, so the highlight is moved down by this much to
-/// keep the marks under the letters inside it.
+/// How far below the middle of its natural line box the ink of AmiriQuran is
+/// centred, in font sizes.
 const double kQuranInkDropEm = 0.3;
 
 /// Line spacing never exceeds this, so a tall screen keeps the printed block
@@ -276,7 +275,7 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
         marked: widget.marked,
         color: ayahTint(context),
         pitch: pitch,
-        drop: size * kQuranInkDropEm,
+        drop: _inkDrop(size, pitch),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -320,6 +319,23 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
         child: Center(child: lines),
       ),
     );
+  }
+
+  /// How far the highlight moves down from a line's slot to sit on its ink. A
+  /// font box taller than the slot is laid from the top of it, which puts the
+  /// ink lower still.
+  double _inkDrop(double size, double pitch) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: ' ',
+        style: quranStyle(size, const Color(0xFF000000)),
+      ),
+      textDirection: TextDirection.rtl,
+      locale: kQuranLocale,
+    )..layout();
+    final overflow = math.max(0.0, painter.height - pitch);
+    painter.dispose();
+    return overflow / 2 + size * kQuranInkDropEm;
   }
 
   Widget _words(
