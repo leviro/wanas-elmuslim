@@ -3,6 +3,7 @@ library;
 
 import 'dart:math' as math;
 
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/dates.dart';
@@ -18,6 +19,10 @@ const double _spaceEm = 0.22;
 
 /// Height of a line of the Quran font, in font sizes.
 const double _lineEm = 1.78;
+
+/// How far below the middle of its natural line box the ink of AmiriQuran is
+/// centred, in font sizes.
+const double kQuranInkDropEm = 0.4;
 
 /// Line spacing never exceeds this, so a tall screen keeps the printed block
 /// centred instead of pulling the lines apart.
@@ -266,34 +271,41 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
 
     final lines = SizedBox(
       width: width,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (var li = 0; li < widget.page.lines.length; li++)
-            SizedBox(
-              key: ValueKey(
-                'mushaf-line-${widget.page.number}-${widget.page.lines[li].number}',
-              ),
-              height: pitch,
-              child: widget.page.lines[li].kind == MushafLineKind.surahName
-                  ? Center(
-                      child: SurahFrame(
-                        name:
-                            widget.surahs[widget.page.lines[li].surah - 1].name,
-                        fontSize: size,
-                        height: math.min(pitch * 0.86, size * 2.2),
+      child: _HighlightLinesBox(
+        marked: widget.marked,
+        color: ayahTint(context),
+        pitch: pitch,
+        drop: _inkDrop(size, pitch),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (var li = 0; li < widget.page.lines.length; li++)
+              SizedBox(
+                key: ValueKey(
+                  'mushaf-line-${widget.page.number}-${widget.page.lines[li].number}',
+                ),
+                height: pitch,
+                child: widget.page.lines[li].kind == MushafLineKind.surahName
+                    ? Center(
+                        child: SurahFrame(
+                          name: widget
+                              .surahs[widget.page.lines[li].surah - 1]
+                              .name,
+                          fontSize: size,
+                          height: math.min(pitch * 0.86, size * 2.2),
+                        ),
+                      )
+                    : _words(
+                        context,
+                        widget.page.lines[li],
+                        li,
+                        size,
+                        pitch,
+                        keyFor,
                       ),
-                    )
-                  : _words(
-                      context,
-                      widget.page.lines[li],
-                      li,
-                      size,
-                      pitch,
-                      keyFor,
-                    ),
-            ),
-        ],
+              ),
+          ],
+        ),
       ),
     );
     if (!scrolls) return Center(child: lines);
@@ -309,6 +321,23 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
     );
   }
 
+  /// How far the highlight moves down from a line's slot to sit on its ink. A
+  /// font box taller than the slot is laid from the top of it, which puts the
+  /// ink lower still.
+  double _inkDrop(double size, double pitch) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: ' ',
+        style: quranStyle(size, const Color(0xFF000000)),
+      ),
+      textDirection: TextDirection.rtl,
+      locale: kQuranLocale,
+    )..layout();
+    final overflow = math.max(0.0, painter.height - pitch);
+    painter.dispose();
+    return overflow / 2 + size * kQuranInkDropEm;
+  }
+
   Widget _words(
     BuildContext context,
     MushafLine line,
@@ -318,10 +347,8 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
     GlobalKey? Function(int lineIndex, int wordIndex) keyFor,
   ) {
     final colors = AppColors.of(context);
-    final tint = ayahTint(context);
     final style = quranStyle(size, colors.mushafInk);
     final centred = widget.measure.centred.contains(line.number);
-    final band = math.min(pitch, size * _lineEm);
 
     final children = <Widget>[];
     for (var i = 0; i < line.words.length; i++) {
@@ -330,18 +357,7 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
         final prev = line.words[i - 1];
         final sameAyah =
             word.ayah > 0 && prev.surah == word.surah && prev.ayah == word.ayah;
-        Widget gap = SizedBox(
-          height: pitch,
-          child: Center(
-            child: SizedBox(
-              height: band,
-              width: double.infinity,
-              child: _isMarked(prev) && _isMarked(word)
-                  ? ColoredBox(color: tint)
-                  : null,
-            ),
-          ),
-        );
+        Widget gap = SizedBox(height: pitch, width: double.infinity);
         if (sameAyah) {
           final ref = AyahRef(word.surah, word.ayah);
           gap = GestureDetector(
@@ -368,22 +384,19 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
       );
       final marked = _isMarked(word);
       Widget cell = SizedBox(
+        key: marked ? keyFor(lineIndex, i) : null,
         height: pitch,
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            if (marked)
-              Positioned(
-                key: keyFor(lineIndex, i),
-                left: 0,
-                right: 0,
-                height: band,
-                child: ColoredBox(color: tint),
-              ),
-            text,
-          ],
-        ),
+        child: Center(widthFactor: 1, child: text),
       );
+      if (marked) {
+        cell = _MarkedWord(
+          lineIndex: lineIndex,
+          touchesRightEdge: !centred && i == 0,
+          touchesLeftEdge:
+              !centred && i == line.words.length - 1 && line.words.length > 1,
+          child: cell,
+        );
+      }
       // Ayah 0 is the basmala above a surah, which is not an ayah of it.
       if (word.ayah > 0) {
         final ref = AyahRef(word.surah, word.ayah);
@@ -410,4 +423,182 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
       children: children,
     );
   }
+}
+
+/// Paints one continuous highlight block behind all marked words and lines at
+/// full line pitch, with no gaps between words or adjacent lines.
+class _HighlightLinesBox extends SingleChildRenderObjectWidget {
+  const _HighlightLinesBox({
+    required this.marked,
+    required this.color,
+    required this.pitch,
+    required this.drop,
+    required super.child,
+  });
+
+  final AyahRef? marked;
+  final Color color;
+  final double pitch;
+  final double drop;
+
+  @override
+  _RenderHighlightLinesBox createRenderObject(BuildContext context) =>
+      _RenderHighlightLinesBox(
+        marked: marked,
+        color: color,
+        pitch: pitch,
+        drop: drop,
+      );
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderHighlightLinesBox renderObject,
+  ) {
+    renderObject
+      ..marked = marked
+      ..color = color
+      ..pitch = pitch
+      ..drop = drop;
+  }
+}
+
+class _RenderHighlightLinesBox extends RenderProxyBox {
+  _RenderHighlightLinesBox({
+    required AyahRef? marked,
+    required Color color,
+    required double pitch,
+    required double drop,
+  }) : _marked = marked,
+       _color = color,
+       _pitch = pitch,
+       _drop = drop;
+
+  AyahRef? _marked;
+  Color _color;
+  double _pitch;
+  double _drop;
+
+  set marked(AyahRef? value) {
+    if (_marked == value) return;
+    _marked = value;
+    markNeedsPaint();
+  }
+
+  set color(Color value) {
+    if (_color == value) return;
+    _color = value;
+    markNeedsPaint();
+  }
+
+  set pitch(double value) {
+    if (_pitch == value) return;
+    _pitch = value;
+    markNeedsPaint();
+  }
+
+  set drop(double value) {
+    if (_drop == value) return;
+    _drop = value;
+    markNeedsPaint();
+  }
+
+  List<Rect> _highlightRects() {
+    if (_marked == null || size.isEmpty) return const [];
+    final spans = <int, ({double left, double right})>{};
+    void visit(RenderObject node) {
+      if (node is _RenderMarkedWord) {
+        final topLeft = node.localToGlobal(Offset.zero, ancestor: this);
+        final left = node.touchesLeftEdge ? 0.0 : topLeft.dx;
+        final right = node.touchesRightEdge
+            ? size.width
+            : topLeft.dx + node.size.width;
+        final prev = spans[node.lineIndex];
+        spans[node.lineIndex] = prev == null
+            ? (left: left, right: right)
+            : (
+                left: math.min(prev.left, left),
+                right: math.max(prev.right, right),
+              );
+        return;
+      }
+      node.visitChildren(visit);
+    }
+
+    visit(this);
+    if (spans.isEmpty) return const [];
+    final indices = spans.keys.toList()..sort();
+    return [
+      for (final li in indices)
+        Rect.fromLTRB(
+          spans[li]!.left,
+          li * _pitch + _drop,
+          spans[li]!.right,
+          (li + 1) * _pitch + _drop,
+        ),
+    ];
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    final rects = _highlightRects();
+    if (rects.isNotEmpty) {
+      var path = Path();
+      for (final rect in rects) {
+        path = Path.combine(
+          PathOperation.union,
+          path,
+          Path()..addRect(rect.shift(offset)),
+        );
+      }
+      context.canvas.drawPath(path, Paint()..color = _color);
+    }
+    super.paint(context, offset);
+  }
+}
+
+/// Marks a highlighted word so [_RenderHighlightLinesBox] can merge all marked
+/// words on a line into one continuous band.
+class _MarkedWord extends SingleChildRenderObjectWidget {
+  const _MarkedWord({
+    required this.lineIndex,
+    required this.touchesRightEdge,
+    required this.touchesLeftEdge,
+    required super.child,
+  });
+
+  final int lineIndex;
+  final bool touchesRightEdge;
+  final bool touchesLeftEdge;
+
+  @override
+  _RenderMarkedWord createRenderObject(BuildContext context) =>
+      _RenderMarkedWord(
+        lineIndex: lineIndex,
+        touchesRightEdge: touchesRightEdge,
+        touchesLeftEdge: touchesLeftEdge,
+      );
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderMarkedWord renderObject,
+  ) {
+    renderObject
+      ..lineIndex = lineIndex
+      ..touchesRightEdge = touchesRightEdge
+      ..touchesLeftEdge = touchesLeftEdge;
+  }
+}
+
+class _RenderMarkedWord extends RenderProxyBox {
+  _RenderMarkedWord({
+    required this.lineIndex,
+    required this.touchesRightEdge,
+    required this.touchesLeftEdge,
+  });
+
+  int lineIndex;
+  bool touchesRightEdge;
+  bool touchesLeftEdge;
 }

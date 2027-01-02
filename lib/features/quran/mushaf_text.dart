@@ -18,12 +18,12 @@ const Duration _motion = Duration(milliseconds: 240);
 Duration motionDuration(BuildContext context) =>
     MediaQuery.disableAnimationsOf(context) ? Duration.zero : _motion;
 
-/// Background of the selected or highlighted ayah: calm translucent green,
-/// tuned separately for light cream paper and dark black paper.
+/// Background of the selected or highlighted ayah: blue with strong contrast
+/// against both light cream paper and dark black paper, while keeping ink readable.
 Color ayahTint(BuildContext context) =>
     Theme.of(context).brightness == Brightness.dark
-    ? const Color(0xFF3FB978).withValues(alpha: 0.24)
-    : const Color(0xFF247A4B).withValues(alpha: 0.18);
+    ? const Color(0xFF4A9BFF).withValues(alpha: 0.48)
+    : const Color(0xFF1565C0).withValues(alpha: 0.46);
 
 /// Topmost and bottommost highlighted line bounds of a selected ayah, in the
 /// reader stage's coordinate space.
@@ -57,10 +57,14 @@ bool sameAnchor(AyahAnchor? a, AyahAnchor? b) {
 }
 
 /// Complete style (`inherit: false`), so measuring and painting agree.
+///
+/// AmiriQuran ships only Regular, so [FontWeight.w600] invokes Flutter's
+/// synthetic bold without changing glyph advance widths or line justification.
 TextStyle quranStyle(double size, Color color, {double? height}) => TextStyle(
   inherit: false,
   fontFamily: kQuranFont,
   fontSize: size,
+  fontWeight: FontWeight.w600,
   height: height,
   color: color,
   textBaseline: TextBaseline.alphabetic,

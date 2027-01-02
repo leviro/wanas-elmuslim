@@ -5,6 +5,7 @@ import android.content.Intent
 import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.SoundPool
+import android.view.KeyEvent
 import android.view.WindowManager
 import com.wanas.wanasmuslim.adhan.AdhanChannel
 import com.wanas.wanasmuslim.popup.DhikrPopup
@@ -19,6 +20,8 @@ class MainActivity : FlutterActivity() {
     private var pool: SoundPool? = null
     private var tick = 0
     private var links: MethodChannel? = null
+    private var volumeKeys: MethodChannel? = null
+    private var interceptVolumeKeys = false
     private var openedWith: String? = null
     private var adhan: AdhanChannel? = null
     private var compass: Compass? = null
@@ -35,6 +38,16 @@ class MainActivity : FlutterActivity() {
                 if (call.method == "initial") {
                     result.success(openedWith)
                     openedWith = null
+                } else {
+                    result.notImplemented()
+                }
+            }
+        }
+        volumeKeys = MethodChannel(messenger, "wanas/volume_keys").apply {
+            setMethodCallHandler { call, result ->
+                if (call.method == "setIntercept") {
+                    interceptVolumeKeys = call.arguments == true
+                    result.success(null)
                 } else {
                     result.notImplemented()
                 }
@@ -145,6 +158,23 @@ class MainActivity : FlutterActivity() {
         Links.take(intent)?.let { links?.invokeMethod("open", it) }
     }
 
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (interceptVolumeKeys) {
+            val direction = when (event.keyCode) {
+                KeyEvent.KEYCODE_VOLUME_DOWN -> "down"
+                KeyEvent.KEYCODE_VOLUME_UP -> "up"
+                else -> null
+            }
+            if (direction != null) {
+                if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                    volumeKeys?.invokeMethod("key", direction)
+                }
+                return true
+            }
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
     override fun onStop() {
         // Nothing is read aloud once the app is out of sight.
         speaker?.stop()
@@ -152,6 +182,8 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+        interceptVolumeKeys = false
+        volumeKeys = null
         compass?.stop()
         speaker?.shutdown()
         pool?.release()

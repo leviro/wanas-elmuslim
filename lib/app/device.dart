@@ -4,6 +4,10 @@ library;
 import 'package:flutter/services.dart';
 
 const MethodChannel _channel = MethodChannel('wanas/device');
+const MethodChannel _volumeKeysChannel = MethodChannel('wanas/volume_keys');
+
+/// Direction of an intercepted hardware volume key press.
+enum VolumeKeyDirection { up, down }
 
 Future<void> _call(String method, Object argument) async {
   try {
@@ -15,6 +19,32 @@ Future<void> _call(String method, Object argument) async {
 
 /// Holds the screen awake while someone is reading.
 Future<void> keepScreenOn(bool on) => _call('keepScreenOn', on);
+
+/// Tells Android whether to intercept hardware volume keys for page turns.
+Future<void> setVolumeKeyIntercept(bool enabled) async {
+  try {
+    await _volumeKeysChannel.invokeMethod<void>('setIntercept', enabled);
+  } on MissingPluginException {
+    // Tests and platforms without the Android side.
+  }
+}
+
+/// Registers or clears the callback for intercepted hardware volume keys.
+void setVolumeKeyHandler(ValueChanged<VolumeKeyDirection>? onKey) {
+  if (onKey == null) {
+    _volumeKeysChannel.setMethodCallHandler(null);
+    return;
+  }
+  _volumeKeysChannel.setMethodCallHandler((call) async {
+    if (call.method != 'key') return;
+    switch (call.arguments) {
+      case 'down':
+        onKey(VolumeKeyDirection.down);
+      case 'up':
+        onKey(VolumeKeyDirection.up);
+    }
+  });
+}
 
 /// Hands Android the floating dhikr reminder's settings.
 Future<void> configureDhikrPopup(String settings) => _call('popup', settings);
