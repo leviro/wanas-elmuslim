@@ -1,8 +1,17 @@
 {
   "manifest_version": 2,
   "db_asset": "assets/content/content.db",
-  "db_sha256": "debae806db54eff73597a4e23ead8ed4793f1469faa89f09cdfbbec2b460ce1e",
+  "db_sha256": "d5b9c7f99c243b9ab6c20ff00dc30fd4c5f32a2d8d80960b7859e54da6c895b2",
   "datasets": [
+    {
+      "dataset_id": "quran-kfgqpc-uthmani-hafs-v3.0",
+      "title": "KFGQPC Hafs Uthmanic Script, Unicode data v3.0 (shown text)",
+      "review_status": "approved_owner",
+      "attribution": "King Fahd Glorious Quran Printing Complex",
+      "license": "King Fahd Complex developer platform: offered for developers to use in their applications (no separate licence text)",
+      "url": "https://qurancomplex.gov.sa/files/quran-data-hafs-3.0.zip",
+      "sha256": "426d200a90efc360e51e0e2f9946ba22c575cc22ec16d136cbc78b7cf5c43d27"
+    },
     {
       "dataset_id": "quran-tanzil-uthmani-hafs-v1.1",
       "title": "Tanzil Quran Text — Uthmani (Madina Mushaf script), Hafs an Asim",
@@ -110,6 +119,15 @@
       "license": "HadeethEnc terms of republication",
       "url": "https://hadeethenc.com/ar/home",
       "sha256": "31c0250f731696195b19ce521c5a0036978bb3121ff362cf36e43ac81074707a"
+    },
+    {
+      "dataset_id": "font-kfgqpc-hafs",
+      "title": "KFGQPC HAFS Uthmanic Script font v3.0",
+      "review_status": "approved_owner",
+      "attribution": "King Fahd Glorious Quran Printing Complex",
+      "license": "KFGQPC Electronic End-User License Agreement (free use, copy, distribution; no sale or modification)",
+      "url": "https://qurancomplex.gov.sa/files/quran-data-hafs-3.0.zip",
+      "sha256": "9ccd82324319bfe9e57efd34c830770ce86655f01661ca06b50e3b0c20073c57"
     },
     {
       "dataset_id": "font-amiri-quran",

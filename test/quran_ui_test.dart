@@ -26,7 +26,7 @@ Future<void> _loadFonts() async {
     return loader.load();
   }
 
-  await load(kQuranFont, ['assets/fonts/AmiriQuran-Regular.ttf']);
+  await load(kMushafFont, ['assets/fonts/KfgqpcHafs-v30.ttf']);
   await load(kUiFont, [
     for (final weight in ['Regular', 'Medium', 'SemiBold', 'Bold'])
       'assets/fonts/IBMPlexSansArabic-$weight.ttf',
@@ -368,7 +368,7 @@ void main() {
       matching: find.text('٢ - سُورَةُ البقرة'),
     );
     expect(name, findsOneWidget);
-    expect(tester.widget<Text>(name).style!.fontFamily, kQuranFont);
+    expect(tester.widget<Text>(name).style!.fontFamily, kMushafFont);
     expect(
       find.descendant(of: preview, matching: find.text('٢٠')),
       findsOneWidget,

@@ -77,11 +77,11 @@ Future<List<MushafWord>> _broken(List<MushafWord> words) async {
 void main() {
   testWidgets('tajweed colour never hides part of a word', (tester) async {
     await tester.runAsync(() async {
-      final font = FontLoader(kQuranFont)
+      final font = FontLoader(kMushafFont)
         ..addFont(
           Future.value(
             ByteData.sublistView(
-              File('assets/fonts/AmiriQuran-Regular.ttf').readAsBytesSync(),
+              File('assets/fonts/KfgqpcHafs-v30.ttf').readAsBytesSync(),
             ),
           ),
         );

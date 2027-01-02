@@ -9,6 +9,9 @@ import '../data/quran_models.dart';
 const String kUiFont = 'PlexArabic';
 const String kQuranFont = 'AmiriQuran';
 
+/// The King Fahd Complex font, for ayat taken from the mushaf's own text.
+const String kMushafFont = 'KfgqpcHafs';
+
 /// Core brand colours derived from the app mark.
 abstract final class BrandPalette {
   static const Color navy = Color(0xFF122240);

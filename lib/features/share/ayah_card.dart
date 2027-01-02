@@ -39,7 +39,7 @@ class AyahCard extends StatelessWidget {
               text,
               textAlign: TextAlign.center,
               style: TextStyle(
-                fontFamily: kQuranFont,
+                fontFamily: kMushafFont,
                 // Long ayahs stay on one picture of a readable height.
                 fontSize: text.length > 600
                     ? 18

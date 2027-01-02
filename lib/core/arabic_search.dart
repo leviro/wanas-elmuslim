@@ -9,11 +9,13 @@ String normalizeArabicForSearch(String input) {
   final buffer = StringBuffer();
   for (final rune in input.runes) {
     // Strip diacritics (U+064B..U+065F), superscript alef (U+0670),
-    // Quranic annotation marks (U+06D6..U+06ED), and tatweel (U+0640).
+    // Quranic annotation marks (U+06D6..U+06ED), tatweel (U+0640), and the
+    // open tanween (U+08F0..U+08F2).
     if ((rune >= 0x064B && rune <= 0x065F) ||
         rune == 0x0670 ||
         (rune >= 0x06D6 && rune <= 0x06ED) ||
-        rune == 0x0640) {
+        rune == 0x0640 ||
+        (rune >= 0x08F0 && rune <= 0x08F2)) {
       continue;
     }
     switch (rune) {

@@ -10,6 +10,15 @@ material below keeps its own terms.
 - Its usage rights allow free use in software, websites and print.
 - The images are not in this repository; `tools/pages/build_pages.py` makes them.
 
+## Quran text and font: King Fahd Glorious Quran Printing Complex
+
+- The ayat the app shows are the Hafs Unicode data v3.0 from the
+  [Quran developer platform](https://qurancomplex.gov.sa/quran-developer-platform),
+  unchanged. The ayah numbers and quarter signs are placed by the page layout.
+- Font: KFGQPC HAFS Uthmanic Script v3.0, free to use and distribute, not to be
+  sold or modified. Full text:
+  [`assets/fonts/LICENSE-KfgqpcHafs.txt`](assets/fonts/LICENSE-KfgqpcHafs.txt).
+
 ## Quran text: Tanzil Project
 
 - Source: <https://tanzil.net/download/>, Uthmani 1.1 and Simple Clean.

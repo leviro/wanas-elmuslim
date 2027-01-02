@@ -107,18 +107,23 @@ class Database(unittest.TestCase):
 
         self.assertEqual(actual, expected)
     def test_every_ayah_is_shown_exactly_as_the_source_text(self):
-        _, source = tanzil.parse_text(
-            ROOT / "content/sources/quran-uthmani-tanzil-v1.1.txt")
+        data = gzip.decompress((
+            ROOT / "content/sources/quran-uthmani-kfgqpc-hafs-v3.0.json.gz"
+        ).read_bytes()).decode("utf-8-sig")
+        source = json.loads(data)
         shown = {}
         for (words,) in self.query(
                 "SELECT words FROM lines WHERE kind = 'ayah' ORDER BY page, line"):
             for surah, ayah, end, text, _ in json.loads(words):
                 if not end and text != bc.RUB_EL_HIZB:
                     shown.setdefault((surah, ayah), []).append(text)
-        for surah, ayah, text in source:
+        for row in source:
+            key = (row["sura_no"], row["aya_no"])
+            # The number and the quarter sign are placed by the layout.
+            published = row["aya_text_unicode"].rsplit(" ", 1)[0]
             self.assertEqual(
-                " ".join(shown[(surah, ayah)]),
-                tanzil.without_basmala(surah, ayah, text), f"{surah}:{ayah}")
+                " ".join(shown[key]),
+                " ".join(published.replace(bc.RUB_EL_HIZB, " ").split()), key)
 
     def test_adhkar_words_all_come_from_the_source(self):
         source = json.loads(
@@ -174,6 +179,7 @@ class Database(unittest.TestCase):
 
     def test_font_is_the_pinned_one(self):
         bc.pinned(ROOT, bc.FONT_MANIFEST)
+        bc.pinned(ROOT, bc.MUSHAF_FONT_MANIFEST)
 
 
 class Pins(unittest.TestCase):

@@ -1,0 +1,20 @@
+{
+  "dataset_id": "font-kfgqpc-hafs",
+  "title": "KFGQPC HAFS Uthmanic Script font v3.0",
+  "original_url": "https://qurancomplex.gov.sa/files/quran-data-hafs-3.0.zip",
+  "retrieved_at": "2027-01-02",
+  "file_identity": "assets/fonts/KfgqpcHafs-v30.ttf",
+  "sha256": "9ccd82324319bfe9e57efd34c830770ce86655f01661ca06b50e3b0c20073c57",
+  "bytes": 301204,
+  "license": {
+    "name": "KFGQPC Electronic End-User License Agreement (free use, copy, distribution; no sale or modification)",
+    "url": "https://fonts.qurancomplex.gov.sa/",
+    "attribution_required": "King Fahd Glorious Quran Printing Complex",
+    "redistribution_uncertain": false
+  },
+  "review_state": {
+    "status": "approved_owner",
+    "approved_at": "2027-01-02",
+    "notes": "The owner approved this source in the project thread on 2027-01-02, asking that the licence be in order. The font has a written end-user licence. The data has the developer platform's offer to use it in applications and no separate licence text. No independent scholarly review exists."
+  }
+}

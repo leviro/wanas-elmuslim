@@ -27,7 +27,7 @@ double _bodyOf(double height) =>
 
 const TextStyle _ayahStyle = TextStyle(
   decoration: TextDecoration.none,
-  fontFamily: kQuranFont,
+  fontFamily: kMushafFont,
   fontSize: 21,
   height: 2.05,
   color: BrandPalette.cream,

@@ -11,6 +11,9 @@ class Licenses {
         'Amiri Quran',
       ], await rootBundle.loadString('assets/fonts/OFL-AmiriQuran.txt'));
       yield LicenseEntryWithLineBreaks([
+        'KFGQPC HAFS Uthmanic Script',
+      ], await rootBundle.loadString('assets/fonts/LICENSE-KfgqpcHafs.txt'));
+      yield LicenseEntryWithLineBreaks([
         'IBM Plex Sans Arabic',
       ], await rootBundle.loadString('assets/fonts/OFL-IBMPlexSansArabic.txt'));
       yield const LicenseEntryWithLineBreaks(

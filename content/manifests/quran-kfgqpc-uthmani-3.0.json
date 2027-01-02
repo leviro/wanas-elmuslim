@@ -1,0 +1,25 @@
+{
+  "dataset_id": "quran-kfgqpc-uthmani-hafs-v3.0",
+  "title": "KFGQPC Hafs Uthmanic Script, Unicode data v3.0 (shown text)",
+  "original_url": "https://qurancomplex.gov.sa/files/quran-data-hafs-3.0.zip",
+  "download_page": "https://qurancomplex.gov.sa/quran-developer-platform",
+  "upstream_version": "3.0",
+  "upstream_archive_sha256": "6d4b6b2b6a290bda1d8e3179bc6aab7d49f6faedd3f2d31f7d589d5e6e99f8f4",
+  "narration": "Hafs an Asim",
+  "retrieved_at": "2027-01-02",
+  "file_identity": "content/sources/quran-uthmani-kfgqpc-hafs-v3.0.json.gz",
+  "sha256": "426d200a90efc360e51e0e2f9946ba22c575cc22ec16d136cbc78b7cf5c43d27",
+  "bytes": 652166,
+  "serialization": "kfgqpc_hafs_v30.json from the archive, gzip -9n, otherwise byte for byte",
+  "license": {
+    "name": "King Fahd Complex developer platform: offered for developers to use in their applications (no separate licence text)",
+    "url": "https://qurancomplex.gov.sa/quran-developer-platform",
+    "attribution_required": "King Fahd Glorious Quran Printing Complex",
+    "redistribution_uncertain": true
+  },
+  "review_state": {
+    "status": "approved_owner",
+    "approved_at": "2027-01-02",
+    "notes": "The owner approved this source in the project thread on 2027-01-02, asking that the licence be in order. The font has a written end-user licence. The data has the developer platform's offer to use it in applications and no separate licence text. No independent scholarly review exists."
+  }
+}
