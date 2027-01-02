@@ -73,7 +73,7 @@ void main() {
   test('general iqama minutes reaches the iOS scheduled plan', () async {
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
     final services = await openTestServices();
-    await services.user.setReminders(const ReminderSettings(iqamaMinutes: 15));
+    await services.user.setReminders(const ReminderSettings(iqamaOn: true));
     final backend = FakeNotificationBackend();
     final adhan = FakeAdhanBackend();
     final service = NotificationService(
@@ -91,7 +91,7 @@ void main() {
     ];
     expect(adhan.alarms, isEmpty);
     expect(iqamas, isNotEmpty);
-    expect(iqamas.first.body, contains('١٥'));
+    expect(iqamas.first.body, contains('٢٥'));
     service.dispose();
   });
 }

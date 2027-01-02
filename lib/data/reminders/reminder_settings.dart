@@ -359,6 +359,15 @@ class AdhkarNudge {
 /// The iqama's minutes after the adhan when the user has set none.
 const int kDefaultIqamaMinutes = 15;
 
+/// The iqama minutes each prayer starts with when iqama is turned on.
+const Map<PrayerKind, int> kIqamaTemplate = {
+  PrayerKind.fajr: 25,
+  PrayerKind.dhuhr: 15,
+  PrayerKind.asr: 15,
+  PrayerKind.maghrib: 10,
+  PrayerKind.isha: 15,
+};
+
 /// How many sums the Fajr alarm can ask. Zero turns them off.
 const List<int> kFajrQuestionChoices = [0, 1, 3, 5];
 
@@ -376,7 +385,8 @@ class ReminderSettings {
     this.adhanVolume = 100,
     this.adhanVoice,
     this.adhanVoiceName,
-    this.iqamaMinutes = 0,
+    this.iqamaOn = false,
+    this.iqamaPlan = const {},
     this.iqamaVoice,
     this.iqamaVoiceName,
     this.stopOnVolume = false,
@@ -411,9 +421,11 @@ class ReminderSettings {
   final String? adhanVoice;
   final String? adhanVoiceName;
 
-  /// Iqama minutes after the adhan for every prayer without its own override.
-  /// 0 turns iqama off by default.
-  final int iqamaMinutes;
+  /// Whether prayers without an override of their own have an iqama.
+  final bool iqamaOn;
+
+  /// Minutes the user changed from [kIqamaTemplate].
+  final Map<PrayerKind, int> iqamaPlan;
 
   /// The iqama sound for every prayer that has no iqama sound of its own.
   /// Null is the app's default iqama sound.
@@ -431,9 +443,42 @@ class ReminderSettings {
 
   PrayerAlert alert(PrayerKind kind) => prayers[kind] ?? const PrayerAlert();
 
-  /// The iqama minutes after the adhan in effect for [kind].
+  /// The general iqama minutes of [kind], whether or not iqama is on.
+  int plannedIqamaMinutes(PrayerKind kind) =>
+      iqamaPlan[kind] ?? kIqamaTemplate[kind] ?? kDefaultIqamaMinutes;
+
+  /// The iqama minutes after the adhan in effect for [kind]. 0 is off.
   int effectiveIqamaMinutes(PrayerKind kind) =>
-      alert(kind).iqamaMinutes ?? iqamaMinutes;
+      alert(kind).iqamaMinutes ?? (iqamaOn ? plannedIqamaMinutes(kind) : 0);
+
+  /// Whether any prayer has an iqama.
+  bool get anyIqama => kAdhanPrayers.any((k) => effectiveIqamaMinutes(k) > 0);
+
+  /// Turns iqama on or off for all prayers. Minutes a prayer had of its own
+  /// move into [iqamaPlan], so that turning it off and on keeps them.
+  ReminderSettings withIqama(bool on) => copyWith(
+    iqamaOn: on,
+    iqamaPlan: {
+      ...iqamaPlan,
+      for (final kind in kAdhanPrayers)
+        if ((alert(kind).iqamaMinutes ?? 0) > 0)
+          kind: alert(kind).iqamaMinutes!,
+    },
+    prayers: {
+      for (final MapEntry(:key, :value) in prayers.entries)
+        key: value.copyWith(iqamaMinutes: () => null),
+    },
+  );
+
+  /// Sets the general iqama minutes of [kind], replacing its override.
+  ReminderSettings withIqamaMinutes(PrayerKind kind, int minutes) => copyWith(
+    iqamaPlan: {...iqamaPlan, kind: minutes.clamp(1, kMaxAlertMinutes)},
+    prayers: {
+      ...prayers,
+      if (prayers[kind] case final alert?)
+        kind: alert.copyWith(iqamaMinutes: () => null),
+    },
+  );
 
   /// Whether anything at all would be scheduled.
   bool get anyOn =>
@@ -463,7 +508,8 @@ class ReminderSettings {
     bool? alarmClock,
     int? Function()? adhanVolume,
     ({String? uri, String? name})? Function()? adhanVoice,
-    int? iqamaMinutes,
+    bool? iqamaOn,
+    Map<PrayerKind, int>? iqamaPlan,
     ({String? uri, String? name})? Function()? iqamaVoice,
     bool? stopOnVolume,
     Set<FastKind>? fasting,
@@ -484,10 +530,8 @@ class ReminderSettings {
       adhanVolume: adhanVolume == null ? this.adhanVolume : adhanVolume(),
       adhanVoice: adhanVoice == null ? this.adhanVoice : voice?.uri,
       adhanVoiceName: adhanVoice == null ? adhanVoiceName : voice?.name,
-      iqamaMinutes: (iqamaMinutes ?? this.iqamaMinutes).clamp(
-        0,
-        kMaxAlertMinutes,
-      ),
+      iqamaOn: iqamaOn ?? this.iqamaOn,
+      iqamaPlan: iqamaPlan ?? this.iqamaPlan,
       iqamaVoice: iqamaVoice == null ? this.iqamaVoice : iqamaSound?.uri,
       iqamaVoiceName: iqamaVoice == null ? iqamaVoiceName : iqamaSound?.name,
       stopOnVolume: stopOnVolume ?? this.stopOnVolume,
@@ -547,7 +591,9 @@ class ReminderSettings {
     'adhanVolume': adhanVolume,
     'adhanVoice': ?adhanVoice,
     'adhanVoiceName': ?adhanVoiceName,
-    'iqamaMinutes': iqamaMinutes,
+    'iqamaOn': iqamaOn,
+    if (iqamaPlan.isNotEmpty)
+      'iqamaPlan': {for (final e in iqamaPlan.entries) e.key.name: e.value},
     'iqamaVoice': ?iqamaVoice,
     'iqamaVoiceName': ?iqamaVoiceName,
     'stopOnVolume': stopOnVolume,
@@ -562,7 +608,14 @@ class ReminderSettings {
       final j = jsonDecode(raw) as Map<String, Object?>;
       const d = ReminderSettings();
       final prayers = j['prayers'] as Map<String, Object?>? ?? const {};
-      final bool hasCentralIqama = j.containsKey('iqamaMinutes');
+      // 0.4.0 stored one general number of minutes for all prayers.
+      final int oldIqama = ((j['iqamaMinutes'] as int?) ?? 0).clamp(
+        0,
+        kMaxAlertMinutes,
+      );
+      final bool hasCentralIqama =
+          j.containsKey('iqamaMinutes') || j.containsKey('iqamaOn');
+      final plan = j['iqamaPlan'] as Map<String, Object?>? ?? const {};
       return ReminderSettings(
         prayers: {
           for (final kind in kAdhanPrayers)
@@ -589,10 +642,14 @@ class ReminderSettings {
             : d.adhanVolume,
         adhanVoice: j['adhanVoice'] as String?,
         adhanVoiceName: j['adhanVoiceName'] as String?,
-        iqamaMinutes: ((j['iqamaMinutes'] as int?) ?? 0).clamp(
-          0,
-          kMaxAlertMinutes,
-        ),
+        iqamaOn: j['iqamaOn'] == true || oldIqama > 0,
+        iqamaPlan: {
+          for (final kind in kAdhanPrayers)
+            if (plan[kind.name] case final int minutes)
+              kind: minutes.clamp(1, kMaxAlertMinutes)
+            else if (oldIqama > 0)
+              kind: oldIqama,
+        },
         iqamaVoice: j['iqamaVoice'] as String?,
         iqamaVoiceName: j['iqamaVoiceName'] as String?,
         stopOnVolume: j['stopOnVolume'] == true,

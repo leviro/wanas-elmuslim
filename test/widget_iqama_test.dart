@@ -91,7 +91,13 @@ void main() {
     await tester.runAsync(
       () => services.user.setReminders(
         const ReminderSettings(
-          iqamaMinutes: 20,
+          iqamaOn: true,
+          iqamaPlan: {
+            PrayerKind.fajr: 20,
+            PrayerKind.asr: 20,
+            PrayerKind.maghrib: 20,
+            PrayerKind.isha: 20,
+          },
           prayers: {PrayerKind.dhuhr: PrayerAlert(iqamaMinutes: 10)},
         ),
       ),

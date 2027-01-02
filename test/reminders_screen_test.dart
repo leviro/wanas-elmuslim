@@ -122,8 +122,9 @@ void main() {
       findsOneWidget,
     );
 
-    await _scrollTo(tester, find.text('الفجر'));
-    await tester.tap(find.text('الفجر'));
+    final Finder fajrRow = find.text('أذان · قبله ١٠ د · إقامة ١٥ د');
+    await _scrollTo(tester, fajrRow);
+    await tester.tap(fajrRow);
     await tester.pumpAndSettle();
 
     expect(find.text('إعدادات صلاة الفجر'), findsOneWidget);
