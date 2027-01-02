@@ -20,6 +20,11 @@ const double _spaceEm = 0.22;
 /// Height of a line of the Quran font, in font sizes.
 const double _lineEm = 1.78;
 
+/// How far below its line box's middle the ink of a line is centred, in font
+/// sizes. AmiriQuran draws low, so the highlight is moved down by this much to
+/// keep the marks under the letters inside it.
+const double kQuranInkDropEm = 0.3;
+
 /// Line spacing never exceeds this, so a tall screen keeps the printed block
 /// centred instead of pulling the lines apart.
 const double _maxPitchEm = 2.2;
@@ -271,6 +276,7 @@ class _MushafLinesPageState extends State<MushafLinesPage> {
         marked: widget.marked,
         color: ayahTint(context),
         pitch: pitch,
+        drop: size * kQuranInkDropEm,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -410,16 +416,23 @@ class _HighlightLinesBox extends SingleChildRenderObjectWidget {
     required this.marked,
     required this.color,
     required this.pitch,
+    required this.drop,
     required super.child,
   });
 
   final AyahRef? marked;
   final Color color;
   final double pitch;
+  final double drop;
 
   @override
   _RenderHighlightLinesBox createRenderObject(BuildContext context) =>
-      _RenderHighlightLinesBox(marked: marked, color: color, pitch: pitch);
+      _RenderHighlightLinesBox(
+        marked: marked,
+        color: color,
+        pitch: pitch,
+        drop: drop,
+      );
 
   @override
   void updateRenderObject(
@@ -429,7 +442,8 @@ class _HighlightLinesBox extends SingleChildRenderObjectWidget {
     renderObject
       ..marked = marked
       ..color = color
-      ..pitch = pitch;
+      ..pitch = pitch
+      ..drop = drop;
   }
 }
 
@@ -438,13 +452,16 @@ class _RenderHighlightLinesBox extends RenderProxyBox {
     required AyahRef? marked,
     required Color color,
     required double pitch,
+    required double drop,
   }) : _marked = marked,
        _color = color,
-       _pitch = pitch;
+       _pitch = pitch,
+       _drop = drop;
 
   AyahRef? _marked;
   Color _color;
   double _pitch;
+  double _drop;
 
   set marked(AyahRef? value) {
     if (_marked == value) return;
@@ -461,6 +478,12 @@ class _RenderHighlightLinesBox extends RenderProxyBox {
   set pitch(double value) {
     if (_pitch == value) return;
     _pitch = value;
+    markNeedsPaint();
+  }
+
+  set drop(double value) {
+    if (_drop == value) return;
+    _drop = value;
     markNeedsPaint();
   }
 
@@ -493,9 +516,9 @@ class _RenderHighlightLinesBox extends RenderProxyBox {
       for (final li in indices)
         Rect.fromLTRB(
           spans[li]!.left,
-          li * _pitch,
+          li * _pitch + _drop,
           spans[li]!.right,
-          (li + 1) * _pitch,
+          (li + 1) * _pitch + _drop,
         ),
     ];
   }
