@@ -12,14 +12,14 @@
   "bytes": 652166,
   "serialization": "kfgqpc_hafs_v30.json from the archive, gzip -9n, otherwise byte for byte",
   "license": {
-    "name": "King Fahd Glorious Quran Printing Complex developer platform",
+    "name": "King Fahd Complex developer platform: offered for developers to use in their applications (no separate licence text)",
     "url": "https://qurancomplex.gov.sa/quran-developer-platform",
     "attribution_required": "King Fahd Glorious Quran Printing Complex",
     "redistribution_uncertain": true
   },
   "review_state": {
-    "status": "pending_owner",
-    "approved_at": null,
-    "notes": "Awaiting the owner's review on a device."
+    "status": "approved_owner",
+    "approved_at": "2027-01-02",
+    "notes": "The owner approved this source in the project thread on 2027-01-02, asking that the licence be in order. The font has a written end-user licence. The data has the developer platform's offer to use it in applications and no separate licence text. No independent scholarly review exists."
   }
 }

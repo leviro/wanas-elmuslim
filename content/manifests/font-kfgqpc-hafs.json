@@ -13,8 +13,8 @@
     "redistribution_uncertain": false
   },
   "review_state": {
-    "status": "pending_owner",
-    "approved_at": null,
-    "notes": "Awaiting the owner's review on a device."
+    "status": "approved_owner",
+    "approved_at": "2027-01-02",
+    "notes": "The owner approved this source in the project thread on 2027-01-02, asking that the licence be in order. The font has a written end-user licence. The data has the developer platform's offer to use it in applications and no separate licence text. No independent scholarly review exists."
   }
 }
